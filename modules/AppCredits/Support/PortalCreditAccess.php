@@ -137,6 +137,8 @@ class PortalCreditAccess
             'website_builder_ai_prompt_suggest' => __('Website Builder AI prompt suggestion'),
             'website_builder_ai_generate' => __('Website Builder AI site generation'),
             'website_builder_ai_image' => __('Website Builder AI image'),
+            'website_builder_ai_edit' => __('Website Builder AI edit'),
+            'website_builder_ai_edit_image' => __('Website Builder AI edit image regeneration'),
             'website_builder_ai_audit' => __('Website Builder AI site audit'),
         ];
 

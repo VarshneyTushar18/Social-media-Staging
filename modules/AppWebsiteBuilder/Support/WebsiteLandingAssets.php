@@ -4,20 +4,19 @@ namespace Modules\AppWebsiteBuilder\Support;
 
 class WebsiteLandingAssets
 {
+    public const HIGHLIGHT_ITEM_TARGET = 6;
+
     /**
      * @param  array<string, mixed>  $content
      * @return array<string, mixed>
      */
     public static function enrich(array $content, string $siteType, string $userPrompt = ''): array
     {
-        $content['brand_primary'] = self::sanitizeHex(
-            (string) ($content['brand_primary'] ?? ''),
-            '#5b4dff'
-        );
-
         if (trim($userPrompt) === '' && filled($content['user_prompt'] ?? null)) {
             $userPrompt = trim((string) $content['user_prompt']);
         }
+
+        $content = WebsiteBrandPalette::applyToContent($content, $siteType, $userPrompt);
 
         $visualContext = WebsitePromptStockImages::visualContext($content, $siteType, $userPrompt);
         $promptDrivenImages = trim($userPrompt) !== '' || ($content['generation_mode'] ?? '') === 'prompt';
@@ -29,7 +28,8 @@ class WebsiteLandingAssets
                 $useAiImages = false;
             }
         }
-        $assignPromptStock = $promptDrivenImages && ! $useAiImages;
+        $omitPromptStockImages = self::shouldOmitPromptStockImages($content, $promptDrivenImages);
+        $assignPromptStock = $promptDrivenImages && ! $useAiImages && ! $omitPromptStockImages;
 
         $gallerySlug = null;
 
@@ -97,7 +97,7 @@ class WebsiteLandingAssets
             if ($type === 'contact' && ! self::hasPersistedImageUrl((string) ($section['image_url'] ?? ''))) {
                 $section['image_url'] = $assignPromptStock
                     ? WebsitePromptStockImages::url($visualContext.' contact location', 1200, 3)
-                    : ($useAiImages ? '' : self::contactBackgroundImageUrl($stockContext));
+                    : ($useAiImages || $omitPromptStockImages ? '' : self::contactBackgroundImageUrl($stockContext));
             }
 
             if ($type === 'faq' && is_array($section['items'] ?? null)) {
@@ -125,7 +125,7 @@ class WebsiteLandingAssets
                         if (! self::hasPersistedImageUrl((string) ($item['image_url'] ?? ''))) {
                             $item['image_url'] = $assignPromptStock
                                 ? WebsitePromptStockImages::url($visualContext.' '.$itemQuery.' '.$itemTitle, 800, 10 + $itemIndex)
-                                : ($useAiImages ? '' : self::serviceImageUrl($stockContext, $itemQuery, $itemIndex));
+                                : ($useAiImages || $omitPromptStockImages ? '' : self::serviceImageUrl($stockContext, $itemQuery, $itemIndex));
                         }
                     }
 
@@ -133,7 +133,7 @@ class WebsiteLandingAssets
                         $itemQuery = (string) ($item['image_query'] ?? ($item['title'] ?? 'highlight'));
                         $item['image_url'] = $assignPromptStock
                             ? WebsitePromptStockImages::url($visualContext.' '.$itemQuery, 800, 20 + $itemIndex)
-                            : ($useAiImages ? '' : self::serviceImageUrl($stockContext, $itemQuery, $itemIndex + 3));
+                            : ($useAiImages || $omitPromptStockImages ? '' : self::serviceImageUrl($stockContext, $itemQuery, $itemIndex + 3));
                     }
 
                     $section['items'][$itemIndex] = $item;
@@ -163,20 +163,104 @@ class WebsiteLandingAssets
 
         $content = self::ensureUniqueLandingImages($content);
 
-        return self::ensureDistinctHeroDualImages(
+        $content = self::ensureDistinctHeroDualImages(
             $content,
             $siteType,
             $heroQuery,
             $visualContext,
             $assignPromptStock,
             $stockContext,
+            $omitPromptStockImages,
         );
+
+        if (
+            $promptDrivenImages
+            && ($content['generation_mode'] ?? '') === 'prompt'
+            && class_exists(WebsitePromptImagePipeline::class)
+        ) {
+            $content = WebsitePromptImagePipeline::stripPromptStockPlaceholderImages($content);
+        }
+
+        return WebsiteLandingHeaderCopy::normalizeContent(self::clearHeroSectionFeatureImage($content));
+    }
+
+    /**
+     * AI prompt sites with admin AI images disabled should not pull Unsplash/stock photos.
+     *
+     * @param  array<string, mixed>  $content
+     */
+    protected static function shouldOmitPromptStockImages(array $content, bool $promptDrivenImages): bool
+    {
+        if (! $promptDrivenImages) {
+            return false;
+        }
+
+        if (($content['source'] ?? '') === 'template') {
+            return false;
+        }
+
+        // AI prompt websites never use Unsplash / remote stock — only AI-generated or user-uploaded images.
+        if (($content['generation_mode'] ?? '') === 'prompt') {
+            return true;
+        }
+
+        if (($content['use_ai_images'] ?? false) === true) {
+            return true;
+        }
+
+        if (in_array((string) ($content['landing_images_mode'] ?? ''), ['none', 'ai'], true)) {
+            return true;
+        }
+
+        return WebsitePromptImagePipeline::isAdminAiImagesEnabled();
+    }
+
+    /**
+     * @param  array<string, mixed>  $content
+     */
+    public static function shouldOmitPromptStockImagesPublic(array $content, string $userPrompt = ''): bool
+    {
+        if (trim($userPrompt) === '' && filled($content['user_prompt'] ?? null)) {
+            $userPrompt = trim((string) $content['user_prompt']);
+        }
+
+        $promptDrivenImages = trim($userPrompt) !== '' || ($content['generation_mode'] ?? '') === 'prompt';
+
+        return self::shouldOmitPromptStockImages($content, $promptDrivenImages);
     }
 
     /**
      * @param  array<string, mixed>  $content
      * @return array<string, mixed>
      */
+    /**
+     * @param  array<string, mixed>  $content
+     * @return array<string, mixed>
+     */
+    public static function clearHeroSectionFeatureImage(array $content): array
+    {
+        if (trim((string) ($content['hero_image_url'] ?? '')) === '') {
+            return $content;
+        }
+
+        $sections = is_array($content['sections'] ?? null) ? $content['sections'] : [];
+
+        foreach ($sections as $index => $section) {
+            if (! is_array($section) || strtolower((string) ($section['type'] ?? '')) !== 'hero') {
+                continue;
+            }
+
+            unset($section['image_url']);
+            $sections[$index] = $section;
+
+            break;
+        }
+
+        $content['sections'] = $sections;
+
+        return $content;
+    }
+
     protected static function ensureDistinctHeroDualImages(
         array $content,
         string $siteType,
@@ -184,8 +268,22 @@ class WebsiteLandingAssets
         string $visualContext,
         bool $assignPromptStock,
         string $stockContext,
+        bool $omitPromptStockImages = false,
     ): array {
+        if (trim((string) ($content['hero_image_url'] ?? '')) !== '') {
+            $promptDriven = ($content['generation_mode'] ?? '') === 'prompt'
+                || filled($content['user_prompt'] ?? null);
+
+            if ($promptDriven || ($content['use_ai_images'] ?? false) === true) {
+                return self::clearHeroSectionFeatureImage($content);
+            }
+        }
+
         if (($content['use_ai_images'] ?? false) === true) {
+            return $content;
+        }
+
+        if ($omitPromptStockImages) {
             return $content;
         }
 
@@ -319,7 +417,7 @@ class WebsiteLandingAssets
                         $items[$itemIndex] = self::normalizeListItem($item);
                     }
                 }
-                $section['items'] = array_values(array_slice($items, 0, 4));
+                $section['items'] = self::normalizeHighlightItemList($items, $defaults);
                 $sections[$index] = $section;
                 break;
             }
@@ -345,12 +443,33 @@ class WebsiteLandingAssets
                 }
             }
 
-            $section['items'] = array_values(array_slice($items, 0, 4));
+            $section['items'] = self::normalizeHighlightItemList($items, $defaults);
             $sections[$index] = $section;
             break;
         }
 
         return $sections;
+    }
+
+    /**
+     * @param  array<int, mixed>  $items
+     * @param  array<int, array<string, mixed>>  $defaults
+     * @return list<array<string, mixed>>
+     */
+    protected static function normalizeHighlightItemList(array $items, array $defaults): array
+    {
+        $items = array_values(array_slice($items, 0, self::HIGHLIGHT_ITEM_TARGET));
+
+        for ($i = count($items); $i < self::HIGHLIGHT_ITEM_TARGET; $i++) {
+            $fallback = $defaults[$i] ?? $defaults[0] ?? [
+                'title' => __('Why :name', ['name' => '']),
+                'description' => '',
+                'icon' => 'star',
+            ];
+            $items[] = self::normalizeListItem($fallback);
+        }
+
+        return $items;
     }
 
     /**
@@ -407,6 +526,8 @@ class WebsiteLandingAssets
             ['title' => __('Mobile ready'), 'description' => __('Layouts adapt to phones, tablets, and desktops automatically.'), 'icon' => 'mobile-screen', 'image_query' => 'mobile business'],
             ['title' => __('Secure & reliable'), 'description' => __('Best practices for performance, privacy, and uptime.'), 'icon' => 'shield-halved', 'image_query' => 'security technology'],
             ['title' => __('Support that cares'), 'description' => __('Friendly help when you need to update content or publish.'), 'icon' => 'headset', 'image_query' => 'customer support'],
+            ['title' => __('Quality you can trust'), 'description' => __('Standards and care that show in every interaction.'), 'icon' => 'award', 'image_query' => 'quality service'],
+            ['title' => __('Built for convenience'), 'description' => __('Simple paths to buy, book, or get support when it suits you.'), 'icon' => 'clock', 'image_query' => 'convenience'],
         ];
     }
 
@@ -603,7 +724,28 @@ class WebsiteLandingAssets
     {
         $url = trim($url);
 
-        return $url !== '' && (str_starts_with($url, 'http://') || str_starts_with($url, 'https://'));
+        if ($url === '') {
+            return false;
+        }
+
+        if (str_starts_with($url, 'http://') || str_starts_with($url, 'https://')) {
+            return true;
+        }
+
+        return str_starts_with($url, '/');
+    }
+
+    public static function isPromptStockPlaceholderImageUrl(string $url): bool
+    {
+        $url = strtolower(trim($url));
+
+        if ($url === '') {
+            return false;
+        }
+
+        return str_contains($url, 'images.unsplash.com')
+            || str_contains($url, 'source.unsplash.com')
+            || str_contains($url, 'picsum.photos');
     }
 
     /**
@@ -621,6 +763,11 @@ class WebsiteLandingAssets
             }
 
             if (self::hasPersistedImageUrl((string) ($section['image_url'] ?? ''))) {
+                return true;
+            }
+
+            if (strtolower((string) ($section['type'] ?? '')) === 'about'
+                && self::hasPersistedImageUrl((string) ($section['image_url_secondary'] ?? ''))) {
                 return true;
             }
 
@@ -654,7 +801,7 @@ class WebsiteLandingAssets
 
     protected static function sanitizeIcon(string $icon, int $index): string
     {
-        $icon = preg_replace('/[^a-z0-9-]/', '', strtolower($icon)) ?? '';
+        $icon = WebsiteContentForm::normalizeIconSlug($icon);
 
         if ($icon === '') {
             return ['cart-shopping', 'star', 'shield-halved'][$index % 3];
@@ -835,6 +982,12 @@ class WebsiteLandingAssets
 
         if (($content['generation_mode'] ?? '') === 'prompt') {
             $siteType = (string) ($content['site_type'] ?? $content['site_name'] ?? 'business');
+            $userPrompt = (string) ($content['user_prompt'] ?? '');
+            $promptDrivenImages = trim($userPrompt) !== '' || ($content['generation_mode'] ?? '') === 'prompt';
+
+            if (self::shouldOmitPromptStockImages($content, $promptDrivenImages)) {
+                return $content;
+            }
 
             return self::ensureUniquePromptLandingImages(
                 $content,
@@ -902,6 +1055,9 @@ class WebsiteLandingAssets
 
             if ($type === 'about') {
                 $section['image_url'] = $claimOrReplace((string) ($section['image_url'] ?? ''), 900);
+                if (array_key_exists('image_url_secondary', $section)) {
+                    $section['image_url_secondary'] = $claimOrReplace((string) ($section['image_url_secondary'] ?? ''), 900);
+                }
             }
 
             if ($type === 'contact' && filled($section['image_url'] ?? null)) {
@@ -996,7 +1152,15 @@ class WebsiteLandingAssets
 
             if ($type === 'about') {
                 $aboutQuery = (string) ($section['image_query'] ?? 'about');
+                $aboutSecondaryQuery = (string) ($section['image_query_secondary'] ?? $aboutQuery.' detail');
                 $section['image_url'] = $claimOrReplace((string) ($section['image_url'] ?? ''), 900, 'about '.$aboutQuery);
+                if (array_key_exists('image_url_secondary', $section) || filled($section['image_url_secondary'] ?? null)) {
+                    $section['image_url_secondary'] = $claimOrReplace(
+                        (string) ($section['image_url_secondary'] ?? ''),
+                        900,
+                        'about '.$aboutSecondaryQuery,
+                    );
+                }
             }
 
             if ($type === 'contact' && filled($section['image_url'] ?? null)) {

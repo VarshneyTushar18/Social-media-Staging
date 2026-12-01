@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Schema;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
 use Modules\AppWebsiteBuilder\Support\PublishedWebsiteResponder;
 use Modules\AppWebsiteBuilder\Support\WebsiteCustomDomain;
+use Modules\AppWebsiteBuilder\Support\WebsiteMultiPage;
 use Modules\AppWebsiteBuilder\Support\WebsitePublishConfig;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -63,6 +64,8 @@ class ServePublishedWebsiteByCustomDomain
             return $next($request);
         }
 
-        return PublishedWebsiteResponder::viewForSite($site);
+        $page = WebsiteMultiPage::isValidSubpageSlug($path) ? $path : null;
+
+        return PublishedWebsiteResponder::viewForSite($site, $page);
     }
 }

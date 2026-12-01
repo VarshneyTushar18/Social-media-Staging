@@ -1,23 +1,45 @@
 @php
     $embedCardMode = (bool) ($embedCardMode ?? false);
     $brand = (string) data_get($content, 'brand_primary', '#5b4dff');
-    $siteName = (string) data_get($content, 'site_name', $site->name);
+    $siteName = \Modules\AppWebsiteBuilder\Support\WebsiteLandingHeaderCopy::shortSiteName(
+        (string) data_get($content, 'site_name', $site->name),
+    );
     $tagline = (string) data_get($content, 'tagline', '');
     $heroBackgroundImage = (string) data_get($content, 'hero_image_url', '');
+    $heroBgFit = \Modules\AppWebsiteBuilder\Support\WebsiteContentForm::normalizeImageFit(
+        (string) data_get($content, 'hero_image_fit', 'cover'),
+    );
+    $heroBgObjectPosition = \Modules\AppWebsiteBuilder\Support\WebsiteContentForm::imageFocalToObjectPosition(
+        (string) data_get($content, 'hero_image_focal', 'center'),
+    );
+    $currentPage = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::normalizeCurrentPage($currentPage ?? null, $content);
+    $navMode = (string) ($navMode ?? \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::NAV_MODE_RELATIVE);
+    $previewEmbed = $navMode === \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::NAV_MODE_PREVIEW_EMBED;
+
+    if ($currentPage === \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME) {
+        $content = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::mergeSubpageSectionsOntoHome($content);
+    }
+
     $sections = (array) data_get($content, 'sections', []);
 
     $hero = collect($sections)->first(fn ($s) => strtolower((string) data_get($s, 'type')) === 'hero') ?? [];
-    $heroFeatureImage = trim((string) data_get($hero, 'image_url', ''));
-    if ($heroFeatureImage === ''
-        || \Modules\AppWebsiteBuilder\Support\WebsiteLandingAssets::isSamePhoto($heroFeatureImage, $heroBackgroundImage)) {
-        $heroFeatureImage = '';
+    $heroFeatureImage = '';
+    if ($heroBackgroundImage === '') {
+        $heroFeatureImage = trim((string) data_get($hero, 'image_url', ''));
+        if ($heroFeatureImage !== ''
+            && \Modules\AppWebsiteBuilder\Support\WebsiteLandingAssets::isSamePhoto($heroFeatureImage, $heroBackgroundImage)) {
+            $heroFeatureImage = '';
+        }
     }
     $heroImage = $heroBackgroundImage;
-    $about = collect($sections)->first(fn ($s) => strtolower((string) data_get($s, 'type')) === 'about') ?? [];
-    $services = collect($sections)->first(fn ($s) => strtolower((string) data_get($s, 'type')) === 'services') ?? [];
-    $highlights = collect($sections)->first(fn ($s) => strtolower((string) data_get($s, 'type')) === 'highlights') ?? [];
-    $faq = collect($sections)->first(fn ($s) => strtolower((string) data_get($s, 'type')) === 'faq') ?? [];
-    $contact = collect($sections)->first(fn ($s) => strtolower((string) data_get($s, 'type')) === 'contact') ?? [];
+
+    $sectionVars = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::hydrateSectionVariables($content, $currentPage);
+    $about = $sectionVars['about'];
+    $services = $sectionVars['services'];
+    $highlights = $sectionVars['highlights'];
+    $faq = $sectionVars['faq'];
+    $contact = $sectionVars['contact'];
+    $blog = $sectionVars['blog'];
     $footer = collect($sections)->first(fn ($s) => strtolower((string) data_get($s, 'type')) === 'footer') ?? [];
     $footerTagline = trim((string) data_get($footer, 'tagline', ''));
     if ($footerTagline === '') {
@@ -41,7 +63,9 @@
         $content,
         (string) data_get($content, 'site_type', $siteName),
     );
-    $heroCta = (string) data_get($hero, 'cta_text', __('Get started'));
+    $heroCta = \Modules\AppWebsiteBuilder\Support\WebsiteLandingHeaderCopy::shortHeroCta(
+        (string) data_get($hero, 'cta_text', __('Get started')),
+    );
 
     $templateIdFromContent = (string) data_get($content, 'template_id', '');
     $isPromptSite = ($content['generation_mode'] ?? '') === 'prompt'
@@ -86,22 +110,18 @@
         $layout['skin'] = 'modern';
     }
 
-    $templateKey = (string) ($layout['template_key'] ?? $templateIdFromContent ?: 'default');
-    if (array_key_exists('body_section_order', $content) && is_array($content['body_section_order'])) {
-        $sectionOrder = $content['body_section_order'];
-    } else {
-        $sectionOrder = \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::canonicalBodySectionOrder();
+    if ($isPromptSite && filled(data_get($contact, 'image_url', ''))) {
+        $layout['contact'] = 'gradient';
     }
 
-    $showHero = (bool) ($content['show_hero'] ?? true);
+    $templateKey = (string) ($layout['template_key'] ?? $templateIdFromContent ?: 'default');
+    $sectionOrder = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::bodySectionOrderForPage($content, $currentPage);
+
+    $showHero = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::usesMultiPage($content)
+        ? $currentPage === \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME
+        : (bool) ($content['show_hero'] ?? true);
 
     $theme = is_array($content['theme'] ?? null) ? $content['theme'] : [];
-    $themeCssVars = $isPromptSite && $theme !== []
-        ? \Modules\AppWebsiteBuilder\Support\WebsiteAiTheme::cssVariables($theme, $brand)
-        : ['--lp-brand' => $brand];
-    $themeClasses = $isPromptSite && $theme !== []
-        ? \Modules\AppWebsiteBuilder\Support\WebsiteAiTheme::bodyClasses($theme)
-        : [];
 
     if ($isPromptSite && $theme === []) {
         $theme = \Modules\AppWebsiteBuilder\Support\WebsiteAiTheme::resolve(
@@ -109,8 +129,32 @@
             (string) data_get($content, 'user_prompt', ''),
             $brand,
         );
-        $themeCssVars = \Modules\AppWebsiteBuilder\Support\WebsiteAiTheme::cssVariables($theme, $brand);
-        $themeClasses = \Modules\AppWebsiteBuilder\Support\WebsiteAiTheme::bodyClasses($theme);
+    }
+
+    $brandSecondary = \Modules\AppWebsiteBuilder\Support\WebsiteLandingAssets::sanitizeHexPublic(
+        (string) ($theme['brand_secondary'] ?? ''),
+        '',
+    );
+    if ($brandSecondary === '') {
+        $brandSecondary = \Modules\AppWebsiteBuilder\Support\WebsiteAiTheme::shiftHexPublic($brand);
+    }
+
+    $themeForCss = array_merge($theme, ['brand_secondary' => $brandSecondary]);
+    $themeCssVars = \Modules\AppWebsiteBuilder\Support\WebsiteAiTheme::cssVariables($themeForCss, $brand);
+
+    $useThemeClasses = $theme !== [] && ($isPromptSite || ($theme['source'] ?? '') === 'ai');
+    $themeClasses = $useThemeClasses
+        ? \Modules\AppWebsiteBuilder\Support\WebsiteAiTheme::bodyClasses($theme)
+        : [];
+
+    if ($themeClasses === [] && $isPromptSite) {
+        $themeClasses = ['lp-theme-prompt', 'lp-surface-light'];
+    }
+
+    $promptSurface = (string) ($theme['surface'] ?? 'light');
+    $promptSurfaceIsDark = $promptSurface === 'dark' || in_array('lp-surface-dark', $themeClasses, true);
+    if ($isPromptSite && ! $promptSurfaceIsDark && ($layout['nav'] ?? 'light') === 'dark') {
+        $layout['nav'] = 'light';
     }
 
     $visualSkin = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($layout['skin'] ?? 'modern')));
@@ -129,17 +173,99 @@
         $landingClasses .= ' bg-white';
     }
 
-    $navLinks = \Modules\AppWebsiteBuilder\Support\WebsiteContentForm::navLinksFromStored($content);
-    $navCta = trim((string) data_get($content, 'nav_cta_text', ''));
+    $siteLogoUrl = trim((string) data_get($content, 'site_logo_url', ''));
+    $navLinks = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::navLinksForContent($content, $navMode, $site);
+    $navBrandHref = $navLinks[0]['href'] ?? 'index.html';
+    $navCta = \Modules\AppWebsiteBuilder\Support\WebsiteLandingHeaderCopy::shortNavCta(
+        trim((string) data_get($content, 'nav_cta_text', '')) !== ''
+            ? trim((string) data_get($content, 'nav_cta_text', ''))
+            : (string) data_get($hero, 'cta_text', __('Get started')),
+    );
+    $contactPageActive = in_array(
+        \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_CONTACT,
+        \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::activeSubpageSlugs($content),
+        true,
+    );
+    $navCtaHref = $contactPageActive && \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::usesMultiPage($content)
+        ? \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::pageHref(
+            \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_CONTACT,
+            $navMode,
+            $site,
+        )
+        : '#contact';
 
-    if ($navCta === '') {
-        $navCta = $heroCta;
+    $isSubpage = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::usesMultiPage($content)
+        && $currentPage !== \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME;
+
+    $pageIntro = $isSubpage
+        ? \Modules\AppWebsiteBuilder\Support\WebsiteSubpageLayout::pageIntro($currentPage, $content, $siteName)
+        : [];
+
+    $contactPageHref = $contactPageActive
+        ? \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::pageHref(
+            \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_CONTACT,
+            $navMode,
+            $site,
+        )
+        : \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::pageHref(
+            \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME,
+            $navMode,
+            $site,
+        ).'#contact';
+
+    if (
+        $isSubpage
+        && $currentPage === \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_BLOG
+        && (
+            ! is_array(data_get($content, 'pages.blog.posts'))
+            || data_get($content, 'pages.blog.posts') === []
+        )
+    ) {
+        $pages = is_array($content['pages'] ?? null) ? $content['pages'] : [];
+        $pages['blog'] = \Modules\AppWebsiteBuilder\Support\WebsiteBlogPageContent::buildPage($content);
+        $content['pages'] = $pages;
     }
+
+    $homeSectionVars = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::hydrateSectionVariables(
+        $content,
+        \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME,
+    );
+
+    if ($isSubpage) {
+        $subVars = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::hydrateSectionVariables($content, $currentPage);
+        $about = $subVars['about'] !== [] ? $subVars['about'] : $homeSectionVars['about'];
+        $services = $subVars['services'] !== [] ? $subVars['services'] : $homeSectionVars['services'];
+        $contact = $subVars['contact'] !== [] ? $subVars['contact'] : $homeSectionVars['contact'];
+        $blog = $subVars['blog'];
+        $highlights = $homeSectionVars['highlights'];
+        $faq = $homeSectionVars['faq'];
+    }
+
+    $faqSectionIndex = array_search('faq', $sectionOrder, true);
+    $contactSectionIndex = array_search('contact', $sectionOrder, true);
+    $renderFaqContactSplit = ! $isSubpage
+        && $currentPage === \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME
+        && $faqSectionIndex !== false
+        && $contactSectionIndex !== false
+        && $faqSectionIndex < $contactSectionIndex
+        && \Modules\AppWebsiteBuilder\Support\WebsiteSubpageLayout::shouldRenderSection('faq', $currentPage, $content)
+        && \Modules\AppWebsiteBuilder\Support\WebsiteSubpageLayout::shouldRenderSection('contact', $currentPage, $content);
+
+    $servicesFaqsIndex = array_search('faqs', $sectionOrder, true);
+    $servicesCtaIndex = array_search('cta', $sectionOrder, true);
+    $renderServicesFaqSplit = $isSubpage
+        && $currentPage === \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_SERVICES
+        && $servicesFaqsIndex !== false
+        && $servicesCtaIndex !== false
+        && $servicesFaqsIndex < $servicesCtaIndex
+        && \Modules\AppWebsiteBuilder\Support\WebsiteSubpageLayout::shouldRenderSection('faqs', $currentPage, $content)
+        && \Modules\AppWebsiteBuilder\Support\WebsiteSubpageLayout::shouldRenderSection('cta', $currentPage, $content);
 @endphp
 
 @include('appwebsitebuilder::partials.landing.responsive-styles')
 @include('appwebsitebuilder::partials.landing.template-skin-styles')
-@if ($isPromptSite && $theme !== [])
+@include('appwebsitebuilder::partials.landing.brand-pattern-styles')
+@if ($themeClasses !== [])
     @include('appwebsitebuilder::partials.landing.prompt-theme-styles')
 @endif
 
@@ -151,40 +277,61 @@
         x-on:keydown.escape.window="mobileNav = false"
     @endunless
 >
-    @include('appwebsitebuilder::partials.landing.nav')
+    @include('appwebsitebuilder::partials.landing.nav', ['useStandardNav' => $isPromptSite])
 
     @if ($showHero)
         @include('appwebsitebuilder::partials.landing.hero')
     @endif
 
+    @if ($isSubpage)
+        @include('appwebsitebuilder::partials.landing.page-intro')
+    @endif
+
     @foreach ($sectionOrder as $sectionKey)
-        @switch ($sectionKey)
-            @case('about')
-                @include('appwebsitebuilder::partials.landing.about')
-                @break
-            @case('services')
-                @include('appwebsitebuilder::partials.landing.services')
-                @break
-            @case('highlights')
-                @include('appwebsitebuilder::partials.landing.highlights')
-                @break
-            @case('faq')
-                @include('appwebsitebuilder::partials.landing.faq')
-                @break
-            @case('contact')
-                @include('appwebsitebuilder::partials.landing.contact')
-                @break
-        @endswitch
+        @if (
+            \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::usesMultiPage($content)
+            && $currentPage !== \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME
+            && ! \Modules\AppWebsiteBuilder\Support\WebsiteSubpageLayout::shouldRenderSection($sectionKey, $currentPage, $content)
+        )
+            @continue
+        @endif
+        @if ($renderFaqContactSplit && $sectionKey === 'faq')
+            @include('appwebsitebuilder::partials.landing.faq-contact-split', ['splitCta' => 'contact'])
+            @continue
+        @endif
+        @if ($renderFaqContactSplit && $sectionKey === 'contact')
+            @continue
+        @endif
+        @if ($renderServicesFaqSplit && $sectionKey === 'faqs')
+            @include('appwebsitebuilder::partials.landing.faq-contact-split', ['splitCta' => 'services-cta'])
+            @continue
+        @endif
+        @if ($renderServicesFaqSplit && $sectionKey === 'cta')
+            @continue
+        @endif
+        @php
+            $sectionPartial = \Modules\AppWebsiteBuilder\Support\WebsitePageSectionBlueprint::partialView($sectionKey);
+        @endphp
+        @if ($sectionPartial !== null)
+            @include($sectionPartial)
+        @endif
     @endforeach
 
-    <footer class="border-t border-slate-200 bg-slate-900 px-4 py-10 text-white sm:px-6">
+    <footer class="lp-brand-footer border-t px-4 py-10 text-white sm:px-6">
         <div class="mx-auto max-w-5xl">
             <div class="lp-footer-main flex flex-col gap-8">
                 <div class="min-w-0 space-y-3">
-                    <div class="flex items-center gap-2">
-                        <span class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold text-white" style="background: {{ $brand }};">{{ strtoupper(substr($siteName, 0, 1)) }}</span>
-                        <span class="text-lg font-bold">{{ $siteName }}</span>
-                    </div>
+                    @if ($siteLogoUrl !== '')
+                        <div class="lp-site-footer-logo flex items-center">
+                            @include('appwebsitebuilder::partials.landing.site-logo-mark', [
+                                'siteName' => $siteName,
+                                'siteLogoUrl' => $siteLogoUrl,
+                                'brand' => $brand,
+                            ])
+                        </div>
+                    @else
+                        <p class="text-lg font-bold tracking-tight text-white">{{ $siteName }}</p>
+                    @endif
                     <p class="max-w-xs text-sm text-white/70">{{ $footerTagline }}</p>
                 </div>
                 <div class="lp-footer-links grid min-w-0 gap-6 text-sm">
@@ -201,7 +348,7 @@
                     </div>
                     <div>
                         <p class="font-semibold text-white/90">{{ $footerConnectHeading }}</p>
-                        <ul class="mt-2 flex gap-3 text-white/80">
+                        <ul class="lp-footer-social mt-2 flex gap-3">
                             @if ($footerFacebookUrl !== '')
                                 <li><a href="{{ $footerFacebookUrl }}" class="hover:text-white" aria-label="Facebook" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-facebook"></i></a></li>
                             @else

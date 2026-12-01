@@ -30,7 +30,42 @@ final class WebsiteBuilderUi
 
     public static function toastError(Component $livewire, string $message, ?string $title = null): void
     {
-        self::toast($livewire, 'error', $message, $title);
+        self::toast($livewire, 'error', self::formatErrorMessageForToast($message), $title);
+    }
+
+    public static function formatErrorMessageForToast(string $message): string
+    {
+        $message = trim($message);
+
+        if ($message === '') {
+            return $message;
+        }
+
+        if (preg_match('#https?://\S+#', $message, $matches)) {
+            $url = rtrim($matches[0], '.,);]');
+            $text = preg_replace('#\s+at\s+'.preg_quote($matches[0], '#').'[\s.]*$#iu', '', $message);
+            $text = preg_replace('#\s+'.preg_quote($matches[0], '#').'[\s.]*$#iu', '', $text);
+            $text = trim(rtrim($text, '. '));
+
+            if (str_contains($url, 'platform.openai.com')) {
+                $text = $text !== ''
+                    ? preg_replace('/\s*Add credits to continue using the API\.?\s*$/iu', '', $text)
+                    : '';
+                $text = trim($text);
+
+                if ($text === '' || stripos($text, 'no credits') !== false) {
+                    $text = __('Your OpenAI API has no credits. Add billing here:');
+                }
+            }
+
+            if ($text !== '') {
+                return rtrim($text, '.').".\n".$url;
+            }
+
+            return $url;
+        }
+
+        return $message;
     }
 
     public static function toastWarning(Component $livewire, string $message, ?string $title = null): void

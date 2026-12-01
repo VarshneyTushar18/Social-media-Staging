@@ -84,13 +84,23 @@
                                 class="relative h-[4.75rem] w-[4.75rem] shrink-0 overflow-hidden rounded-[0.95rem] border"
                                 style="border-color: rgba(var(--theme-border-color-rgb), 0.58);"
                             >
-                                <img
-                                    src="{{ $item['preview_url'] }}"
-                                    alt=""
-                                    class="h-full w-full object-cover"
-                                    loading="lazy"
-                                    onerror="this.onerror=null;this.src=@js($item['preview_fallback']);"
-                                />
+                                @if (filled($item['preview_url']))
+                                    <img
+                                        src="{{ $item['preview_url'] }}"
+                                        alt=""
+                                        class="h-full w-full object-cover"
+                                        loading="lazy"
+                                        @if (filled($item['preview_fallback'] ?? ''))
+                                            onerror="this.onerror=null;this.src=@js($item['preview_fallback']);"
+                                        @endif
+                                    />
+                                @else
+                                    <div
+                                        class="h-full w-full"
+                                        style="background: linear-gradient(145deg, {{ $item['accent'] }}, #0f172a);"
+                                        aria-hidden="true"
+                                    ></div>
+                                @endif
                                 <span
                                     class="absolute bottom-1 right-1 h-2 w-2 rounded-full ring-2 ring-white/80"
                                     style="background: {{ $item['accent'] }};"
@@ -231,13 +241,23 @@
                                 class="relative h-[4.75rem] w-[4.75rem] shrink-0 overflow-hidden rounded-[0.95rem] border"
                                 style="border-color: rgba(var(--theme-border-color-rgb), 0.58);"
                             >
-                                <img
-                                    src="{{ $item['preview_url'] }}"
-                                    alt=""
-                                    class="h-full w-full object-cover"
-                                    loading="lazy"
-                                    onerror="this.onerror=null;this.src=@js($item['preview_fallback']);"
-                                />
+                                @if (filled($item['preview_url']))
+                                    <img
+                                        src="{{ $item['preview_url'] }}"
+                                        alt=""
+                                        class="h-full w-full object-cover"
+                                        loading="lazy"
+                                        @if (filled($item['preview_fallback'] ?? ''))
+                                            onerror="this.onerror=null;this.src=@js($item['preview_fallback']);"
+                                        @endif
+                                    />
+                                @else
+                                    <div
+                                        class="h-full w-full"
+                                        style="background: linear-gradient(145deg, {{ $item['accent'] }}, #0f172a);"
+                                        aria-hidden="true"
+                                    ></div>
+                                @endif
                                 <span
                                     class="absolute bottom-1 right-1 h-2 w-2 rounded-full ring-2 ring-white/80"
                                     style="background: {{ $item['accent'] }};"
@@ -341,13 +361,23 @@
                                 class="relative h-[4.75rem] w-[4.75rem] shrink-0 overflow-hidden rounded-[0.95rem] border"
                                 style="border-color: rgba(var(--theme-border-color-rgb), 0.58);"
                             >
-                                <img
-                                    src="{{ $item['preview_url'] }}"
-                                    alt=""
-                                    class="h-full w-full object-cover"
-                                    loading="lazy"
-                                    onerror="this.onerror=null;this.src=@js($item['preview_fallback']);"
-                                />
+                                @if (filled($item['preview_url']))
+                                    <img
+                                        src="{{ $item['preview_url'] }}"
+                                        alt=""
+                                        class="h-full w-full object-cover"
+                                        loading="lazy"
+                                        @if (filled($item['preview_fallback'] ?? ''))
+                                            onerror="this.onerror=null;this.src=@js($item['preview_fallback']);"
+                                        @endif
+                                    />
+                                @else
+                                    <div
+                                        class="h-full w-full"
+                                        style="background: linear-gradient(145deg, {{ $item['accent'] }}, #0f172a);"
+                                        aria-hidden="true"
+                                    ></div>
+                                @endif
                                 <span
                                     class="absolute bottom-1 right-1 h-2 w-2 rounded-full ring-2 ring-white/80"
                                     style="background: {{ $item['accent'] }};"

@@ -99,17 +99,23 @@
     }
 
     /* —— Glass (Corda-style) —— */
-    .lp-landing.lp-skin-glass #home > img {
-        filter: blur(1px) saturate(1.08);
-        transform: scale(1.04);
+    .lp-landing.lp-skin-glass #home .lp-hero-bg {
+        filter: saturate(1.05);
+        transform: none;
     }
 
     .lp-landing.lp-skin-glass #home .lp-hero-overlay {
-        background: rgba(15, 23, 42, 0.48);
-        backdrop-filter: blur(6px);
+        background: linear-gradient(
+            105deg,
+            rgba(15, 23, 42, 0.88) 0%,
+            rgba(15, 23, 42, 0.55) 45%,
+            rgba(15, 23, 42, 0.25) 100%
+        );
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
 
-    .lp-landing.lp-skin-glass .lp-site-nav {
+    .lp-landing.lp-skin-glass .lp-site-nav:not(.lp-site-nav--standard) {
         margin: 0.75rem 1rem 0;
         border-radius: 9999px;
         border: 1px solid rgba(255, 255, 255, 0.22);
@@ -117,7 +123,7 @@
         backdrop-filter: blur(14px);
     }
 
-    .lp-landing.lp-skin-glass:not(.lp-surface-dark) .lp-site-nav {
+    .lp-landing.lp-skin-glass:not(.lp-surface-dark) .lp-site-nav:not(.lp-site-nav--dark):not(.lp-site-nav--standard) {
         border-color: rgba(15, 23, 42, 0.1);
         background: rgba(255, 255, 255, 0.72) !important;
     }
@@ -156,11 +162,11 @@
     }
 
     /* —— Studio (agency service cards) —— */
-    .lp-landing.lp-skin-studio #services {
+    .lp-landing.lp-skin-studio section#services.lp-services-section {
         background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
     }
 
-    .lp-landing.lp-skin-studio #services .lp-section-eyebrow {
+    .lp-landing.lp-skin-studio section#services.lp-services-section .lp-section-eyebrow {
         text-align: center;
         font-size: 0.7rem;
         font-weight: 700;
@@ -169,13 +175,13 @@
         color: var(--lp-brand);
     }
 
-    .lp-landing.lp-skin-studio #services .lp-service-card {
+    .lp-landing.lp-skin-studio section#services.lp-services-section .lp-service-card {
         border-radius: 1rem;
         border: 1px solid #e2e8f0;
         box-shadow: 0 22px 44px -28px rgba(15, 23, 42, 0.28);
     }
 
-    .lp-landing.lp-skin-studio #services .lp-service-card:hover {
+    .lp-landing.lp-skin-studio section#services.lp-services-section .lp-service-card:hover {
         transform: translateY(-4px);
         box-shadow: 0 28px 48px -22px color-mix(in srgb, var(--lp-brand) 35%, rgba(15, 23, 42, 0.2));
     }

@@ -4,22 +4,37 @@
     $heroUsesDefaultOverlay = $heroSkin === '' || $heroSkin === 'modern';
 @endphp
 
-<section id="home" class="relative overflow-hidden bg-slate-900 text-white">
+<section id="home" @class([
+    'relative isolate overflow-hidden lp-brand-band text-white',
+    'lp-hero-has-bg',
+    'lp-hero-style-' . $heroStyle => $heroBackgroundImage !== '',
+])>
     @if ($heroBackgroundImage !== '')
-        <img src="{{ $heroBackgroundImage }}" alt="{{ data_get($hero, 'image_alt', $siteName) }}" class="absolute inset-0 h-full w-full object-cover" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=@js($imageFallbacks['hero'] ?? '');" />
-        <div @class([
-            'lp-hero-overlay absolute inset-0',
-            'lp-hero-overlay--banner' => $heroStyle === 'banner',
-            'lp-hero-overlay--default' => $heroStyle !== 'banner',
-            'bg-gradient-to-b from-slate-950/85 via-slate-900/70 to-slate-900/50' => $heroUsesDefaultOverlay && $heroStyle !== 'banner',
-            'bg-gradient-to-r from-slate-950/90 via-slate-900/60 to-slate-900/20' => $heroUsesDefaultOverlay && $heroStyle === 'banner',
-        ])></div>
+        <div class="lp-hero-media pointer-events-none absolute inset-0" aria-hidden="true">
+            <img
+                src="{{ $heroBackgroundImage }}"
+                alt=""
+                class="lp-hero-bg lp-hero-bg--editable h-full w-full max-h-full max-w-full"
+                data-custom-fit="1"
+                style="object-fit: {{ $heroBgFit ?? 'cover' }}; object-position: {{ $heroBgObjectPosition ?? 'center center' }};"
+                loading="eager"
+                decoding="async"
+                referrerpolicy="no-referrer"
+                onerror="this.onerror=null;this.src=@js($imageFallbacks['hero'] ?? '');"
+            />
+            <div @class([
+                'lp-hero-overlay absolute inset-0',
+                'lp-hero-overlay--banner' => $heroStyle === 'banner',
+                'lp-hero-overlay--default' => $heroStyle !== 'banner',
+                'lp-hero-overlay--brand' => $heroUsesDefaultOverlay,
+            ])></div>
+        </div>
     @else
-        <div class="absolute inset-0" style="background: linear-gradient(145deg, {{ $brand }}, #0f172a);"></div>
+        <div class="absolute inset-0 lp-brand-band" aria-hidden="true"></div>
     @endif
 
     @if ($heroStyle === 'banner')
-        <div class="relative px-4 py-16 sm:px-6 sm:py-20 lg:py-24">
+        <div class="relative z-[1] px-4 py-20 sm:px-6 sm:py-20 lg:py-24">
             <div class="mx-auto max-w-4xl space-y-4">
                 @if ($tagline !== '')
                     <p class="text-sm font-semibold uppercase tracking-widest text-white/75">{{ $tagline }}</p>
@@ -38,7 +53,7 @@
             </div>
         </div>
     @elseif ($heroStyle === 'center')
-        <div class="relative px-4 py-14 sm:px-6 sm:py-20 lg:py-28">
+        <div class="relative z-[1] px-4 py-14 sm:px-6 sm:py-20 lg:py-28">
             <div class="mx-auto max-w-3xl space-y-5 text-center">
                 @if ($tagline !== '')
                     <p class="text-sm font-medium text-white/75">{{ $tagline }}</p>
@@ -57,7 +72,7 @@
             </div>
         </div>
     @elseif ($heroStyle === 'overlap')
-        <div class="relative px-4 py-14 sm:px-6 sm:py-16">
+        <div class="relative z-[1] px-4 py-14 sm:px-6 sm:py-16">
             <div class="lp-hero-overlap mx-auto max-w-5xl space-y-6">
                 <div class="max-w-xl min-w-0 space-y-4">
                     @if ($tagline !== '')
@@ -87,7 +102,7 @@
             </div>
         </div>
     @else
-        <div class="relative px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
+        <div class="relative z-[1] px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
             <div class="lp-grid-2 mx-auto grid max-w-5xl gap-8">
                 <div class="space-y-5">
                     @if ($tagline !== '')

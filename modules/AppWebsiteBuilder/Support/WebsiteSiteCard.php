@@ -35,10 +35,15 @@ class WebsiteSiteCard
             (string) ($raw['user_prompt'] ?? ''),
         );
 
+        $userPrompt = (string) ($raw['user_prompt'] ?? '');
+        $omitStockPreview = WebsiteLandingAssets::shouldOmitPromptStockImagesPublic($raw, $userPrompt);
+
         $previewUrl = trim((string) data_get($content, 'hero_image_url', ''));
-        if ($previewUrl === '') {
+        if ($previewUrl === '' && ! $omitStockPreview) {
             $previewUrl = self::previewFallbackForSite($site, $raw);
         }
+
+        $previewFallback = $omitStockPreview ? '' : self::previewFallbackForSite($site, $raw);
 
         $accent = WebsiteLandingAssets::sanitizeHexPublic(
             (string) data_get($raw, 'brand_primary', data_get($content, 'brand_primary', '#5b4dff')),

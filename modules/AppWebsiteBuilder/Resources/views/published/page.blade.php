@@ -9,6 +9,8 @@
         'site' => $site,
         'content' => $content,
         'publicMode' => true,
+        'currentPage' => $currentPage ?? 'home',
+        'navMode' => $navMode ?? \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::NAV_MODE_PUBLISHED,
     ])
 </body>
 </html>

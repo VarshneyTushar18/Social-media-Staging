@@ -10,6 +10,9 @@ use Throwable;
 
 class WebsiteAuditService
 {
+    /** @var array<string, mixed> */
+    protected array $lastOpenAiUsageMetrics = [];
+
     public function __construct(
         protected OptionStore $options,
         protected WebsiteExternalPageSnapshot $snapshots,
@@ -187,7 +190,7 @@ class WebsiteAuditService
             $decoded = $this->requestJson($apiKey, $baseUrl, $model, $userPrompt);
 
             if (function_exists('log_ai_usage')) {
-                log_ai_usage([
+                log_ai_usage(array_merge([
                     'provider' => 'openai',
                     'capability' => 'content',
                     'model' => $model,
@@ -197,7 +200,7 @@ class WebsiteAuditService
                     'metadata' => [
                         'source' => $context['source'],
                     ],
-                ]);
+                ], $this->lastOpenAiUsageMetrics));
             }
 
             $normalized = $this->normalizeResult($decoded);
@@ -302,7 +305,12 @@ class WebsiteAuditService
             throw new RuntimeException($message !== '' ? $message : __('OpenAI request failed.'));
         }
 
-        $content = (string) data_get($response->json(), 'choices.0.message.content', '');
+        $body = (array) $response->json();
+        $this->lastOpenAiUsageMetrics = function_exists('ai_usage_from_openai_chat')
+            ? ai_usage_from_openai_chat($body, $model)
+            : [];
+
+        $content = (string) data_get($body, 'choices.0.message.content', '');
         $decoded = json_decode($content, true);
 
         if (! is_array($decoded)) {

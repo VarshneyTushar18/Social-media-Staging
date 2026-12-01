@@ -12,6 +12,7 @@
     'dialogDescription' => null,
     'buttonLabel' => null,
     'placeholder' => null,
+    'showClear' => true,
 ])
 
 @php
@@ -1069,17 +1070,19 @@
             </x-ui.modal>
         </div>
 
-        <div class="flex items-center justify-end">
-            <button
-                x-cloak
-                x-show="fileValue"
-                type="button"
-                class="text-sm font-medium transition hover:opacity-80"
-                style="color: var(--theme-muted-text-color);"
-                x-on:click="clear()"
-            >
-                {{ __('Clear') }}
-            </button>
-        </div>
+        @if ($showClear)
+            <div class="flex items-center justify-end">
+                <button
+                    x-cloak
+                    x-show="fileValue"
+                    type="button"
+                    class="text-sm font-medium transition hover:opacity-80"
+                    style="color: var(--theme-muted-text-color);"
+                    x-on:click="clear()"
+                >
+                    {{ __('Clear') }}
+                </button>
+            </div>
+        @endif
     </div>
 </x-ui.field>

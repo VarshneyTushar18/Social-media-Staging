@@ -26,7 +26,8 @@ Route::middleware(['web', 'auth'])->group(function (): void {
         ->name('portal.agents.website.sites.create');
     Route::livewire('portal/agents/website/sites/{websiteSite}', WebsiteSitePreview::class)
         ->name('portal.agents.website.sites.preview');
-    Route::livewire('portal/agents/website/sites/{websiteSite}/open', WebsiteLandingPreview::class)
+    Route::livewire('portal/agents/website/sites/{websiteSite}/open/{page?}', WebsiteLandingPreview::class)
+        ->where('page', 'about|services|blog|contact')
         ->name('portal.agents.website.sites.open');
     Route::livewire('portal/agents/website/sites/{websiteSite}/publish', WebsitePublishWizard::class)
         ->name('portal.agents.website.sites.publish');

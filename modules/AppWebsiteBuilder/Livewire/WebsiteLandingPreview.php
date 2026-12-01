@@ -8,17 +8,21 @@ use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
 use Modules\AppWebsiteBuilder\Support\WebsiteLandingAssets;
+use Modules\AppWebsiteBuilder\Support\WebsiteMultiPage;
 
 #[Title('Website preview')]
 class WebsiteLandingPreview extends Component
 {
     public WebsiteSite $websiteSite;
 
-    public function mount(WebsiteSite $websiteSite): void
+    public ?string $page = null;
+
+    public function mount(WebsiteSite $websiteSite, ?string $page = null): void
     {
         $this->guardWebsiteAgent();
         $this->guardSiteAccess($websiteSite);
         $this->websiteSite = $websiteSite;
+        $this->page = $page;
     }
 
     public function render(): View
@@ -33,9 +37,13 @@ class WebsiteLandingPreview extends Component
             (string) ($raw['user_prompt'] ?? ''),
         );
 
+        $currentPage = WebsiteMultiPage::normalizeCurrentPage($this->page, $content);
+
         return view('appwebsitebuilder::livewire.website-landing-preview', [
             'site' => $this->websiteSite,
             'content' => $content,
+            'currentPage' => $currentPage,
+            'navMode' => WebsiteMultiPage::NAV_MODE_PREVIEW,
         ])->layout('appwebsitebuilder::layouts.landing-preview', [
             'title' => $this->websiteSite->name,
         ]);

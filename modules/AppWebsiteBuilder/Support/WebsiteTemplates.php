@@ -90,15 +90,19 @@ class WebsiteTemplates
     {
         $text = strtolower(trim($siteType));
 
+        if (self::promptMentionsGaming($text)) {
+            return 'general';
+        }
+
         if (
             str_contains($text, 'pet')
-            || str_contains($text, 'groom')
+            || self::promptMentionsPetGrooming($text)
             || str_contains($text, 'dog')
             || str_contains($text, 'cat')
             || str_contains($text, 'puppy')
             || str_contains($text, 'kitten')
             || str_contains($text, 'veterinar')
-            || str_contains($text, 'animal')
+            || (preg_match('/\b(animal|animals)\b/', $text) === 1 && ! self::promptMentionsGaming($text))
         ) {
             return 'pet';
         }
@@ -138,6 +142,7 @@ class WebsiteTemplates
         $niche = self::resolveLocalNiche($userPrompt);
 
         $slug = match (true) {
+            self::promptMentionsGaming($userPrompt) => 'general',
             $niche === 'pet' => 'pet',
             $niche === 'cleaning' => 'cleaning',
             $niche === 'beauty' => 'beauty',
@@ -166,6 +171,44 @@ class WebsiteTemplates
             'slug' => $slug,
             'image_niche' => $imageNiche,
         ];
+    }
+
+    public static function promptMentionsGaming(string $text): bool
+    {
+        $text = strtolower(trim($text));
+
+        foreach ([
+            'online gaming',
+            'video game',
+            'video games',
+            'esports',
+            'e-sports',
+            'game platform',
+            'gaming platform',
+            'multiplayer',
+            'game server',
+            'arcade',
+            'igaming',
+            'casino game',
+            'slot game',
+        ] as $token) {
+            if (str_contains($text, $token)) {
+                return true;
+            }
+        }
+
+        if (preg_match('/\b(gaming|gamer|gameplay|videogames?)\b/', $text) === 1) {
+            return true;
+        }
+
+        return false;
+    }
+
+    protected static function promptMentionsPetGrooming(string $text): bool
+    {
+        $text = strtolower(trim($text));
+
+        return preg_match('/\b(groom|grooming|groomer)\b/', $text) === 1;
     }
 
     protected static function promptMentionsRestaurant(string $text): bool
@@ -1033,6 +1076,8 @@ class WebsiteTemplates
                 ['title' => __('Editable copy'), 'description' => __('Update headlines and descriptions in the preview editor.'), 'icon' => 'pen', 'image_query' => 'writing desk'],
                 ['title' => __('Mobile ready'), 'description' => __('Looks great on phones and desktops out of the box.'), 'icon' => 'mobile-screen', 'image_query' => 'mobile phone'],
                 ['title' => __('Quick launch'), 'description' => __('Skip the blank page and publish faster.'), 'icon' => 'rocket', 'image_query' => 'startup'],
+                ['title' => __('Quality you can trust'), 'description' => __('Polished defaults you can refine for your brand.'), 'icon' => 'award', 'image_query' => 'quality'],
+                ['title' => __('Built for convenience'), 'description' => __('Visitors find what they need quickly on any device.'), 'icon' => 'clock', 'image_query' => 'convenience'],
             ],
             'faq_headline' => __('Frequently asked questions'),
             'faq_subheadline' => __('Quick answers before you reach out.'),
@@ -1295,6 +1340,8 @@ class WebsiteTemplates
                 ['title' => __('Cozy atmosphere'), 'description' => __('Lighting and seating for every occasion.'), 'icon' => 'wine-glass', 'image_query' => 'restaurant interior'],
                 ['title' => __('Events & catering'), 'description' => __('Private dining and party trays.'), 'icon' => 'champagne-glasses', 'image_query' => 'restaurant event'],
                 ['title' => __('Reserve online'), 'description' => __('Hold a table in a few taps.'), 'icon' => 'calendar-check', 'image_query' => 'restaurant reservation'],
+                ['title' => __('Quality ingredients'), 'description' => __('Sourced for flavor, safety, and consistency in every order.'), 'icon' => 'leaf', 'image_query' => 'fresh ingredients'],
+                ['title' => __('Flexible ordering'), 'description' => __('Pickup, delivery, and group orders that fit your schedule.'), 'icon' => 'bag-shopping', 'image_query' => 'food delivery'],
             ],
             'creative' => [
                 ['title' => __('Portfolio depth'), 'description' => __('Case studies that show process and results.'), 'icon' => 'images', 'image_query' => 'design portfolio'],

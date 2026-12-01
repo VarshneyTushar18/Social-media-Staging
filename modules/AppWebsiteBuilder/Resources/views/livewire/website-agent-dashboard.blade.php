@@ -134,13 +134,23 @@
                         class="relative min-h-[22rem] overflow-hidden rounded-[var(--theme-card-radius,0.875rem)] border sm:min-h-[18.5rem]"
                         style="border-color: var(--theme-border-color); background: rgba(var(--theme-border-color-rgb), 0.25);"
                     >
-                        <img
-                            src="{{ $card['preview_url'] }}"
-                            alt=""
-                            class="absolute inset-0 h-full w-full object-cover"
-                            loading="lazy"
-                            onerror="this.onerror=null;this.src=@js($card['preview_fallback']);"
-                        />
+                        @if (filled($card['preview_url']))
+                            <img
+                                src="{{ $card['preview_url'] }}"
+                                alt=""
+                                class="absolute inset-0 h-full w-full object-cover"
+                                loading="lazy"
+                                @if (filled($card['preview_fallback'] ?? ''))
+                                    onerror="this.onerror=null;this.src=@js($card['preview_fallback']);"
+                                @endif
+                            />
+                        @else
+                            <div
+                                class="absolute inset-0"
+                                style="background: linear-gradient(145deg, {{ $card['accent'] }}, #0f172a);"
+                                aria-hidden="true"
+                            ></div>
+                        @endif
                         <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/55 to-slate-950/15"></div>
 
                         <div class="absolute inset-0 flex min-h-0 flex-col p-4 sm:p-5">

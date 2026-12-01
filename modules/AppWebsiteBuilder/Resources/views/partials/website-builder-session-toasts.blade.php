@@ -1,9 +1,7 @@
 @php
+    // status, error, warning — app shell (shell.blade.php) already toasts these once.
     $sessionToastVariants = [
         'success' => 'success',
-        'status' => 'success',
-        'error' => 'danger',
-        'warning' => 'warning',
     ];
 @endphp
 

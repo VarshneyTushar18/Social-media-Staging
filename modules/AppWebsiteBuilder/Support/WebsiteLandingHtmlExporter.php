@@ -7,14 +7,31 @@ use Modules\AppWebsiteBuilder\Models\WebsiteSite;
 
 class WebsiteLandingHtmlExporter
 {
-    public static function forSite(WebsiteSite $site, array $content): string
+    public static function forSite(WebsiteSite $site, array $content, ?string $currentPage = null): string
     {
         $content = self::withAbsoluteImageUrls($content);
+        $currentPage = WebsiteMultiPage::normalizeCurrentPage($currentPage, $content);
 
         return trim(View::make('appwebsitebuilder::exports.landing-html', [
             'site' => $site,
             'content' => $content,
+            'currentPage' => $currentPage,
+            'navMode' => WebsiteMultiPage::NAV_MODE_RELATIVE,
         ])->render());
+    }
+
+    /**
+     * @return array<string, string> filename => html
+     */
+    public static function allPagesForSite(WebsiteSite $site, array $content): array
+    {
+        $exports = [];
+
+        foreach (WebsiteMultiPage::exportFilenamesForContent($content) as $filename => $page) {
+            $exports[$filename] = self::forSite($site, $content, $page);
+        }
+
+        return $exports;
     }
 
     /**

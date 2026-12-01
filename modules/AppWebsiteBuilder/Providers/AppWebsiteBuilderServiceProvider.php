@@ -48,7 +48,7 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
 
         register_credit_action([
             'key' => 'website_builder_ai_image',
-            'label' => __('Website Builder AI image'),
+            'label' => __('AI img'),
             'default_cost' => 1,
             'order' => 24,
             'description' => __('Credits deducted for each AI-generated landing page image (when Admin → AI Image is enabled).'),
@@ -60,6 +60,22 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'default_cost' => 1,
             'order' => 21,
             'description' => __('Credits deducted each time AI expands your website owner brief.'),
+        ]);
+
+        register_credit_action([
+            'key' => 'website_builder_ai_edit',
+            'label' => __('Website Builder AI edit'),
+            'default_cost' => 1,
+            'order' => 22,
+            'description' => __('Credits deducted each time AI revises site copy from your edit prompt.'),
+        ]);
+
+        register_credit_action([
+            'key' => 'website_builder_ai_edit_image',
+            'label' => __('Website Builder AI edit image regeneration'),
+            'default_cost' => 1,
+            'order' => 23,
+            'description' => __('Credits deducted for each landing image regenerated during Edit with AI (logo, hero, about, contact).'),
         ]);
 
         register_credit_action([

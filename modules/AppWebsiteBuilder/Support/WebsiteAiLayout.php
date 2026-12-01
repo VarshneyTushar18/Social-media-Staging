@@ -57,11 +57,21 @@ class WebsiteAiLayout
      * @param  array<string, mixed>  $layoutFromAi
      * @return array<string, mixed>
      */
-    public static function resolve(array $layoutFromAi, string $siteType, string $userPrompt): array
-    {
+    public static function resolve(
+        array $layoutFromAi,
+        string $siteType,
+        string $userPrompt,
+        string $varietySeed = '',
+    ): array {
         $userPrompt = trim($userPrompt);
         $promptMode = $userPrompt !== '';
+        $varietySeed = trim($varietySeed);
+        if ($varietySeed === '') {
+            $varietySeed = bin2hex(random_bytes(8));
+        }
+
         $seed = $promptMode ? $userPrompt : trim($siteType);
+        $varietyBlob = $seed.'|'.$varietySeed;
         $hints = self::inferVariantsFromPrompt($seed, $siteType);
 
         $config = [
@@ -70,6 +80,7 @@ class WebsiteAiLayout
             'from_template' => false,
             'sections' => self::canonicalBodySectionOrder(),
             'layout_source' => self::isComplete($layoutFromAi) ? 'ai' : 'inferred',
+            'layout_variety_seed' => $varietySeed,
         ];
 
         foreach (self::allowedVariants() as $key => $allowed) {
@@ -87,9 +98,9 @@ class WebsiteAiLayout
             }
 
             if ($promptMode) {
-                $config[$key] = $allowed[self::hashIndex($seed.'|'.$key, count($allowed))];
+                $config[$key] = $allowed[self::hashIndex($varietyBlob.'|'.$key, count($allowed))];
             } else {
-                $config[$key] = $allowed[self::hashIndex($seed.'|'.$siteType.'|'.$key, count($allowed))];
+                $config[$key] = $allowed[self::hashIndex($varietyBlob.'|'.$siteType.'|'.$key, count($allowed))];
             }
         }
 
@@ -106,10 +117,103 @@ class WebsiteAiLayout
         if ($skinFromAi !== '' && in_array($skinFromAi, $allowedSkins, true)) {
             $config['skin'] = $skinFromAi;
         } else {
-            $config['skin'] = self::inferSkin($seed.($promptMode ? '' : '|'.$siteType), $siteType);
+            $config['skin'] = self::inferSkin($varietyBlob.($promptMode ? '' : '|'.$siteType), $siteType);
+        }
+
+        if ($promptMode
+            && ! WebsitePromptImagePipeline::isAdminAiImagesEnabled()
+            && in_array((string) ($config['services'] ?? ''), ['image-cards', 'product-grid'], true)) {
+            $config['services'] = 'icon-row';
         }
 
         return $config;
+    }
+
+    /**
+     * @param  array<string, mixed>  $layout
+     * @param  array<string, mixed>  $patch
+     * @return array<string, mixed>
+     */
+    public static function patchLayout(array $layout, array $patch): array
+    {
+        $layout = is_array($layout) ? $layout : [];
+
+        foreach (self::allowedVariants() as $key => $allowed) {
+            if (! array_key_exists($key, $patch)) {
+                continue;
+            }
+
+            $value = strtolower(trim((string) $patch[$key]));
+
+            if ($value !== '' && in_array($value, $allowed, true)) {
+                $layout[$key] = $value;
+            }
+        }
+
+        if (array_key_exists('skin', $patch)) {
+            $skin = preg_replace('/[^a-z0-9-]/', '', strtolower(trim((string) $patch['skin'])));
+
+            if ($skin !== '' && in_array($skin, self::allowedSkins(), true)) {
+                $layout['skin'] = $skin;
+            }
+        }
+
+        return $layout;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function inferPatchFromEditInstruction(string $instruction): array
+    {
+        $instruction = trim($instruction);
+
+        if ($instruction === '') {
+            return [];
+        }
+
+        $blob = strtolower($instruction);
+        $hints = self::inferVariantsFromPrompt($instruction, '');
+        $patch = [];
+
+        foreach (self::allowedVariants() as $key => $allowed) {
+            if (! isset($hints[$key])) {
+                continue;
+            }
+
+            $mentionsKey = match ($key) {
+                'nav' => (bool) preg_match('/\b(nav|navigation|menu bar|header bar)\b/', $blob),
+                'hero' => (bool) preg_match('/\b(hero|banner|above the fold|header section)\b/', $blob),
+                'about' => (bool) preg_match('/\b(about)\b/', $blob),
+                'services' => (bool) preg_match('/\b(service|services|offering|icon row|photo card|product grid)\b/', $blob),
+                'highlights' => (bool) preg_match('/\b(highlight|benefit|feature row)\b/', $blob),
+                'faq' => (bool) preg_match('/\b(faq|questions?)\b/', $blob),
+                'contact' => (bool) preg_match('/\b(contact|footer form)\b/', $blob),
+                default => false,
+            };
+
+            if ($mentionsKey && in_array($hints[$key], $allowed, true)) {
+                $patch[$key] = $hints[$key];
+            }
+        }
+
+        foreach (self::allowedVariants() as $key => $allowed) {
+            foreach ($allowed as $variant) {
+                if (str_contains($blob, str_replace('-', ' ', $variant)) || str_contains($blob, $variant)) {
+                    $patch[$key] = $variant;
+                }
+            }
+        }
+
+        if (preg_match('/\b(layout|ui|design|look|style|skin|color pattern|color scheme|whole website)\b/', $blob)) {
+            $skin = self::inferSkin($instruction, '');
+
+            if ($skin !== '') {
+                $patch['skin'] = $skin;
+            }
+        }
+
+        return $patch;
     }
 
     /**
@@ -168,7 +272,10 @@ class WebsiteAiLayout
             'Required "layout" object with ALL keys set from the owner instructions: '.$variants.'.',
             'layout.sections: MUST be exactly this order — about, services, highlights, faq, contact (each once).',
             'Read the owner prompt carefully: luxury vs playful vs B2B vs restaurant vs shop must change nav, hero, services, highlights, and faq styles.',
-            'Two different owner prompts MUST produce different layout and theme values. Do not default every shop to center hero + product-grid.',
+            'Two different owner prompts MUST produce different layout and theme values. Vary nav, hero, about, services, highlights, faq, and contact across generations.',
+            'When AI images are enabled: up to 4 images (logo mark, hero background, about, contact). Pick hero/contact variants that fit (banner, center, split, overlap; gradient, light-split, minimal-bar).',
+            'Pick layout.services from the full list (image-cards and product-grid suit shops with photos; icon-row, feature-list, menu-rows suit icon-only).',
+            'Pick layout.faq as accordion or simple based on brief. Use different skin values when industry allows.',
             WebsiteAiTheme::promptInstructions(),
         ]);
     }
