@@ -46,6 +46,7 @@
                 alt=""
                 class="lp-subpage-banner-bg h-full w-full object-cover object-top"
                 loading="eager"
+                fetchpriority="high"
                 decoding="async"
                 referrerpolicy="no-referrer"
                 @if ($imageFallback !== '')
@@ -74,6 +75,7 @@
                 alt=""
                 class="aspect-[4/3] w-full rounded-2xl object-cover object-center shadow-xl"
                 loading="eager"
+                fetchpriority="high"
                 decoding="async"
                 referrerpolicy="no-referrer"
                 @if ($imageFallback !== '')

@@ -1,0 +1,9 @@
+/**
+ * Tailwind v4 entry for a single compiled landing.css (export prep only — not wired yet).
+ * Requires @tailwindcss/cli v4 (same stack as resources/themes/shared/css/theme-base.css).
+ */
+@import "../../../resources/themes/shared/css/theme-base.css";
+
+@source "../../Resources/views/partials/landing-site.blade.php";
+@source "../../Resources/views/partials/landing/**/*.blade.php";
+@source "./landing-export.safelist.css";

@@ -26,8 +26,13 @@
 
 @include(theme_view('partials.embed-code-head', 'app'))
 
-<link rel="icon" href="{{ $siteFavicon }}" type="{{ $siteFaviconType }}">
-<link rel="apple-touch-icon" href="{{ $siteFavicon }}">
+@php
+    $skipAppFavicon = filter_var($skipAppFavicon ?? false, FILTER_VALIDATE_BOOLEAN);
+@endphp
+@if (! $skipAppFavicon)
+    <link rel="icon" href="{{ $siteFavicon }}" type="{{ $siteFaviconType }}">
+    <link rel="apple-touch-icon" href="{{ $siteFavicon }}">
+@endif
 
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800|instrument-sans:400,500,600,700|plus-jakarta-sans:400,500,600,700,800|manrope:400,500,600,700,800|outfit:400,500,600,700,800|sora:400,500,600,700,800|space-grotesk:400,500,600,700|public-sans:400,500,600,700,800|ibm-plex-sans:400,500,600,700|dm-sans:400,500,600,700,800" rel="stylesheet" />

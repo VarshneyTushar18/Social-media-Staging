@@ -18,6 +18,7 @@
                 data-custom-fit="1"
                 style="object-fit: {{ $heroBgFit ?? 'cover' }}; object-position: {{ $heroBgObjectPosition ?? 'center center' }};"
                 loading="eager"
+                fetchpriority="high"
                 decoding="async"
                 referrerpolicy="no-referrer"
                 onerror="this.onerror=null;this.src=@js($imageFallbacks['hero'] ?? '');"
@@ -39,7 +40,10 @@
                 @if ($tagline !== '')
                     <p class="text-sm font-semibold uppercase tracking-widest text-white/75">{{ $tagline }}</p>
                 @endif
-                <h1 class="text-3xl font-bold leading-tight sm:text-5xl lg:text-6xl">
+                <h1 @class([
+                    'text-3xl font-bold leading-tight sm:text-5xl lg:text-6xl',
+                    'lp-hero-headline--compact' => (bool) ($heroHeadlineCompact ?? false),
+                ])>
                     {{ data_get($hero, 'headline', __('Welcome to :name', ['name' => $siteName])) }}
                 </h1>
                 @if (filled(data_get($hero, 'subheadline')))
@@ -58,7 +62,10 @@
                 @if ($tagline !== '')
                     <p class="text-sm font-medium text-white/75">{{ $tagline }}</p>
                 @endif
-                <h1 class="text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">
+                <h1 @class([
+                    'text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl',
+                    'lp-hero-headline--compact' => (bool) ($heroHeadlineCompact ?? false),
+                ])>
                     {{ data_get($hero, 'headline', __('Welcome to :name', ['name' => $siteName])) }}
                 </h1>
                 @if (filled(data_get($hero, 'subheadline')))
@@ -78,14 +85,17 @@
                     @if ($tagline !== '')
                         <p class="text-sm font-medium text-white/80">{{ $tagline }}</p>
                     @endif
-                    <h1 class="text-3xl font-black leading-tight sm:text-5xl">
+                    <h1 @class([
+                        'text-3xl font-black leading-tight sm:text-5xl',
+                        'lp-hero-headline--compact' => (bool) ($heroHeadlineCompact ?? false),
+                    ])>
                         {{ data_get($hero, 'headline', __('Welcome to :name', ['name' => $siteName])) }}
                     </h1>
                 </div>
                 @if ($heroFeatureImage !== '')
                     <div class="lp-hero-overlap-media min-w-0">
                         <div class="overflow-hidden rounded-2xl border border-white/25 shadow-2xl sm:rounded-3xl sm:border-4 sm:border-white/30">
-                            <img src="{{ $heroFeatureImage }}" alt="" class="lp-hero-overlap-img aspect-[4/3] w-full object-cover" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=@js($imageFallbacks['feature'] ?? '');" />
+                            <img src="{{ $heroFeatureImage }}" alt="" class="lp-hero-overlap-img aspect-[4/3] w-full object-cover" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=@js($imageFallbacks['feature'] ?? '');" />
                         </div>
                     </div>
                 @endif
@@ -108,7 +118,10 @@
                     @if ($tagline !== '')
                         <p class="text-sm font-medium text-white/75">{{ $tagline }}</p>
                     @endif
-                    <h1 class="text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">
+                    <h1 @class([
+                    'text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl',
+                    'lp-hero-headline--compact' => (bool) ($heroHeadlineCompact ?? false),
+                ])>
                         {{ data_get($hero, 'headline', __('Welcome to :name', ['name' => $siteName])) }}
                     </h1>
                     @if (filled(data_get($hero, 'subheadline')))
@@ -122,7 +135,7 @@
                 </div>
                 @if ($heroFeatureImage !== '')
                     <div class="lp-hero-aside overflow-hidden rounded-2xl border border-white/20 shadow-2xl">
-                        <img src="{{ $heroFeatureImage }}" alt="" class="aspect-[4/3] w-full object-cover lg:aspect-square" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=@js($imageFallbacks['feature'] ?? '');" />
+                        <img src="{{ $heroFeatureImage }}" alt="" class="aspect-[4/3] w-full object-cover lg:aspect-square" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=@js($imageFallbacks['feature'] ?? '');" />
                     </div>
                 @endif
             </div>

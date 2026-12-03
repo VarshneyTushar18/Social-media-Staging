@@ -42,11 +42,28 @@ final class WebsiteSectionContentSchemas
         string $sectionType,
         array $meta,
         string $designJson,
+        bool $phase4Generation = false,
     ): string {
         $sectionName = trim((string) ($meta['name'] ?? ''));
         $sectionDescription = trim((string) ($meta['description'] ?? ''));
 
-        $schema = self::jsonSchemaInstructions($sectionType);
+        $schema = self::jsonSchemaInstructions($sectionType, $phase4Generation);
+
+        $outputRules = [
+            '- Include "type" set to "'.$sectionType.'".',
+            '- Match the schema for this section type:',
+            $schema,
+            '- Do not invent extra sections or pages.',
+            '- Short CTA labels max 4 words / 40 chars.',
+            '- Icons: Font Awesome 6 solid slug without fa- prefix.',
+            '- image_query: 3–8 English words matching industry (when applicable).',
+        ];
+
+        if (WebsiteDesignPhase5::willApplyOnNewGeneration() && WebsiteContentLanguage::isConfiguredEnglishOnly()) {
+            $outputRules[] = '- '.WebsiteContentLanguage::phase5EnglishOnlyPromptRule();
+        } elseif ($phase4Generation) {
+            $outputRules[] = '- '.WebsiteContentLanguage::languagePromptRule();
+        }
 
         return implode("\n", array_filter([
             'Write landing-page content for ONE section only. Return JSON only — no markdown.',
@@ -63,17 +80,11 @@ final class WebsiteSectionContentSchemas
             $ownerPrompt,
             '',
             'Output rules:',
-            '- Include "type" set to "'.$sectionType.'".',
-            '- Match the schema for this section type:',
-            $schema,
-            '- Do not invent extra sections or pages.',
-            '- Short CTA labels max 4 words / 40 chars.',
-            '- Icons: Font Awesome 6 solid slug without fa- prefix.',
-            '- image_query: 3–8 English words matching industry (when applicable).',
+            ...$outputRules,
         ]));
     }
 
-    public static function jsonSchemaInstructions(string $type): string
+    public static function jsonSchemaInstructions(string $type, bool $phase4Generation = false): string
     {
         return match ($type) {
             'hero' => 'hero: headline, subheadline, cta_text, image_query, image_alt',
@@ -85,7 +96,9 @@ final class WebsiteSectionContentSchemas
             'form' => 'form: headline, body, email_placeholder, phone_placeholder',
             'mission_vision' => 'mission_vision: headline, body (mission paragraph then blank line then vision paragraph)',
             'values' => 'values: headline, items[3-6]{title, description}',
-            'team' => 'team: headline, body, items[2-4]{name, role, blurb}',
+            'team' => $phase4Generation
+                ? WebsiteDesignV4Prompt::teamSchemaLine()
+                : 'team: headline, body, items[2-4]{name, role, blurb}',
             'process' => 'process: headline, items[3-5]{title, description}',
             'cta' => 'cta: headline, body, cta_text',
             'listing', 'featured_post', 'single_post', 'newsletter' => self::blogSectionSchema($type),

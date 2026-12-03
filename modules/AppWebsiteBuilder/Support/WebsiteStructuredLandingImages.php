@@ -81,7 +81,101 @@ final class WebsiteStructuredLandingImages
      */
     public static function synchronize(array $content): array
     {
-        return self::applyLandingUrls($content, self::extractLandingUrls($content));
+        $urls = self::extractLandingUrls($content);
+
+        if (self::isStructureDrivenContent($content)) {
+            return self::applyStructureChromeUrls($content, $urls);
+        }
+
+        return self::applyLandingUrls($content, $urls);
+    }
+
+    /**
+     * Propagate logo + hero only — keep per-slot section images from AI generation.
+     *
+     * @param  array{logo?: string, hero_background?: string, about?: string, contact?: string}  $urls
+     * @return array<string, mixed>
+     */
+    public static function applyStructureChromeUrls(array $content, array $urls): array
+    {
+        if (isset($urls['logo'])) {
+            $content['site_logo_url'] = $urls['logo'];
+        }
+
+        if (isset($urls['hero_background'])) {
+            $content['hero_image_url'] = $urls['hero_background'];
+        }
+
+        return $content;
+    }
+
+    /**
+     * Preserve AI image URLs keyed by structure_slot before assembly reshapes section trees.
+     *
+     * @return array<string, string>
+     */
+    public static function collectStructureSlotImageUrls(array $content): array
+    {
+        /** @var array<string, string> $map */
+        $map = [];
+
+        $remember = static function (array $section) use (&$map): void {
+            $slot = trim((string) ($section['structure_slot'] ?? ''));
+            if ($slot === '') {
+                return;
+            }
+
+            $url = trim((string) ($section['image_url'] ?? ''));
+            if ($url !== '') {
+                $map[$slot] = $url;
+            }
+        };
+
+        $structured = is_array($content['structured_sections'] ?? null) ? $content['structured_sections'] : [];
+        foreach ($structured as $sections) {
+            if (! is_array($sections)) {
+                continue;
+            }
+
+            foreach ($sections as $section) {
+                if (is_array($section)) {
+                    $remember($section);
+                }
+            }
+        }
+
+        $slots = is_array($content['completed_section_slots'] ?? null) ? $content['completed_section_slots'] : [];
+        foreach ($slots as $section) {
+            if (is_array($section)) {
+                $remember($section);
+            }
+        }
+
+        $flat = is_array($content['sections'] ?? null) ? $content['sections'] : [];
+        foreach ($flat as $section) {
+            if (is_array($section)) {
+                $remember($section);
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  array<string, mixed>  $section
+     * @param  array<string, string>  $slotImageUrls
+     * @return array<string, mixed>
+     */
+    public static function attachSlotImageUrl(array $section, array $slotImageUrls, ?string $slot = null): array
+    {
+        $slot = $slot ?? trim((string) ($section['structure_slot'] ?? ''));
+        if ($slot === '' || ! isset($slotImageUrls[$slot])) {
+            return $section;
+        }
+
+        $section['image_url'] = $slotImageUrls[$slot];
+
+        return $section;
     }
 
     /**

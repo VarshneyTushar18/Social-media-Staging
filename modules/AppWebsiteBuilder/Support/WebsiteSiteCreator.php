@@ -141,7 +141,12 @@ class WebsiteSiteCreator
                 $content = WebsitePromptImagePipeline::generateForContent($user, $content, $site->id);
 
                 if (! WebsitePromptImagePipeline::landingImageSlotsComplete($content)) {
-                    throw new RuntimeException(__('AI landing images did not finish (logo, hero, about, and contact).'));
+                    $missing = WebsitePromptImagePipeline::missingLandingImageSlotLabels($content);
+                    $message = $missing !== []
+                        ? __('AI landing images did not finish. Missing slots: :slots.', ['slots' => implode(', ', $missing)])
+                        : __('AI landing images did not finish.');
+
+                    throw new RuntimeException($message);
                 }
 
                 $content['ai_images_status'] = 'completed';

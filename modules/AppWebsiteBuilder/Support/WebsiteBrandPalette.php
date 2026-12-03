@@ -146,6 +146,32 @@ class WebsiteBrandPalette
         return null;
     }
 
+    public static function inferCategoryFromText(string $text): string
+    {
+        return self::inferCategory(strtolower(trim($text)));
+    }
+
+    /**
+     * Wizard logo step: infer accent hex from site name + logo prompt (phase 3 v2).
+     */
+    public static function wizardLogoBrandHex(string $siteName, string $logoPrompt): string
+    {
+        if (! config('website_builder.design_v2', true) || ! config('website_builder.design_v2_phase3', true)) {
+            return self::DEFAULT_PRIMARY;
+        }
+
+        $blob = strtolower(trim($siteName.' '.$logoPrompt));
+        $category = self::inferCategory($blob);
+
+        if ($category === 'general') {
+            return self::DEFAULT_PRIMARY;
+        }
+
+        $pair = self::pickPair($category, $blob, $siteName !== '' ? $siteName : 'logo', '');
+
+        return WebsiteLandingAssets::sanitizeHexPublic($pair['primary'], self::DEFAULT_PRIMARY);
+    }
+
     protected static function inferCategory(string $blob): string
     {
         $rules = [

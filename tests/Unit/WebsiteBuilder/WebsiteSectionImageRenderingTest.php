@@ -63,7 +63,7 @@ test('services partial renders section image for icon row layout', function () {
     expect($html)->toContain('https://cdn.example.test/services-banner.jpg');
 });
 
-test('services partial skips section banner when item images exist in image cards layout', function () {
+test('services partial shows section banner on prompt sites even when item images exist in image cards layout', function () {
     $html = View::make('appwebsitebuilder::partials.landing.services', [
         'services' => [
             'headline' => 'Our services',
@@ -73,13 +73,28 @@ test('services partial skips section banner when item images exist in image card
             ],
         ],
         'layout' => ['services' => 'image-cards'],
+        'isPromptSite' => true,
         'isSubpage' => false,
         'brand' => '#2563eb',
         'imageFallbacks' => [],
     ])->render();
 
     expect($html)->toContain('https://cdn.example.test/item.jpg')
-        ->and($html)->not->toContain('https://cdn.example.test/services-banner.jpg');
+        ->and($html)->toContain('https://cdn.example.test/services-banner.jpg');
+});
+
+test('contact form partial renders structured section image', function () {
+    $html = View::make('appwebsitebuilder::partials.landing.pages.contact-form', [
+        'structuredSection' => [
+            'type' => 'form',
+            'image_url' => 'https://cdn.example.test/contact-form.jpg',
+        ],
+        'content' => [],
+        'brand' => '#2563eb',
+        'imageFallbacks' => [],
+    ])->render();
+
+    expect($html)->toContain('https://cdn.example.test/contact-form.jpg');
 });
 
 test('generic section renders optional image beside copy', function () {

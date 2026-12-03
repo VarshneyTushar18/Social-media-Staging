@@ -15,9 +15,11 @@ class WebsiteAiLayout
     }
 
     /**
+     * Baseline keys used for AI completeness and non–phase-3 sites.
+     *
      * @return array<string, list<string>>
      */
-    public static function allowedVariants(): array
+    public static function baselineAllowedVariants(): array
     {
         return [
             'nav' => ['light', 'dark', 'minimal'],
@@ -31,15 +33,123 @@ class WebsiteAiLayout
     }
 
     /**
+     * Extra layout values introduced in design phase 3.
+     *
      * @return array<string, list<string>>
      */
-    public static function allowedPageVariants(): array
+    public static function phase3ExtraVariants(): array
+    {
+        return [
+            'services' => ['numbered-steps', 'bento'],
+            'highlights' => ['big-numbers'],
+        ];
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public static function baselineAllowedPageVariants(): array
     {
         return [
             'page_intro' => ['standard', 'centered', 'split', 'banner'],
             'values' => ['icon-grid', 'split-cards', 'list'],
             'services_cta' => ['banner', 'split', 'centered'],
         ];
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public static function phase3ExtraPageVariants(): array
+    {
+        return [
+            'team' => ['grid', 'grid-with-hover', 'large-cards'],
+            'process' => ['steps', 'timeline'],
+            'services_cta' => ['split-image'],
+        ];
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public static function allowedVariants(bool $includePhase3 = false): array
+    {
+        $merged = self::baselineAllowedVariants();
+
+        if (! $includePhase3) {
+            return $merged;
+        }
+
+        foreach (self::phase3ExtraVariants() as $key => $extra) {
+            $merged[$key] = array_values(array_unique(array_merge($merged[$key] ?? [], $extra)));
+        }
+
+        return $merged;
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public static function allowedPageVariants(bool $includePhase3 = false): array
+    {
+        $merged = self::baselineAllowedPageVariants();
+
+        if (! $includePhase3) {
+            return $merged;
+        }
+
+        foreach (self::phase3ExtraPageVariants() as $key => $extra) {
+            if ($key === 'services_cta') {
+                $merged[$key] = array_values(array_unique(array_merge($merged[$key] ?? [], $extra)));
+            } else {
+                $merged[$key] = $extra;
+            }
+        }
+
+        return $merged;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function phase3LayoutFallbacks(): array
+    {
+        return [
+            'services.numbered-steps' => 'feature-list',
+            'services.bento' => 'image-cards',
+            'highlights.big-numbers' => 'stat-row',
+            'team.grid-with-hover' => 'grid',
+            'team.large-cards' => 'grid',
+            'process.timeline' => 'steps',
+            'services_cta.split-image' => 'split',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $layout
+     * @return array<string, mixed>
+     */
+    public static function stripPhase3ExclusiveLayoutValues(array $layout): array
+    {
+        $fallbacks = self::phase3LayoutFallbacks();
+
+        foreach (['services', 'highlights'] as $globalKey) {
+            $value = strtolower(trim((string) ($layout[$globalKey] ?? '')));
+            $mapKey = $globalKey.'.'.$value;
+            if ($value !== '' && isset($fallbacks[$mapKey])) {
+                $layout[$globalKey] = $fallbacks[$mapKey];
+            }
+        }
+
+        foreach (['team', 'process', 'services_cta'] as $pageKey) {
+            $value = strtolower(trim((string) ($layout[$pageKey] ?? '')));
+            $mapKey = $pageKey.'.'.$value;
+            if ($value !== '' && isset($fallbacks[$mapKey])) {
+                $layout[$pageKey] = $fallbacks[$mapKey];
+            }
+        }
+
+        return $layout;
     }
 
     /**
@@ -94,7 +204,7 @@ class WebsiteAiLayout
         }
 
         $global = [];
-        foreach (self::allowedVariants() as $key => $allowed) {
+        foreach (self::allowedVariants(true) as $key => $allowed) {
             $value = strtolower(trim((string) ($layoutConfig[$key] ?? '')));
             if ($value !== '' && in_array($value, $allowed, true)) {
                 $global[$key] = $value;
@@ -119,8 +229,12 @@ class WebsiteAiLayout
      * @param  array<string, mixed>  $layoutConfig
      * @return array<string, mixed>
      */
-    public static function resolveForPage(array $layoutConfig, string $pageSlug, bool $isPromptSite): array
-    {
+    public static function resolveForPage(
+        array $layoutConfig,
+        string $pageSlug,
+        bool $isPromptSite,
+        bool $includePhase3 = false,
+    ): array {
         if (! $isPromptSite || $layoutConfig === []) {
             return $layoutConfig;
         }
@@ -135,7 +249,7 @@ class WebsiteAiLayout
 
         $pages = is_array($normalized['pages'] ?? null) ? $normalized['pages'] : [];
         $overrides = is_array($pages[$pageKey] ?? null) ? $pages[$pageKey] : [];
-        $merged = array_merge($global, self::sanitizePageOverrides($overrides));
+        $merged = array_merge($global, self::sanitizePageOverrides($overrides, $includePhase3));
 
         foreach (['skin', 'template_key', 'source', 'layout_source', 'layout_variety_seed', 'sections', 'from_template'] as $metaKey) {
             if (array_key_exists($metaKey, $normalized)) {
@@ -145,6 +259,10 @@ class WebsiteAiLayout
 
         if (is_array($normalized['section_backgrounds'] ?? null)) {
             $merged['section_backgrounds'] = WebsiteSectionBackground::sanitizePerSectionMap($normalized['section_backgrounds']);
+        }
+
+        if (! $includePhase3) {
+            $merged = self::stripPhase3ExclusiveLayoutValues($merged);
         }
 
         return $merged;
@@ -171,6 +289,7 @@ class WebsiteAiLayout
         string $siteType,
         string $userPrompt,
         string $varietySeed = '',
+        bool $includePhase3 = false,
     ): array {
         $userPrompt = trim($userPrompt);
         $promptMode = $userPrompt !== '';
@@ -187,8 +306,10 @@ class WebsiteAiLayout
 
         $aiComplete = self::isComplete($layoutFromAi);
 
+        $variantAllowed = self::allowedVariants($includePhase3);
+
         $global = [];
-        foreach (self::allowedVariants() as $key => $allowed) {
+        foreach ($variantAllowed as $key => $allowed) {
             $fromUser = strtolower(trim((string) ($userExplicit[$key] ?? '')));
             if ($fromUser !== '' && in_array($fromUser, $allowed, true)) {
                 $global[$key] = $fromUser;
@@ -272,6 +393,7 @@ class WebsiteAiLayout
             $varietyBlob,
             $hints,
             $promptMode,
+            $includePhase3,
         );
 
         $config = [
@@ -689,18 +811,18 @@ class WebsiteAiLayout
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
-    protected static function sanitizePageOverrides(array $overrides): array
+    protected static function sanitizePageOverrides(array $overrides, bool $includePhase3 = false): array
     {
         $clean = [];
 
-        foreach (self::allowedVariants() as $key => $allowed) {
+        foreach (self::allowedVariants($includePhase3) as $key => $allowed) {
             $value = strtolower(trim((string) ($overrides[$key] ?? '')));
             if ($value !== '' && in_array($value, $allowed, true)) {
                 $clean[$key] = $value;
             }
         }
 
-        foreach (self::allowedPageVariants() as $key => $allowed) {
+        foreach (self::allowedPageVariants($includePhase3) as $key => $allowed) {
             $value = strtolower(trim((string) ($overrides[$key] ?? '')));
             if ($value !== '' && in_array($value, $allowed, true)) {
                 $clean[$key] = $value;
@@ -729,6 +851,7 @@ class WebsiteAiLayout
         string $varietyBlob,
         array $hints,
         bool $promptMode,
+        bool $includePhase3 = false,
     ): array {
         $pages = [];
 
@@ -738,9 +861,9 @@ class WebsiteAiLayout
             }
 
             $slug = strtolower(trim($pageSlug));
-            $sanitized = self::sanitizePageOverrides($pageLayout);
+            $sanitized = self::sanitizePageOverrides($pageLayout, $includePhase3);
 
-            foreach (self::allowedVariants() as $key => $allowed) {
+            foreach (self::allowedVariants($includePhase3) as $key => $allowed) {
                 $value = strtolower(trim((string) ($pageLayout[$key] ?? '')));
                 if ($value !== '' && in_array($value, $allowed, true)) {
                     $sanitized[$key] = $value;
@@ -753,10 +876,10 @@ class WebsiteAiLayout
         }
 
         if ($pages !== [] || ! $promptMode) {
-            return self::ensureDefaultPageLayouts($pages, $global, $varietyBlob, $hints);
+            return self::ensureDefaultPageLayouts($pages, $global, $varietyBlob, $hints, $includePhase3);
         }
 
-        return self::ensureDefaultPageLayouts([], $global, $varietyBlob, $hints);
+        return self::ensureDefaultPageLayouts([], $global, $varietyBlob, $hints, $includePhase3);
     }
 
     /**
@@ -770,21 +893,33 @@ class WebsiteAiLayout
         array $global,
         string $varietyBlob,
         array $hints,
+        bool $includePhase3 = false,
     ): array {
-        $aboutIntro = self::pickPageVariant('page_intro', $varietyBlob.'|about', $hints['page_intro'] ?? null);
-        $valuesStyle = self::pickPageVariant('values', $varietyBlob.'|values', $hints['values'] ?? null);
-        $servicesOnPage = self::alternateGlobalVariant('services', (string) ($global['services'] ?? 'image-cards'), $varietyBlob.'|services-page');
-        $servicesCta = self::pickPageVariant('services_cta', $varietyBlob.'|services-cta', $hints['services_cta'] ?? null);
+        $aboutIntro = self::pickPageVariant('page_intro', $varietyBlob.'|about', $hints['page_intro'] ?? null, $includePhase3);
+        $valuesStyle = self::pickPageVariant('values', $varietyBlob.'|values', $hints['values'] ?? null, $includePhase3);
+        $servicesOnPage = self::alternateGlobalVariant('services', (string) ($global['services'] ?? 'image-cards'), $varietyBlob.'|services-page', $includePhase3);
+        $servicesCta = self::pickPageVariant('services_cta', $varietyBlob.'|services-cta', $hints['services_cta'] ?? null, $includePhase3);
+
+        $aboutDefaults = [
+            'page_intro' => $pages[WebsiteWizardPagePlan::PAGE_ABOUT]['page_intro'] ?? $aboutIntro,
+            'values' => $pages[WebsiteWizardPagePlan::PAGE_ABOUT]['values'] ?? $valuesStyle,
+        ];
+
+        $servicesDefaults = [
+            'services' => $pages[WebsiteWizardPagePlan::PAGE_SERVICES]['services'] ?? $servicesOnPage,
+            'services_cta' => $pages[WebsiteWizardPagePlan::PAGE_SERVICES]['services_cta'] ?? $servicesCta,
+        ];
+
+        if ($includePhase3) {
+            $aboutDefaults['team'] = $pages[WebsiteWizardPagePlan::PAGE_ABOUT]['team']
+                ?? self::pickPageVariant('team', $varietyBlob.'|team', $hints['team'] ?? null, true);
+            $servicesDefaults['process'] = $pages[WebsiteWizardPagePlan::PAGE_SERVICES]['process']
+                ?? self::pickPageVariant('process', $varietyBlob.'|process', $hints['process'] ?? null, true);
+        }
 
         $defaults = [
-            WebsiteWizardPagePlan::PAGE_ABOUT => array_filter([
-                'page_intro' => $pages[WebsiteWizardPagePlan::PAGE_ABOUT]['page_intro'] ?? $aboutIntro,
-                'values' => $pages[WebsiteWizardPagePlan::PAGE_ABOUT]['values'] ?? $valuesStyle,
-            ]),
-            WebsiteWizardPagePlan::PAGE_SERVICES => array_filter([
-                'services' => $pages[WebsiteWizardPagePlan::PAGE_SERVICES]['services'] ?? $servicesOnPage,
-                'services_cta' => $pages[WebsiteWizardPagePlan::PAGE_SERVICES]['services_cta'] ?? $servicesCta,
-            ]),
+            WebsiteWizardPagePlan::PAGE_ABOUT => array_filter($aboutDefaults),
+            WebsiteWizardPagePlan::PAGE_SERVICES => array_filter($servicesDefaults),
         ];
 
         foreach ($defaults as $slug => $override) {
@@ -798,9 +933,9 @@ class WebsiteAiLayout
         return $pages;
     }
 
-    protected static function pickPageVariant(string $key, string $seed, ?string $hint): string
+    protected static function pickPageVariant(string $key, string $seed, ?string $hint, bool $includePhase3 = false): string
     {
-        $allowed = self::allowedPageVariants()[$key] ?? [];
+        $allowed = self::allowedPageVariants($includePhase3)[$key] ?? [];
         if ($allowed === []) {
             return '';
         }
@@ -812,9 +947,9 @@ class WebsiteAiLayout
         return $allowed[self::hashIndex($seed.'|'.$key, count($allowed))];
     }
 
-    protected static function alternateGlobalVariant(string $key, string $current, string $seed): string
+    protected static function alternateGlobalVariant(string $key, string $current, string $seed, bool $includePhase3 = false): string
     {
-        $allowed = self::allowedVariants()[$key] ?? [];
+        $allowed = self::allowedVariants($includePhase3)[$key] ?? [];
         $alternates = array_values(array_filter($allowed, fn (string $v): bool => $v !== $current));
 
         if ($alternates === []) {

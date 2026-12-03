@@ -1,7 +1,11 @@
 @php
     use Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan;
 
-    if (is_array($structuredSection ?? null) && (($structuredSection['headline'] ?? '') !== '' || ($structuredSection['items'] ?? []) !== [])) {
+    if (is_array($structuredSection ?? null) && (
+        ($structuredSection['headline'] ?? '') !== ''
+        || ($structuredSection['items'] ?? []) !== []
+        || trim((string) ($structuredSection['image_url'] ?? '')) !== ''
+    )) {
         $services = array_replace(is_array($services ?? null) ? $services : [], $structuredSection);
     }
     $servicesStyle = (string) ($layout['services'] ?? 'image-cards');
@@ -14,7 +18,8 @@
         ->contains(fn ($item) => is_array($item) && trim((string) ($item['image_url'] ?? '')) !== '');
     $showServicesSectionImage = $servicesSectionImage !== ''
         && (
-            in_array($servicesStyle, ['feature-list', 'icon-row', 'menu-rows'], true)
+            $promptServicesLayout
+            || in_array($servicesStyle, ['feature-list', 'icon-row', 'menu-rows'], true)
             || ($servicesItemHasImage === false && in_array($servicesStyle, ['image-cards', 'product-grid'], true))
         );
 @endphp
@@ -22,6 +27,7 @@
 <section id="services" @class([
     'lp-services-section scroll-mt-16 px-4 py-12 sm:px-6 sm:py-16',
     'lp-services-layout-'.$servicesStyle => $promptServicesLayout,
+    'lp-cq-container' => $promptServicesLayout && $servicesStyle === 'bento',
     $sectionBackgroundClasses ?? '',
 ])>
     <div class="mx-auto max-w-5xl">
@@ -44,7 +50,40 @@
             ])
         @endif
 
-        @if ($servicesStyle === 'feature-list' && $promptServicesLayout)
+        @if ($servicesStyle === 'numbered-steps' && $promptServicesLayout)
+            <ol class="mx-auto mt-8 max-w-3xl space-y-6" role="list">
+                @foreach ((array) data_get($services, 'items', []) as $index => $item)
+                    <li class="lp-brand-card lp-process-step flex gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:gap-6 sm:p-6">
+                        <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style="background: {{ $brand }};">{{ $index + 1 }}</span>
+                        <div class="min-w-0">
+                            <h3 class="text-lg font-semibold text-slate-900">{{ data_get($item, 'title', '') }}</h3>
+                            <p class="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">{{ data_get($item, 'description', '') }}</p>
+                        </div>
+                    </li>
+                @endforeach
+            </ol>
+        @elseif ($servicesStyle === 'bento' && $promptServicesLayout)
+            <ul class="lp-services-bento lp-cq-container mx-auto mt-8 max-w-5xl" role="list">
+                @foreach ((array) data_get($services, 'items', []) as $index => $item)
+                    @php
+                        $itemImage = trim((string) data_get($item, 'image_url', ''));
+                        $wide = $index === 0 && count((array) data_get($services, 'items', [])) >= 3;
+                    @endphp
+                    <li @class([
+                        'lp-service-bento-tile lp-brand-card flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm',
+                        'lp-service-bento-tile--wide' => $wide,
+                    ])>
+                        @if ($itemImage !== '')
+                            <img src="{{ $itemImage }}" alt="" class="aspect-[16/10] w-full object-cover" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />
+                        @endif
+                        <div class="flex flex-1 flex-col p-4 sm:p-5">
+                            <h3 class="text-base font-semibold text-slate-900 sm:text-lg">{{ data_get($item, 'title', '') }}</h3>
+                            <p class="mt-2 flex-1 text-sm leading-relaxed text-slate-600">{{ data_get($item, 'description', '') }}</p>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @elseif ($servicesStyle === 'feature-list' && $promptServicesLayout)
             <ul class="mx-auto mt-8 max-w-4xl divide-y divide-slate-200" role="list">
                 @foreach ((array) data_get($services, 'items', []) as $index => $item)
                     @php

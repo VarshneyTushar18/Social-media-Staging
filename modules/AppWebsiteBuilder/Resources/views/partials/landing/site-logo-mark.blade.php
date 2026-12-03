@@ -11,7 +11,7 @@
             $imageSizeClass,
             $markClass ?? '',
         ])
-        loading="lazy"
+        loading="{{ (string) ($logoLoading ?? 'lazy') }}"
         decoding="async"
         referrerpolicy="no-referrer"
     />

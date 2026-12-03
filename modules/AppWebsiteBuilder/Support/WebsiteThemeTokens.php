@@ -23,6 +23,18 @@ class WebsiteThemeTokens
         'btn_active',
     ];
 
+    public const DESIGN_TOKEN_KEYS = [
+        'radius',
+        'radius_lg',
+        'radius_btn',
+        'shadow',
+        'shadow_lg',
+        'section_y',
+        'container',
+        'font_heading',
+        'font_body',
+    ];
+
     /**
      * @param  array<string, mixed>  $content
      * @return array<string, mixed>
@@ -82,7 +94,18 @@ class WebsiteThemeTokens
         );
         $theme = is_array($content['theme'] ?? null) ? $content['theme'] : [];
 
-        return self::cssVariablesFromTheme($theme, $brand);
+        $vars = self::cssVariablesFromTheme($theme, $brand);
+
+        if ((int) ($content['design_version'] ?? 0) !== 2) {
+            return $vars;
+        }
+
+        $design = is_array($theme['design_tokens'] ?? null) ? $theme['design_tokens'] : [];
+        if (! self::isDesignTokensComplete($design)) {
+            $design = self::buildDesignTokens($theme);
+        }
+
+        return array_merge($vars, self::designTokensToCssVariables($design));
     }
 
     /**
@@ -97,6 +120,24 @@ class WebsiteThemeTokens
         foreach (self::TOKEN_KEYS as $key) {
             $value = trim((string) ($tokens[$key] ?? ''));
             if ($value === '' || WebsiteLandingAssets::sanitizeHexPublic($value, '') === '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $tokens
+     */
+    public static function isDesignTokensComplete(array $tokens): bool
+    {
+        if ($tokens === []) {
+            return false;
+        }
+
+        foreach (self::DESIGN_TOKEN_KEYS as $key) {
+            if (trim((string) ($tokens[$key] ?? '')) === '') {
                 return false;
             }
         }
@@ -157,7 +198,12 @@ class WebsiteThemeTokens
         $existing = is_array($theme['tokens'] ?? null) ? $theme['tokens'] : [];
 
         if (! $force && ($theme['palette_locked'] ?? false) === true && self::isComplete($existing)) {
-            return $content;
+            $isV2 = (int) ($content['design_version'] ?? 0) === 2;
+            $designExisting = is_array($theme['design_tokens'] ?? null) ? $theme['design_tokens'] : [];
+
+            if (! $isV2 || self::isDesignTokensComplete($designExisting)) {
+                return $content;
+            }
         }
 
         $brandPrimary = WebsiteLandingAssets::sanitizeHexPublic(
@@ -174,10 +220,106 @@ class WebsiteThemeTokens
         $theme['palette_locked'] = true;
         $theme['brand_secondary'] = $tokens['brand_secondary'];
 
+        if ((int) ($content['design_version'] ?? 0) === 2) {
+            $theme['design_tokens'] = self::buildDesignTokens($theme);
+        }
+
         $content['theme'] = $theme;
         $content['brand_primary'] = $tokens['brand_primary'];
 
         return $content;
+    }
+
+    /**
+     * @param  array<string, mixed>  $theme
+     * @return array<string, string>
+     */
+    public static function buildDesignTokens(array $theme): array
+    {
+        $cardStyle = strtolower(trim((string) ($theme['card_style'] ?? 'bordered')));
+        $ctaStyle = strtolower(trim((string) ($theme['cta_style'] ?? 'rounded')));
+        $rhythm = strtolower(trim((string) ($theme['section_rhythm'] ?? 'default')));
+        $pairId = WebsiteFontPairs::sanitizeId((string) ($theme['font_pair'] ?? ''))
+            ?: WebsiteFontPairs::DEFAULT_PAIR;
+
+        $radius = match ($cardStyle) {
+            'flat' => '0.5rem',
+            'elevated' => '1rem',
+            'glass' => '1.25rem',
+            default => '0.75rem',
+        };
+
+        $radiusLg = match ($cardStyle) {
+            'flat' => '0.75rem',
+            'elevated' => '1.25rem',
+            'glass' => '1.5rem',
+            default => '1rem',
+        };
+
+        $radiusBtn = match ($ctaStyle) {
+            'pill' => '9999px',
+            'square' => '0.25rem',
+            default => '0.75rem',
+        };
+
+        [$shadow, $shadowLg] = match ($cardStyle) {
+            'flat' => ['none', 'none'],
+            'bordered' => [
+                '0 1px 2px color-mix(in srgb, var(--lp-border) 65%, transparent)',
+                '0 8px 24px -16px color-mix(in srgb, var(--lp-brand) 22%, transparent)',
+            ],
+            'glass' => [
+                '0 4px 24px -12px color-mix(in srgb, var(--lp-brand) 18%, transparent)',
+                '0 16px 40px -20px color-mix(in srgb, var(--lp-brand) 28%, transparent)',
+            ],
+            'elevated' => [
+                '0 10px 28px -14px color-mix(in srgb, var(--lp-brand) 30%, transparent)',
+                '0 22px 48px -18px color-mix(in srgb, var(--lp-brand) 38%, transparent)',
+            ],
+            default => [
+                '0 1px 2px color-mix(in srgb, var(--lp-border) 65%, transparent)',
+                '0 10px 28px -14px color-mix(in srgb, var(--lp-brand) 30%, transparent)',
+            ],
+        };
+
+        $sectionY = match ($rhythm) {
+            'airy' => 'clamp(3.5rem, 7vw + 1rem, 6rem)',
+            'compact' => 'clamp(2rem, 3.5vw + 0.75rem, 3rem)',
+            default => 'clamp(2.5rem, 5vw + 0.75rem, 4.5rem)',
+        };
+
+        $fonts = WebsiteFontPairs::stacksForPair($pairId);
+
+        return [
+            'radius' => $radius,
+            'radius_lg' => $radiusLg,
+            'radius_btn' => $radiusBtn,
+            'shadow' => $shadow,
+            'shadow_lg' => $shadowLg,
+            'section_y' => $sectionY,
+            'container' => '72rem',
+            'font_heading' => $fonts['font_heading'],
+            'font_body' => $fonts['font_body'],
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $tokens
+     * @return array<string, string>
+     */
+    protected static function designTokensToCssVariables(array $tokens): array
+    {
+        return [
+            '--lp-radius' => (string) ($tokens['radius'] ?? '0.75rem'),
+            '--lp-radius-lg' => (string) ($tokens['radius_lg'] ?? '1rem'),
+            '--lp-radius-btn' => (string) ($tokens['radius_btn'] ?? '0.75rem'),
+            '--lp-shadow' => (string) ($tokens['shadow'] ?? 'none'),
+            '--lp-shadow-lg' => (string) ($tokens['shadow_lg'] ?? 'none'),
+            '--lp-section-y' => (string) ($tokens['section_y'] ?? 'clamp(2.5rem, 5vw, 4rem)'),
+            '--lp-container' => (string) ($tokens['container'] ?? '72rem'),
+            '--lp-font-heading' => (string) ($tokens['font_heading'] ?? 'system-ui, sans-serif'),
+            '--lp-font-body' => (string) ($tokens['font_body'] ?? 'system-ui, sans-serif'),
+        ];
     }
 
     /**

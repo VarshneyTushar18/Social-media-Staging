@@ -77,6 +77,8 @@ class WebsiteStructureDrivenGenerator
         /** @var list<string>|null $targetSlots */
         $targetSlots = is_array($context['target_slots'] ?? null) ? $context['target_slots'] : null;
 
+        $phase4Generation = WebsiteDesignPhase4::contentHasPhase4($payload);
+
         foreach ($structurePlan['pages'] ?? [] as $pageIndex => $page) {
             if (! is_array($page)) {
                 continue;
@@ -129,6 +131,8 @@ class WebsiteStructureDrivenGenerator
                         $sectionType,
                         $planSection,
                         $designJson,
+                        '',
+                        $phase4Generation,
                     );
 
                     $dupSlot = WebsiteSectionDuplicateGuard::findDuplicateSlotOnPage(
@@ -151,6 +155,7 @@ class WebsiteStructureDrivenGenerator
                             $designJson,
                             'IMPORTANT: The previous draft duplicated another section on this page ('.$dupSlot.'). '
                             .'Write clearly different headlines and body copy. Do not repeat sentences from other sections.',
+                            $phase4Generation,
                         );
 
                         $dupSlot = WebsiteSectionDuplicateGuard::findDuplicateSlotOnPage(
@@ -211,6 +216,7 @@ class WebsiteStructureDrivenGenerator
 
         if (($context['resume_existing'] ?? false) !== true) {
             $enriched = WebsiteLandingAssets::enrich($payload, $siteType, $ownerPrompt);
+            $enriched = WebsiteDesignQualityGate::applyContentQuality($enriched);
             $enriched['structure_driven'] = true;
             $enriched['ai_image_budget_policy'] = 'structure_dynamic';
 
@@ -290,8 +296,34 @@ class WebsiteStructureDrivenGenerator
         $themeInput = is_array($shell['theme'] ?? null) ? $shell['theme'] : [];
         $themeInput['brand_secondary'] = $brandColors['secondary'];
 
+        $phase3Generation = WebsiteDesignPhase3::willApplyOnNewGeneration();
+
+        if (config('website_builder.design_v2', true)) {
+            $payload['design_version'] = 2;
+        }
+
+        $payload = WebsiteDesignPhase3::applyGenerationMarker($payload);
+        $payload = WebsiteDesignPhase4::applyGenerationMarker($payload);
+        $payload = WebsiteDesignPhase5::applyGenerationMarker($payload);
+
+        if (WebsiteDesignPhase4::contentHasPhase4($payload)) {
+            $fromAi = is_string($shell['content_language'] ?? null) ? $shell['content_language'] : null;
+
+            if (WebsiteDesignPhase5::contentHasPhase5($payload)) {
+                $payload['content_language'] = WebsiteContentLanguage::resolveForPhase5($fromAi);
+            } else {
+                $payload['content_language'] = WebsiteContentLanguage::resolve($fromAi);
+            }
+        }
+
         $payload['layout_variety_seed'] = $varietySeed;
-        $payload['layout_config'] = WebsiteAiLayout::resolve($layoutInput, $siteType, $ownerPrompt, $varietySeed);
+        $payload['layout_config'] = WebsiteAiLayout::resolve(
+            $layoutInput,
+            $siteType,
+            $ownerPrompt,
+            $varietySeed,
+            $phase3Generation,
+        );
         $payload['theme'] = WebsiteAiTheme::resolve(
             $themeInput,
             $ownerPrompt,
@@ -299,7 +331,15 @@ class WebsiteStructureDrivenGenerator
             '',
             $varietySeed,
         );
+
+        $skin = WebsiteAiLayout::readStoredSkin($payload['layout_config'])
+            ?? (string) data_get($payload['layout_config'], 'skin', 'modern');
+        $payload['theme'] = WebsiteFontPairs::applyToTheme($payload['theme'], $skin);
+
+        $payload = WebsiteAiStyleCompatibility::apply($payload, $varietySeed);
+
         $payload = WebsiteThemeTokens::freezeOnContent($payload);
+        $payload = WebsiteDesignQualityGate::applyTokenContrast($payload);
 
         $deferAiImages = ($context['defer_ai_images'] ?? false) === true;
         if (WebsitePromptImagePipeline::isAdminAiImagesEnabled()) {
@@ -372,9 +412,22 @@ class WebsiteStructureDrivenGenerator
             'Owner brief:',
             $ownerPrompt,
             '',
-            'Return JSON: site_name, tagline, nav_cta_text, brand_primary, hero_image_query, hero_image_alt, site_logo_query, footer_tagline, layout (complete per rules), theme (complete per rules).',
+            WebsiteDesignPhase4::willApplyOnNewGeneration()
+                ? 'Return JSON: site_name, tagline, nav_cta_text, brand_primary, hero_image_query, hero_image_alt, site_logo_query, footer_tagline, content_language, layout (complete per rules), theme (complete per rules).'
+                : 'Return JSON: site_name, tagline, nav_cta_text, brand_primary, hero_image_query, hero_image_alt, site_logo_query, footer_tagline, layout (complete per rules), theme (complete per rules).',
             WebsiteBrandPalette::promptInstructions(),
             WebsiteAiLayout::promptInstructions(),
+            config('website_builder.design_v2', true)
+                ? WebsiteDesignV2Prompt::shellStyleAddendum()
+                : null,
+            WebsiteDesignPhase3::willApplyOnNewGeneration()
+                ? WebsiteDesignV2Prompt::phase3LayoutAddendum()
+                : null,
+            WebsiteDesignPhase5::willApplyOnNewGeneration()
+                ? WebsiteDesignV5Prompt::shellAddendum()
+                : (WebsiteDesignPhase4::willApplyOnNewGeneration()
+                    ? WebsiteDesignV4Prompt::shellAddendum()
+                    : null),
         ]));
 
         $decoded = $this->aiGenerator->requestOpenAiJson(
@@ -415,6 +468,7 @@ class WebsiteStructureDrivenGenerator
         array $meta,
         string $designJson,
         string $additionalInstructions = '',
+        bool $phase4Generation = false,
     ): array {
         $renderType = $sectionType;
         if ($sectionType === 'details') {
@@ -429,6 +483,7 @@ class WebsiteStructureDrivenGenerator
             $sectionType,
             $meta,
             $designJson,
+            $phase4Generation,
         );
 
         if (trim($additionalInstructions) !== '') {

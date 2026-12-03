@@ -1,5 +1,8 @@
 @php
-    if (is_array($structuredSection ?? null) && ($structuredSection['headline'] ?? '') !== '') {
+    if (is_array($structuredSection ?? null) && (
+        ($structuredSection['headline'] ?? '') !== ''
+        || trim((string) ($structuredSection['image_url'] ?? '')) !== ''
+    )) {
         $about = array_replace(is_array($about ?? null) ? $about : [], $structuredSection);
     }
     $aboutStyle = (string) ($layout['about'] ?? 'split');

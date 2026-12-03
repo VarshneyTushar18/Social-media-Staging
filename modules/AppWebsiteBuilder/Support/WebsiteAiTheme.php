@@ -15,6 +15,7 @@ class WebsiteAiTheme
             'card_style' => ['bordered', 'flat', 'elevated', 'glass'],
             'cta_style' => ['pill', 'rounded', 'square'],
             'section_rhythm' => ['airy', 'default', 'compact'],
+            'font_pair' => WebsiteFontPairs::allowedIds(),
         ];
     }
 
@@ -43,6 +44,15 @@ class WebsiteAiTheme
         $theme = ['source' => 'ai'];
 
         foreach (self::allowedOptions() as $key => $allowed) {
+            if ($key === 'font_pair') {
+                $value = strtolower(trim((string) ($fromAi[$key] ?? '')));
+                if ($value !== '' && in_array($value, $allowed, true)) {
+                    $theme[$key] = $value;
+                }
+
+                continue;
+            }
+
             $fromUser = strtolower(trim((string) ($userExplicit[$key] ?? '')));
             if ($fromUser !== '' && in_array($fromUser, $allowed, true)) {
                 $theme[$key] = $fromUser;

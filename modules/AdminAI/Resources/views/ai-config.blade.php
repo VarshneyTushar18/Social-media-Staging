@@ -336,6 +336,22 @@
                         @endforeach
                     </div>
                 </div>
+
+                <div class="rounded-[1.1rem] border p-5" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(var(--theme-border-color-rgb), 0.03);">
+                    <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Website Builder (prompt-generated sites)') }}</p>
+                    <p class="mt-1 text-sm leading-6" style="color: var(--theme-muted-text-color);">{{ __('Maximum AI-generated images per structure-driven website. Does not apply to manual or template websites.') }}</p>
+
+                    <div class="mt-4 max-w-xs">
+                        <x-ui.select
+                            wire:model.live="website_builder_prompt_ai_image_budget"
+                            :label="__('AI images per website')"
+                        >
+                            @foreach ($websiteBuilderImageBudgetOptions as $option)
+                                <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
+                            @endforeach
+                        </x-ui.select>
+                    </div>
+                </div>
             </x-theme.section-card>
 
             <div class="flex items-center gap-4">

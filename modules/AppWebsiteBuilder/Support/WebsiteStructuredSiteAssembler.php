@@ -16,6 +16,7 @@ final class WebsiteStructuredSiteAssembler
     public static function finalizeMultiPage(array $content, array $structurePlan, array $selectedPages): array
     {
         $landingImageUrls = WebsiteStructuredLandingImages::extractLandingUrls($content);
+        $slotImageUrls = WebsiteStructuredLandingImages::collectStructureSlotImageUrls($content);
 
         $selectedPages = WebsiteWizardPagePlan::normalizeSelection($selectedPages);
         $structurePlan = WebsiteStructurePlan::filterToPageKeys($structurePlan, $selectedPages);
@@ -72,6 +73,23 @@ final class WebsiteStructuredSiteAssembler
 
                 if ($generated === null) {
                     continue;
+                }
+
+                $generated = WebsiteStructuredLandingImages::attachSlotImageUrl($generated, $slotImageUrls, $slot);
+
+                if (in_array($type, ['about', 'contact'], true) && trim((string) ($generated['image_url'] ?? '')) === '') {
+                    $legacyKey = $type;
+                    if (isset($landingImageUrls[$legacyKey])) {
+                        $generated['image_url'] = $landingImageUrls[$legacyKey];
+                    }
+                }
+
+                if (isset($completedSlots[$slot]) && is_array($completedSlots[$slot])) {
+                    $completedSlots[$slot] = WebsiteStructuredLandingImages::attachSlotImageUrl(
+                        $completedSlots[$slot],
+                        $slotImageUrls,
+                        $slot,
+                    );
                 }
 
                 $typeOrder[] = $type;
@@ -137,7 +155,7 @@ final class WebsiteStructuredSiteAssembler
 
         $content = WebsiteSectionSlots::syncSiteGenerationStatus($content);
 
-        return WebsiteStructuredLandingImages::applyLandingUrls($content, $landingImageUrls);
+        return WebsiteStructuredLandingImages::applyStructureChromeUrls($content, $landingImageUrls);
     }
 
     /**

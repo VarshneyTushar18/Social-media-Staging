@@ -875,7 +875,8 @@ class WebsitePromptImagePipeline
         $query = $logoPrompt !== '' ? $logoPrompt : ($siteName !== '' ? $siteName.' brand emblem' : 'business brand emblem');
 
         $brief = $siteName !== '' ? 'Business name: '.$siteName.'. '.$logoPrompt : $logoPrompt;
-        $prompt = self::logoSlotPrompt($brief, $query, '#5b4dff');
+        $brandHex = WebsiteBrandPalette::wizardLogoBrandHex($siteName, $logoPrompt);
+        $prompt = self::logoSlotPrompt($brief, $query, $brandHex);
 
         $creditContext = self::websiteImageCreditContext(null);
         $creditContext['metadata']['website_logo_image'] = true;

@@ -3,9 +3,23 @@
     $email = $details['email'];
     $phone = $details['phone'];
     $mailtoTo = str_contains($email, '@') ? $email : '';
+    $section = is_array($structuredSection ?? null) ? $structuredSection : [];
+    $sectionImage = trim((string) data_get($section, 'image_url', ''));
+    $sectionImageAlt = trim((string) data_get($section, 'image_alt', __('Contact')));
 @endphp
 
 <section id="contact-form" class="scroll-mt-16 border-b border-slate-100 bg-white px-4 py-10 sm:px-6 sm:py-12 md:py-16">
+    <div class="mx-auto max-w-5xl">
+        @if ($sectionImage !== '')
+            @include('appwebsitebuilder::partials.landing.section-inline-image', [
+                'imageUrl' => $sectionImage,
+                'imageAlt' => $sectionImageAlt,
+                'aspectClass' => 'aspect-[21/9]',
+                'wrapperClass' => 'mb-8',
+                'fallbackKey' => 'contact',
+            ])
+        @endif
+    </div>
     <div class="lp-grid-2 lp-contact-split mx-auto grid max-w-5xl gap-6 sm:gap-8">
         <div class="lp-brand-card lp-contact-reach min-w-0 rounded-2xl border p-5 shadow-sm sm:p-6 md:p-8">
             <p class="text-xs font-bold uppercase tracking-widest text-slate-500">{{ __('Ways to reach us') }}</p>

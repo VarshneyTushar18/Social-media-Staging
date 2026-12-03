@@ -32,6 +32,7 @@
                         'siteName' => $siteName,
                         'siteLogoUrl' => $siteLogoUrl ?? '',
                         'brand' => $brand,
+                        'logoLoading' => 'eager',
                     ])
                 </span>
             @else

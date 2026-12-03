@@ -23,6 +23,7 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/config.php', 'modules.appwebsitebuilder');
+        $this->mergeConfigFrom(__DIR__.'/../config/website_builder.php', 'website_builder');
         $this->app->singleton(WebsiteAiGenerator::class);
         $this->app->singleton(WebsitePromptSuggester::class);
         $this->app->singleton(WebsiteTechnicalAudit::class);

@@ -81,18 +81,22 @@
     $isPromptSite = ($content['generation_mode'] ?? '') === 'prompt'
         || (($content['source'] ?? '') === 'ai' && filled($content['user_prompt'] ?? null));
 
+    $designPhase3 = \Modules\AppWebsiteBuilder\Support\WebsiteDesignPhase3::contentHasPhase3($content);
+
     if (is_array($content['layout_config'] ?? null)) {
         $layout = $isPromptSite
-            ? \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::resolveForPage($content['layout_config'], $currentPage, true)
+            ? \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::resolveForPage($content['layout_config'], $currentPage, true, $designPhase3)
             : $content['layout_config'];
     } elseif (($content['source'] ?? '') === 'ai' || ($content['generation_mode'] ?? '') === 'prompt') {
         $resolvedLayout = \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::resolve(
             [],
             (string) data_get($content, 'site_type', data_get($site, 'site_type', '')),
             (string) data_get($content, 'user_prompt', ''),
+            '',
+            $designPhase3,
         );
         $layout = $isPromptSite
-            ? \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::resolveForPage($resolvedLayout, $currentPage, true)
+            ? \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::resolveForPage($resolvedLayout, $currentPage, true, $designPhase3)
             : $resolvedLayout;
     } elseif ($templateIdFromContent !== '') {
         $layout = \Modules\AppWebsiteBuilder\Support\WebsiteTemplateLayouts::config($templateIdFromContent);
@@ -167,7 +171,13 @@
     }
 
     $themeForCss = array_merge($theme, ['brand_secondary' => $brandSecondary]);
-    $themeCssVars = \Modules\AppWebsiteBuilder\Support\WebsiteAiTheme::cssVariables($themeForCss, $brand);
+    $contentForCss = $content;
+    $contentForCss['theme'] = $themeForCss;
+    $themeCssVars = \Modules\AppWebsiteBuilder\Support\WebsiteThemeTokens::cssVariablesForContent($contentForCss);
+
+    $designV2 = (int) data_get($content, 'design_version', 0) === 2;
+    $designPhase3 = $designPhase3 ?? \Modules\AppWebsiteBuilder\Support\WebsiteDesignPhase3::contentHasPhase3($content);
+    $v2FontsInHead = (bool) ($v2FontsInHead ?? false);
 
     $useThemeClasses = $theme !== [] && ($isPromptSite || ($theme['source'] ?? '') === 'ai');
     $themeClasses = $useThemeClasses
@@ -190,11 +200,14 @@
         .str_replace(['_', '.'], '-', $templateKey)
         .' lp-skin-'.$visualSkin
         .' '.implode(' ', $themeClasses)
+        .($designV2 ? ' lp-v2' : '')
         .($embedCardMode ? ' lp-embed-card' : '')
     );
     if (! in_array('lp-surface-dark', $themeClasses, true) && ! in_array('lp-surface-warm', $themeClasses, true) && ! in_array('lp-surface-cool', $themeClasses, true)) {
         $landingClasses .= ' bg-white';
     }
+
+    $heroHeadlineCompact = $designV2 && (string) data_get($content, 'hero_headline_density', '') === 'compact';
 
     $siteLogoUrl = trim((string) data_get($content, 'site_logo_url', ''));
     $navLinks = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::navLinksForContent($content, $navMode, $site);
@@ -303,6 +316,9 @@
         && \Modules\AppWebsiteBuilder\Support\WebsiteSubpageLayout::shouldRenderSection('cta', $currentPage, $content);
 @endphp
 
+@if ($designV2 && ! $v2FontsInHead)
+    @include('appwebsitebuilder::partials.landing.v2-fonts', ['content' => $content])
+@endif
 @include('appwebsitebuilder::partials.landing.responsive-styles')
 @include('appwebsitebuilder::partials.landing.template-skin-styles')
 @include('appwebsitebuilder::partials.landing.brand-pattern-styles')
@@ -313,6 +329,15 @@
     @include('appwebsitebuilder::partials.landing.section-background-styles')
     @include('appwebsitebuilder::partials.landing.section-composition-styles')
     @include('appwebsitebuilder::partials.landing.prompt-skin-consistency')
+@endif
+@if ($designV2)
+    @include('appwebsitebuilder::partials.landing.v2-base-styles')
+    @include('appwebsitebuilder::partials.landing.v2-card-styles')
+    @include('appwebsitebuilder::partials.landing.v2-skin-styles')
+    @if ($designPhase3)
+        @include('appwebsitebuilder::partials.landing.v2-layout-phase3-styles')
+        @include('appwebsitebuilder::partials.landing.v2-motion')
+    @endif
 @endif
 
 <div
@@ -427,6 +452,7 @@
                 'structuredSection' => $structuredSection,
                 'sectionBackgroundClasses' => $sectionBackgroundClasses,
                 'visualSeparateFromServices' => $sectionKey === 'highlights' && $promptSeparateHighlightsFromServices,
+                'designPhase3' => $designPhase3,
             ])
             @php
                 if ($isPromptSite) {

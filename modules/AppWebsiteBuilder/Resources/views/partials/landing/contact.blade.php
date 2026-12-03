@@ -1,4 +1,11 @@
 @php
+    if (is_array($structuredSection ?? null) && (
+        ($structuredSection['headline'] ?? '') !== ''
+        || ($structuredSection['body'] ?? '') !== ''
+        || trim((string) ($structuredSection['image_url'] ?? '')) !== ''
+    )) {
+        $contact = array_replace(is_array($contact ?? null) ? $contact : [], $structuredSection);
+    }
     $contactStyle = (string) ($layout['contact'] ?? 'gradient');
     $contactHeadline = (string) data_get($contact, 'headline', '');
     $contactBody = (string) data_get($contact, 'body', '');
@@ -120,7 +127,7 @@
         <div class="lp-contact-gradient-panel relative mx-auto max-w-5xl overflow-hidden rounded-3xl shadow-xl">
             <div class="lp-brand-gradient-fill absolute inset-0" aria-hidden="true"></div>
             @if ($contactImage !== '')
-                <img src="{{ $contactImage }}" alt="" class="absolute inset-0 h-full w-full object-cover object-top opacity-20" loading="lazy" onerror="this.remove()" />
+                <img src="{{ $contactImage }}" alt="" class="absolute inset-0 h-full w-full object-cover object-top opacity-20" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />
             @endif
             <div
                 class="absolute inset-0"
