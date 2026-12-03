@@ -22,7 +22,17 @@
 
     $sections = (array) data_get($content, 'sections', []);
 
-    $hero = collect($sections)->first(fn ($s) => strtolower((string) data_get($s, 'type')) === 'hero') ?? [];
+    $structureDriven = \Modules\AppWebsiteBuilder\Support\WebsiteStructuredSections::usesStructureDriven($content);
+
+    if ($structureDriven) {
+        $hero = \Modules\AppWebsiteBuilder\Support\WebsiteStructuredSections::sectionByType(
+            $content,
+            \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME,
+            'hero',
+        );
+    } else {
+        $hero = collect($sections)->first(fn ($s) => strtolower((string) data_get($s, 'type')) === 'hero') ?? [];
+    }
     $heroFeatureImage = '';
     if ($heroBackgroundImage === '') {
         $heroFeatureImage = trim((string) data_get($hero, 'image_url', ''));
@@ -72,13 +82,18 @@
         || (($content['source'] ?? '') === 'ai' && filled($content['user_prompt'] ?? null));
 
     if (is_array($content['layout_config'] ?? null)) {
-        $layout = $content['layout_config'];
+        $layout = $isPromptSite
+            ? \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::resolveForPage($content['layout_config'], $currentPage, true)
+            : $content['layout_config'];
     } elseif (($content['source'] ?? '') === 'ai' || ($content['generation_mode'] ?? '') === 'prompt') {
-        $layout = \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::resolve(
+        $resolvedLayout = \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::resolve(
             [],
             (string) data_get($content, 'site_type', data_get($site, 'site_type', '')),
             (string) data_get($content, 'user_prompt', ''),
         );
+        $layout = $isPromptSite
+            ? \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::resolveForPage($resolvedLayout, $currentPage, true)
+            : $resolvedLayout;
     } elseif ($templateIdFromContent !== '') {
         $layout = \Modules\AppWebsiteBuilder\Support\WebsiteTemplateLayouts::config($templateIdFromContent);
     } else {
@@ -102,16 +117,19 @@
             $layout,
         );
     } elseif (empty($layout['skin'] ?? null) && $isPromptSite) {
-        $layout['skin'] = \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::inferSkin(
-            (string) data_get($content, 'user_prompt', ''),
-            (string) data_get($content, 'site_type', $site->name ?? ''),
-        );
+        $storedLayout = is_array($content['layout_config'] ?? null) ? $content['layout_config'] : [];
+        $storedSkin = \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::readStoredSkin($storedLayout);
+        if ($storedSkin !== null) {
+            $layout['skin'] = $storedSkin;
+        } else {
+            // Display-only until `php artisan website-builder:backfill-prompt-skins` persists skin (no DB write on render).
+            $layout['skin'] = \Modules\AppWebsiteBuilder\Support\WebsiteAiLayout::inferSkin(
+                (string) data_get($content, 'user_prompt', ''),
+                (string) data_get($content, 'site_type', $site->name ?? ''),
+            );
+        }
     } elseif (empty($layout['skin'] ?? null)) {
         $layout['skin'] = 'modern';
-    }
-
-    if ($isPromptSite && filled(data_get($contact, 'image_url', ''))) {
-        $layout['contact'] = 'gradient';
     }
 
     $templateKey = (string) ($layout['template_key'] ?? $templateIdFromContent ?: 'default');
@@ -120,6 +138,15 @@
     $showHero = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::usesMultiPage($content)
         ? $currentPage === \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME
         : (bool) ($content['show_hero'] ?? true);
+
+    if ($structureDriven && $currentPage === \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME) {
+        $orders = is_array($content['page_section_orders']['home'] ?? null)
+            ? $content['page_section_orders']['home']
+            : (is_array($content['page_section_orders'][\Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME] ?? null)
+                ? $content['page_section_orders'][\Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME]
+                : []);
+        $showHero = in_array('hero', $orders, true) && $hero !== [];
+    }
 
     $theme = is_array($content['theme'] ?? null) ? $content['theme'] : [];
 
@@ -153,10 +180,6 @@
 
     $promptSurface = (string) ($theme['surface'] ?? 'light');
     $promptSurfaceIsDark = $promptSurface === 'dark' || in_array('lp-surface-dark', $themeClasses, true);
-    if ($isPromptSite && ! $promptSurfaceIsDark && ($layout['nav'] ?? 'light') === 'dark') {
-        $layout['nav'] = 'light';
-    }
-
     $visualSkin = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($layout['skin'] ?? 'modern')));
     if ($visualSkin === '') {
         $visualSkin = 'modern';
@@ -231,6 +254,15 @@
         \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME,
     );
 
+    if ($structureDriven) {
+        $legacyFromStructure = \Modules\AppWebsiteBuilder\Support\WebsiteStructuredSections::hydrateLegacyVariables($content, $currentPage);
+        foreach ($legacyFromStructure as $varKey => $varData) {
+            if (${$varKey} === [] && $varData !== []) {
+                ${$varKey} = $varData;
+            }
+        }
+    }
+
     if ($isSubpage) {
         $subVars = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::hydrateSectionVariables($content, $currentPage);
         $about = $subVars['about'] !== [] ? $subVars['about'] : $homeSectionVars['about'];
@@ -239,6 +271,15 @@
         $blog = $subVars['blog'];
         $highlights = $homeSectionVars['highlights'];
         $faq = $homeSectionVars['faq'];
+
+        if ($structureDriven) {
+            $subLegacy = \Modules\AppWebsiteBuilder\Support\WebsiteStructuredSections::hydrateLegacyVariables($content, $currentPage);
+            $about = $subLegacy['about'] !== [] ? $subLegacy['about'] : $about;
+            $services = $subLegacy['services'] !== [] ? $subLegacy['services'] : $services;
+            $contact = $subLegacy['contact'] !== [] ? $subLegacy['contact'] : $contact;
+            $highlights = $subLegacy['highlights'] !== [] ? $subLegacy['highlights'] : $highlights;
+            $faq = $subLegacy['faq'] !== [] ? $subLegacy['faq'] : $faq;
+        }
     }
 
     $faqSectionIndex = array_search('faq', $sectionOrder, true);
@@ -268,6 +309,11 @@
 @if ($themeClasses !== [])
     @include('appwebsitebuilder::partials.landing.prompt-theme-styles')
 @endif
+@if ($isPromptSite)
+    @include('appwebsitebuilder::partials.landing.section-background-styles')
+    @include('appwebsitebuilder::partials.landing.section-composition-styles')
+    @include('appwebsitebuilder::partials.landing.prompt-skin-consistency')
+@endif
 
 <div
     class="{{ $landingClasses }}"
@@ -277,7 +323,7 @@
         x-on:keydown.escape.window="mobileNav = false"
     @endunless
 >
-    @include('appwebsitebuilder::partials.landing.nav', ['useStandardNav' => $isPromptSite])
+    @include('appwebsitebuilder::partials.landing.nav', ['useStandardNav' => ! $isPromptSite])
 
     @if ($showHero)
         @include('appwebsitebuilder::partials.landing.hero')
@@ -287,23 +333,74 @@
         @include('appwebsitebuilder::partials.landing.page-intro')
     @endif
 
-    @foreach ($sectionOrder as $sectionKey)
+    @php
+        $promptSectionRenderIndex = 0;
+        $promptSeparateHighlightsFromServices = $isPromptSite
+            && $currentPage === \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME
+            && \Modules\AppWebsiteBuilder\Support\WebsiteSectionComposition::shouldSeparateHighlightsFromServices(
+                (string) ($layout['services'] ?? ''),
+                (string) ($layout['highlights'] ?? ''),
+                true,
+            );
+        $slotSectionOrder = \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::bodySectionSlotOrderForPage($content, $currentPage);
+        $useSlotDrivenRender = $structureDriven && $slotSectionOrder !== [];
+        $bodyLoopItems = $useSlotDrivenRender ? $slotSectionOrder : $sectionOrder;
+    @endphp
+    @foreach ($bodyLoopItems as $loopItem)
+        @php
+            if ($useSlotDrivenRender) {
+                $sectionSlot = (string) $loopItem;
+                $sectionKey = \Modules\AppWebsiteBuilder\Support\WebsiteSectionSlots::sectionTypeForSlot($content, $currentPage, $sectionSlot);
+            } else {
+                $sectionSlot = '';
+                $sectionKey = (string) $loopItem;
+            }
+        @endphp
         @if (
-            \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::usesMultiPage($content)
+            $useSlotDrivenRender
+            && \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::usesMultiPage($content)
+            && $currentPage !== \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME
+            && ! \Modules\AppWebsiteBuilder\Support\WebsiteSubpageLayout::shouldRenderSlot($sectionSlot, $currentPage, $content)
+        )
+            @continue
+        @endif
+        @if (
+            ! $useSlotDrivenRender
+            && \Modules\AppWebsiteBuilder\Support\WebsiteMultiPage::usesMultiPage($content)
             && $currentPage !== \Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan::PAGE_HOME
             && ! \Modules\AppWebsiteBuilder\Support\WebsiteSubpageLayout::shouldRenderSection($sectionKey, $currentPage, $content)
         )
             @continue
         @endif
         @if ($renderFaqContactSplit && $sectionKey === 'faq')
-            @include('appwebsitebuilder::partials.landing.faq-contact-split', ['splitCta' => 'contact'])
+            @include('appwebsitebuilder::partials.landing.faq-contact-split', [
+                'splitCta' => 'contact',
+                'sectionBackgroundClasses' => $isPromptSite
+                    ? \Modules\AppWebsiteBuilder\Support\WebsiteSectionBackground::classesFor('faq', $promptSectionRenderIndex, $layout)
+                    : '',
+            ])
+            @php
+                if ($isPromptSite) {
+                    $promptSectionRenderIndex++;
+                }
+            @endphp
             @continue
         @endif
         @if ($renderFaqContactSplit && $sectionKey === 'contact')
             @continue
         @endif
         @if ($renderServicesFaqSplit && $sectionKey === 'faqs')
-            @include('appwebsitebuilder::partials.landing.faq-contact-split', ['splitCta' => 'services-cta'])
+            @include('appwebsitebuilder::partials.landing.faq-contact-split', [
+                'splitCta' => 'services-cta',
+                'sectionBackgroundClasses' => $isPromptSite
+                    ? \Modules\AppWebsiteBuilder\Support\WebsiteSectionBackground::classesFor('faqs', $promptSectionRenderIndex, $layout)
+                    : '',
+            ])
+            @php
+                if ($isPromptSite) {
+                    $promptSectionRenderIndex++;
+                }
+            @endphp
             @continue
         @endif
         @if ($renderServicesFaqSplit && $sectionKey === 'cta')
@@ -311,9 +408,31 @@
         @endif
         @php
             $sectionPartial = \Modules\AppWebsiteBuilder\Support\WebsitePageSectionBlueprint::partialView($sectionKey);
+            if ($sectionPartial === null && $structureDriven) {
+                $sectionPartial = 'appwebsitebuilder::partials.landing.generic-section';
+            }
+            $structuredSection = $structureDriven
+                ? ($useSlotDrivenRender && $sectionSlot !== ''
+                    ? \Modules\AppWebsiteBuilder\Support\WebsiteStructuredSections::sectionBySlot($content, $currentPage, $sectionSlot)
+                    : \Modules\AppWebsiteBuilder\Support\WebsiteStructuredSections::sectionByType($content, $currentPage, $sectionKey))
+                : [];
         @endphp
         @if ($sectionPartial !== null)
-            @include($sectionPartial)
+            @php
+                $sectionBackgroundClasses = $isPromptSite
+                    ? \Modules\AppWebsiteBuilder\Support\WebsiteSectionBackground::classesFor($sectionKey, $promptSectionRenderIndex, $layout)
+                    : '';
+            @endphp
+            @include($sectionPartial, [
+                'structuredSection' => $structuredSection,
+                'sectionBackgroundClasses' => $sectionBackgroundClasses,
+                'visualSeparateFromServices' => $sectionKey === 'highlights' && $promptSeparateHighlightsFromServices,
+            ])
+            @php
+                if ($isPromptSite) {
+                    $promptSectionRenderIndex++;
+                }
+            @endphp
         @endif
     @endforeach
 

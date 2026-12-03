@@ -1,4 +1,7 @@
 @php
+    if (is_array($structuredSection ?? null) && ($structuredSection['headline'] ?? '') !== '') {
+        $about = array_replace(is_array($about ?? null) ? $about : [], $structuredSection);
+    }
     $aboutStyle = (string) ($layout['about'] ?? 'split');
     $imageFirst = $aboutStyle === 'split-reverse';
     $aboutImageFit = \Modules\AppWebsiteBuilder\Support\WebsiteContentForm::normalizeImageFit(
@@ -27,7 +30,11 @@
         : '';
 @endphp
 
-<section id="about" class="lp-brand-section scroll-mt-16 border-b">
+<section id="about" @class([
+    'scroll-mt-16 border-b',
+    'lp-brand-section' => ($sectionBackgroundClasses ?? '') === '',
+    $sectionBackgroundClasses ?? '',
+])>
     @if ($aboutStyle === 'stack')
         <div class="px-4 py-12 sm:px-6 sm:py-16">
             @if (filled(data_get($about, 'image_url')))
@@ -42,8 +49,7 @@
                         <a
                             href="{{ $aboutPageHref }}"
                             @if($previewEmbed ?? false) wire:navigate @endif
-                            class="lp-cta inline-flex px-6 py-3 text-sm font-semibold text-white shadow-lg"
-                            style="background: {{ $brand }};"
+                            class="lp-cta inline-flex px-6 py-3 text-sm font-semibold shadow-lg"
                         >
                             {{ __('About us') }}
                         </a>
@@ -68,8 +74,7 @@
                         <a
                             href="{{ $aboutPageHref }}"
                             @if($previewEmbed ?? false) wire:navigate @endif
-                            class="lp-cta inline-flex px-6 py-3 text-sm font-semibold text-white shadow-lg"
-                            style="background: {{ $brand }};"
+                            class="lp-cta inline-flex px-6 py-3 text-sm font-semibold shadow-lg"
                         >
                             {{ __('About us') }}
                         </a>

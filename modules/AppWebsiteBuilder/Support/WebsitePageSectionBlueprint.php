@@ -62,6 +62,7 @@ final class WebsitePageSectionBlueprint
             'single_post' => 'appwebsitebuilder::partials.landing.pages.blog-single',
             'newsletter' => 'appwebsitebuilder::partials.landing.pages.blog-newsletter',
             'form' => 'appwebsitebuilder::partials.landing.pages.contact-form',
+            'generic' => 'appwebsitebuilder::partials.landing.generic-section',
         ];
 
         return $map[$sectionKey] ?? null;

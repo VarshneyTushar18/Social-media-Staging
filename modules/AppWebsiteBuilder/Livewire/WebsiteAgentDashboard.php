@@ -13,6 +13,7 @@ use Modules\AppWebsiteBuilder\Models\WebsiteSite;
 use Modules\AppWebsiteBuilder\Support\WebsiteDomainProviders;
 use Modules\AppWebsiteBuilder\Support\WebsiteDomainRegistrarResolver;
 use Modules\AppWebsiteBuilder\Support\WebsitePublishConfig;
+use Modules\AppWebsiteBuilder\Support\WebsiteSectionPublishGuard;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteCard;
 use Modules\AppWebsiteBuilder\Support\WebsiteSubdomain;
 
@@ -92,6 +93,8 @@ class WebsiteAgentDashboard extends Component
                 'subdomain_slug' => __('This subdomain is already taken.'),
             ]);
         }
+
+        WebsiteSectionPublishGuard::assertCanPublish($site);
 
         $site->forceFill([
             'subdomain_slug' => $normalized,

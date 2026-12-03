@@ -2,7 +2,11 @@
     $splitCta = (string) ($splitCta ?? 'contact');
 @endphp
 
-<section class="lp-faq-contact-split scroll-mt-16 border-b border-slate-100 bg-white px-4 py-10 sm:px-6 sm:py-12 lg:py-14">
+<section @class([
+    'lp-faq-contact-split scroll-mt-16 border-b px-4 py-10 sm:px-6 sm:py-12 lg:py-14',
+    $sectionBackgroundClasses ?? '',
+    'border-slate-100 bg-white' => ($sectionBackgroundClasses ?? '') === '',
+])>
     <div class="lp-faq-contact-split__grid mx-auto grid max-w-6xl gap-8 lg:items-start lg:gap-10">
         <div id="contact" class="lp-faq-contact-split__cta min-w-0 scroll-mt-16">
             @if ($splitCta === 'services-cta')

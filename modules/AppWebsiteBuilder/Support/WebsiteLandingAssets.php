@@ -17,6 +17,7 @@ class WebsiteLandingAssets
         }
 
         $content = WebsiteBrandPalette::applyToContent($content, $siteType, $userPrompt);
+        $content = WebsiteSectionContentSchemas::coerceStoredTextFields($content);
 
         $visualContext = WebsitePromptStockImages::visualContext($content, $siteType, $userPrompt);
         $promptDrivenImages = trim($userPrompt) !== '' || ($content['generation_mode'] ?? '') === 'prompt';
@@ -257,6 +258,30 @@ class WebsiteLandingAssets
         }
 
         $content['sections'] = $sections;
+
+        if (WebsiteStructuredLandingImages::isStructureDrivenContent($content)) {
+            $structured = is_array($content['structured_sections'] ?? null) ? $content['structured_sections'] : [];
+            $homeKey = WebsiteWizardPagePlan::PAGE_HOME;
+
+            if (is_array($structured[$homeKey] ?? null)) {
+                foreach ($structured[$homeKey] as $index => $section) {
+                    if (! is_array($section) || strtolower((string) ($section['type'] ?? '')) !== 'hero') {
+                        continue;
+                    }
+
+                    unset($section['image_url']);
+                    $structured[$homeKey][$index] = $section;
+
+                    break;
+                }
+
+                $content['structured_sections'] = $structured;
+
+                if (is_array($content['sections'] ?? null) && $content['sections'] !== []) {
+                    $content['sections'] = $structured[$homeKey];
+                }
+            }
+        }
 
         return $content;
     }

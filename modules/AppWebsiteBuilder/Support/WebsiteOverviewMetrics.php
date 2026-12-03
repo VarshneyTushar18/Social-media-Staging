@@ -219,6 +219,7 @@ class WebsiteOverviewMetrics
     {
         $keys = [
             'website_builder_ai_prompt_suggest' => __('AI prompt suggestion'),
+            'website_builder_ai_structure_detect' => __('AI structure detection'),
             'website_builder_ai_generate' => __('AI site generation'),
             'website_builder_ai_image' => __('AI site image'),
             'website_builder_ai_edit' => __('AI edit'),
@@ -261,6 +262,7 @@ class WebsiteOverviewMetrics
                 $cost = match ($key) {
                     'website_builder_ai_generate' => 2,
                     'website_builder_ai_prompt_suggest' => 1,
+                    'website_builder_ai_structure_detect' => 1,
                     'website_builder_ai_image' => 1,
                     default => 1,
                 };

@@ -180,4 +180,32 @@ final class WebsiteWizardPagePlan
     {
         return WebsiteMultiPage::splitContentIntoPages($content, $selected);
     }
+
+    /**
+     * @param  array{pages?: list<array<string, mixed>>}  $structurePlan
+     * @return list<string>
+     */
+    public static function pageKeysFromStructurePlan(array $structurePlan): array
+    {
+        if (($structurePlan['pages'] ?? null) === null) {
+            return self::defaultSelection();
+        }
+
+        return WebsiteStructurePlan::canonicalPageKeys($structurePlan);
+    }
+
+    /**
+     * @param  array<string, mixed>  $content
+     * @param  array{pages?: list<array<string, mixed>>}  $structurePlan
+     * @return array<string, mixed>
+     */
+    public static function applyStructurePlanToContent(array $content, array $structurePlan): array
+    {
+        $content = WebsiteStructurePlan::attachToContent($content, $structurePlan);
+
+        return WebsiteMultiPage::splitContentIntoPages(
+            $content,
+            self::pageKeysFromStructurePlan($structurePlan),
+        );
+    }
 }

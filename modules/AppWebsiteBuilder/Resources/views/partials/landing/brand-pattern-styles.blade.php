@@ -37,6 +37,37 @@
         color: #fff;
     }
 
+    /* FAQ split — contact CTA: show photo + warm scrim (image and copy both visible). */
+    .lp-landing .lp-home-cta-split__scrim {
+        background: linear-gradient(
+            120deg,
+            color-mix(in srgb, var(--lp-brand-secondary) 62%, rgba(15, 23, 42, 0.32)) 0%,
+            color-mix(in srgb, var(--lp-brand) 36%, rgba(15, 23, 42, 0.2)) 48%,
+            color-mix(in srgb, var(--lp-brand-secondary) 18%, transparent) 78%
+        );
+        backdrop-filter: blur(2px) saturate(1.05);
+        -webkit-backdrop-filter: blur(2px) saturate(1.05);
+    }
+
+    .lp-landing .lp-home-cta-split:not(:has(.lp-home-cta-split__photo)) .lp-brand-gradient-fill {
+        opacity: 1;
+    }
+
+    .lp-landing .lp-home-cta-split:not(:has(.lp-home-cta-split__photo)) .lp-home-cta-split__scrim {
+        background: linear-gradient(
+            145deg,
+            color-mix(in srgb, var(--lp-brand-secondary) 78%, rgba(15, 23, 42, 0.45)) 0%,
+            color-mix(in srgb, var(--lp-brand) 45%, rgba(15, 23, 42, 0.3)) 100%
+        );
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .lp-landing .lp-faq-contact-split .lp-home-cta-split .lp-contact-lead,
+    .lp-landing .lp-faq-contact-split .lp-home-cta-split h2 {
+        text-shadow: 0 1px 2px rgb(15 23 42 / 0.35), 0 4px 14px rgb(15 23 42 / 0.28);
+    }
+
     .lp-landing .lp-brand-footer {
         background: linear-gradient(
             135deg,
@@ -226,6 +257,53 @@
         color: var(--lp-brand);
     }
 
+    .lp-landing.lp-theme-prompt .lp-cta,
+    .lp-landing.lp-theme-prompt .lp-btn-primary,
+    .lp-landing.lp-theme-prompt .lp-contact-submit {
+        background: var(--lp-btn-primary);
+        color: var(--lp-btn-primary-text);
+    }
+
+    .lp-landing.lp-theme-prompt .lp-cta:hover,
+    .lp-landing.lp-theme-prompt .lp-btn-primary:hover,
+    .lp-landing.lp-theme-prompt .lp-contact-submit:hover {
+        background: var(--lp-btn-hover);
+        color: var(--lp-btn-primary-text);
+    }
+
+    .lp-landing.lp-theme-prompt .lp-cta:focus-visible,
+    .lp-landing.lp-theme-prompt .lp-btn-primary:focus-visible,
+    .lp-landing.lp-theme-prompt .lp-contact-submit:focus-visible {
+        outline: 2px solid var(--lp-accent);
+        outline-offset: 2px;
+    }
+
+    .lp-landing .lp-brand-icon-fill {
+        background: var(--lp-btn-primary, var(--lp-brand));
+        color: var(--lp-btn-primary-text, #ffffff);
+    }
+
+    .lp-landing.lp-theme-prompt .lp-generic-section {
+        background-color: var(--lp-bg);
+        border-color: var(--lp-border);
+    }
+
+    .lp-landing.lp-theme-prompt .lp-generic-section .lp-generic-heading {
+        color: var(--lp-heading);
+    }
+
+    .lp-landing.lp-theme-prompt .lp-generic-section .lp-generic-body {
+        color: var(--lp-text);
+    }
+
+    .lp-landing.lp-theme-prompt .lp-generic-section a:not(.lp-btn-primary):not(.lp-cta) {
+        color: var(--lp-link);
+    }
+
+    .lp-landing.lp-theme-prompt .lp-generic-section a:not(.lp-btn-primary):not(.lp-cta):hover {
+        color: var(--lp-link-hover);
+    }
+
     /* AI sites: neutral nav chrome (readable on every page theme); CTA keeps brand color */
     .lp-landing .lp-site-nav--standard {
         margin: 0 !important;
@@ -321,7 +399,9 @@
     .lp-landing.lp-skin-saas #home.lp-hero-has-bg .lp-hero-overlay,
     .lp-landing.lp-skin-glass #home.lp-hero-has-bg .lp-hero-overlay,
     .lp-landing.lp-skin-luxury #home.lp-hero-has-bg .lp-hero-overlay,
-    .lp-landing.lp-skin-pulse #home.lp-hero-has-bg .lp-hero-overlay {
+    .lp-landing.lp-skin-pulse #home.lp-hero-has-bg .lp-hero-overlay,
+    .lp-landing.lp-skin-studio #home.lp-hero-has-bg .lp-hero-overlay,
+    .lp-landing.lp-skin-modern #home.lp-hero-has-bg .lp-hero-overlay {
         background: linear-gradient(
             100deg,
             color-mix(in srgb, var(--lp-brand-secondary) 84%, rgba(15, 23, 42, 0.48)) 0%,
@@ -396,7 +476,9 @@
     .lp-landing.lp-skin-saas .lp-subpage-banner--has-bg .lp-subpage-banner-overlay,
     .lp-landing.lp-skin-glass .lp-subpage-banner--has-bg .lp-subpage-banner-overlay,
     .lp-landing.lp-skin-luxury .lp-subpage-banner--has-bg .lp-subpage-banner-overlay,
-    .lp-landing.lp-skin-pulse .lp-subpage-banner--has-bg .lp-subpage-banner-overlay {
+    .lp-landing.lp-skin-pulse .lp-subpage-banner--has-bg .lp-subpage-banner-overlay,
+    .lp-landing.lp-skin-studio .lp-subpage-banner--has-bg .lp-subpage-banner-overlay,
+    .lp-landing.lp-skin-modern .lp-subpage-banner--has-bg .lp-subpage-banner-overlay {
         background: linear-gradient(
             100deg,
             color-mix(in srgb, var(--lp-brand-secondary) 84%, rgba(15, 23, 42, 0.48)) 0%,
@@ -413,5 +495,77 @@
         .lp-landing:not(.lp-embed-card) .lp-subpage-banner-bg {
             object-position: 70% 40%;
         }
+    }
+
+    /* Narrow columns (mobile/tablet): light blur + left scrim (photo stays visible; text-shadow helps copy). */
+    @container lp (max-width: 52rem) {
+        .lp-landing #home.lp-hero-has-bg .lp-hero-overlay {
+            backdrop-filter: blur(3px) saturate(1.05);
+            -webkit-backdrop-filter: blur(3px) saturate(1.05);
+        }
+
+        .lp-landing #home.lp-hero-has-bg .lp-hero-overlay--brand.lp-hero-overlay--banner,
+        .lp-landing #home.lp-hero-has-bg .lp-hero-overlay--brand.lp-hero-overlay--default,
+        .lp-landing.lp-skin-corporate #home.lp-hero-has-bg .lp-hero-overlay,
+        .lp-landing.lp-skin-marketplace #home.lp-hero-has-bg .lp-hero-overlay,
+        .lp-landing.lp-skin-saas #home.lp-hero-has-bg .lp-hero-overlay,
+        .lp-landing.lp-skin-glass #home.lp-hero-has-bg .lp-hero-overlay,
+        .lp-landing.lp-skin-luxury #home.lp-hero-has-bg .lp-hero-overlay,
+        .lp-landing.lp-skin-pulse #home.lp-hero-has-bg .lp-hero-overlay {
+            background: linear-gradient(
+                100deg,
+                color-mix(in srgb, var(--lp-brand-secondary) 78%, rgba(15, 23, 42, 0.48)) 0%,
+                color-mix(in srgb, var(--lp-brand) 50%, rgba(15, 23, 42, 0.32)) 36%,
+                color-mix(in srgb, var(--lp-brand) 22%, transparent) 58%,
+                color-mix(in srgb, var(--lp-brand) 8%, transparent) 76%,
+                transparent 92%
+            );
+        }
+
+        .lp-landing .lp-subpage-banner--has-bg .lp-subpage-banner-overlay {
+            backdrop-filter: blur(2px) saturate(1.04);
+            -webkit-backdrop-filter: blur(2px) saturate(1.04);
+            background: linear-gradient(
+                100deg,
+                color-mix(in srgb, var(--lp-brand-secondary) 76%, rgba(15, 23, 42, 0.46)) 0%,
+                color-mix(in srgb, var(--lp-brand) 46%, rgba(15, 23, 42, 0.3)) 38%,
+                color-mix(in srgb, var(--lp-brand) 16%, transparent) 62%,
+                transparent 88%
+            );
+        }
+    }
+
+    @container lp (max-width: 28rem) {
+        .lp-landing #home.lp-hero-has-bg .lp-hero-overlay {
+            backdrop-filter: blur(2px) saturate(1.04);
+            -webkit-backdrop-filter: blur(2px) saturate(1.04);
+        }
+
+        .lp-landing #home.lp-hero-has-bg .lp-hero-overlay--brand.lp-hero-overlay--banner,
+        .lp-landing #home.lp-hero-has-bg .lp-hero-overlay--brand.lp-hero-overlay--default,
+        .lp-landing.lp-skin-corporate #home.lp-hero-has-bg .lp-hero-overlay,
+        .lp-landing.lp-skin-marketplace #home.lp-hero-has-bg .lp-hero-overlay,
+        .lp-landing.lp-skin-saas #home.lp-hero-has-bg .lp-hero-overlay,
+        .lp-landing.lp-skin-glass #home.lp-hero-has-bg .lp-hero-overlay,
+        .lp-landing.lp-skin-luxury #home.lp-hero-has-bg .lp-hero-overlay,
+        .lp-landing.lp-skin-pulse #home.lp-hero-has-bg .lp-hero-overlay {
+            background: linear-gradient(
+                100deg,
+                color-mix(in srgb, var(--lp-brand-secondary) 82%, rgba(15, 23, 42, 0.52)) 0%,
+                color-mix(in srgb, var(--lp-brand) 54%, rgba(15, 23, 42, 0.36)) 40%,
+                color-mix(in srgb, var(--lp-brand) 26%, transparent) 62%,
+                color-mix(in srgb, var(--lp-brand) 10%, transparent) 80%,
+                transparent 94%
+            );
+        }
+    }
+
+    /* Full-width hero and subpage photo banners: no rounded card corners. */
+    .lp-landing #home,
+    .lp-landing #home :is(.lp-hero-media, .lp-hero-bg, .lp-hero-overlay),
+    .lp-landing .lp-subpage-banner--has-bg,
+    .lp-landing .lp-subpage-banner--has-bg :is(.lp-subpage-banner-media, .lp-subpage-banner-bg, .lp-subpage-banner-overlay),
+    .lp-landing :is(.lp-contact-gradient-panel, .lp-home-cta-split, .lp-services-cta-split) {
+        border-radius: 0 !important;
     }
 </style>

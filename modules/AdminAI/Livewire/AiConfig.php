@@ -7,6 +7,7 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AdminSettings\Support\OptionStore;
+use Modules\AdminAI\Support\AiOpenAiImageModel;
 use Modules\AdminAI\Support\AiOptionCatalog;
 
 #[Title('AI Settings')]
@@ -105,6 +106,8 @@ class AiConfig extends Component
         foreach ($this->stateKeys() as $key => $default) {
             $this->{$key} = (string) $this->options->get($key, $default);
         }
+
+        $this->migrateRetiredOpenAiImageModelIfNeeded();
     }
 
     public function save(): void
@@ -251,14 +254,7 @@ class AiConfig extends Component
                 },
             },
             'image' => match ($provider) {
-                'openai' => [
-                    ['value' => 'gpt-image-1.5', 'label' => 'GPT Image 1.5'],
-                    ['value' => 'gpt-image-1', 'label' => 'GPT Image 1'],
-                    ['value' => 'gpt-image-1-mini', 'label' => 'GPT Image 1 Mini'],
-                    ['value' => 'chatgpt-image-latest', 'label' => 'ChatGPT Image Latest'],
-                    ['value' => 'dall-e-3', 'label' => 'DALL-E 3'],
-                    ['value' => 'dall-e-2', 'label' => 'DALL-E 2'],
-                ],
+                'openai' => AiOpenAiImageModel::adminSelectOptions(),
                 'gemini' => [
                     ['value' => 'gemini-3-pro-image-preview', 'label' => 'Gemini 3 Pro Image Preview'],
                     ['value' => 'gemini-2.5-flash-image', 'label' => 'Gemini 2.5 Flash Image'],
@@ -382,6 +378,22 @@ class AiConfig extends Component
         return collect($this->modelOptionsFor($capability, $provider))
             ->pluck('value')
             ->all();
+    }
+
+    protected function migrateRetiredOpenAiImageModelIfNeeded(): void
+    {
+        if ($this->ai_image_provider !== 'openai') {
+            return;
+        }
+
+        $stored = (string) $this->options->get('ai_image_model', '');
+        $resolved = AiOpenAiImageModel::resolve($stored);
+
+        if ($resolved !== $stored) {
+            $this->options->set('ai_image_model', $resolved);
+        }
+
+        $this->syncModelSelection('ai_image_model', 'image', 'openai');
     }
 
     protected function syncModelSelection(string $modelProperty, string $capability, string $provider): void

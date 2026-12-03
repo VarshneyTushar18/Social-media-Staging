@@ -65,7 +65,10 @@ class AiContentStudioService
         }
 
         $provider = (string) $this->options->get('ai_image_provider', 'openai');
-        $model = (string) $this->options->get('ai_image_model', 'gpt-image-1');
+        $model = (string) $this->options->get('ai_image_model', \Modules\AdminAI\Support\AiOpenAiImageModel::DEFAULT_MODEL);
+        if ($provider === 'openai') {
+            $model = \Modules\AdminAI\Support\AiOpenAiImageModel::resolve($model);
+        }
         $startedAt = microtime(true);
         $workspaceOwner = User::query()->findOrFail(TeamWorkspaceAccess::workspaceOwnerUserId($user));
 

@@ -1,6 +1,8 @@
 @php
+    $ctaStyle = (string) ($layout['services_cta'] ?? 'banner');
     $sectionLayout = (string) ($sectionLayout ?? 'standalone');
-    $isSplitColumn = $sectionLayout === 'split-column';
+    $isSplitColumn = $sectionLayout === 'split-column' || $ctaStyle === 'split';
+    $isCentered = $ctaStyle === 'centered' && ! $isSplitColumn;
     $headline = trim((string) ($headline ?? ''));
     $body = trim((string) ($body ?? ''));
     if ($headline === '') {
@@ -12,8 +14,14 @@
 @endphp
 
 @if (! $isSplitColumn)
-<section class="lp-brand-band scroll-mt-16 border-b px-4 py-12 text-center text-white sm:px-6 sm:py-14">
-    <div class="mx-auto max-w-2xl space-y-4">
+<section @class([
+    'lp-brand-band scroll-mt-16 border-b px-4 py-12 text-white sm:px-6 sm:py-14',
+    'text-center' => $isCentered,
+])>
+    <div @class([
+        'mx-auto max-w-2xl space-y-4',
+        'max-w-3xl' => $isCentered,
+    ])>
 @else
 <div class="lp-services-cta-split lp-contact-gradient-panel relative min-h-[17rem] w-full overflow-hidden rounded-3xl shadow-xl">
     <div class="lp-brand-gradient-fill absolute inset-0" aria-hidden="true"></div>
@@ -28,13 +36,16 @@
         <p @class([
             'text-sm text-white/80 sm:text-base',
             'max-w-md' => $isSplitColumn,
+            'mx-auto max-w-xl' => $isCentered,
         ])>{{ $body }}</p>
         @if (! empty($contactPageHref))
             <a
                 href="{{ $contactPageHref }}"
                 @if($previewEmbed ?? false) wire:navigate @endif
-                class="lp-cta inline-flex w-fit max-w-full shrink-0 items-center justify-center rounded-full px-6 py-3 text-sm font-semibold text-white shadow-sm"
-                style="background: {{ $brand }};"
+                @class([
+                    'lp-cta inline-flex w-fit max-w-full shrink-0 items-center justify-center rounded-full px-6 py-3 text-sm font-semibold shadow-sm',
+                    'mx-auto' => $isCentered,
+                ])
             >
                 {{ __('Contact us') }}
             </a>

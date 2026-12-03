@@ -13,6 +13,10 @@ use Modules\AppWebsiteBuilder\Support\WebsiteTechnicalAudit;
 use Modules\AppWebsiteBuilder\Support\WebsiteExternalPageSnapshot;
 use Modules\AppWebsiteBuilder\Support\WebsiteOverviewMetrics;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteCreator;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructureDetector;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructureDrivenGenerator;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructureSectionRecovery;
+use Modules\AppWebsiteBuilder\Console\Commands\BackfillPromptWebsiteSkinsCommand;
 
 class AppWebsiteBuilderServiceProvider extends ServiceProvider
 {
@@ -25,6 +29,9 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
         $this->app->singleton(WebsiteAuditService::class);
         $this->app->singleton(WebsiteExternalPageSnapshot::class);
         $this->app->singleton(WebsiteSiteCreator::class);
+        $this->app->singleton(WebsiteStructureDetector::class);
+        $this->app->singleton(WebsiteStructureDrivenGenerator::class);
+        $this->app->singleton(WebsiteStructureSectionRecovery::class);
     }
 
     public function boot(): void
@@ -37,6 +44,12 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../Routes/publish.php');
         $this->loadRoutesFrom(__DIR__.'/../Routes/web.php');
         $this->loadViewsFrom(__DIR__.'/../Resources/views', 'appwebsitebuilder');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                BackfillPromptWebsiteSkinsCommand::class,
+            ]);
+        }
 
         register_credit_action([
             'key' => 'website_builder_ai_generate',
@@ -60,6 +73,14 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'default_cost' => 1,
             'order' => 21,
             'description' => __('Credits deducted each time AI expands your website owner brief.'),
+        ]);
+
+        register_credit_action([
+            'key' => 'website_builder_ai_structure_detect',
+            'label' => __('Website Builder AI structure detection'),
+            'default_cost' => 1,
+            'order' => 21,
+            'description' => __('Credits deducted when AI detects pages and sections from your prompt (Create with Prompt).'),
         ]);
 
         register_credit_action([

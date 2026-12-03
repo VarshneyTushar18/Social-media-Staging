@@ -135,6 +135,7 @@ class PortalCreditAccess
             'ai_studio_review_content' => __('AI Review'),
             'ai_studio_semantic_search' => __('Semantic Search'),
             'website_builder_ai_prompt_suggest' => __('Website Builder AI prompt suggestion'),
+            'website_builder_ai_structure_detect' => __('Website Builder AI structure detection'),
             'website_builder_ai_generate' => __('Website Builder AI site generation'),
             'website_builder_ai_image' => __('Website Builder AI image'),
             'website_builder_ai_edit' => __('Website Builder AI edit'),

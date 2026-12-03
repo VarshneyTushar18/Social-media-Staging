@@ -8,6 +8,13 @@
 >
     @include('appwebsitebuilder::partials.website-builder-session-toasts')
 
+    @include('appwebsitebuilder::partials.website-section-recovery-panel', [
+        'showSectionRecovery' => $showSectionRecovery ?? false,
+        'sectionManifest' => $sectionManifest ?? [],
+        'sectionRecoveryCounts' => $sectionRecoveryCounts ?? [],
+        'sectionGenerationStatus' => $sectionGenerationStatus ?? '',
+    ])
+
     @if ($pollAiImages)
         <div
             wire:poll.4s="refreshAiImagesStatus"
@@ -101,26 +108,16 @@
                     class="inline-flex rounded-[var(--theme-input-radius,0.75rem)] border p-0.5 shadow-sm"
                     style="border-color: rgba(var(--theme-border-color-rgb), 0.65); background: var(--theme-surface-overlay);"
                     role="tablist"
-                    aria-label="{{ __('Preview, edit, or code') }}"
+                    aria-label="{{ __('Preview or code') }}"
                 >
                     <button
                         type="button"
                         role="tab"
                         class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
                         wire:click="setViewMode('preview')"
-                        @style((! $codeMode && ! $editMode) ? 'background-color: var(--theme-accent); color: #fff;' : 'color: var(--theme-muted-text-color);')
+                        @style(! $codeMode ? 'background-color: var(--theme-accent); color: #fff;' : 'color: var(--theme-muted-text-color);')
                     >
                         {{ __('Preview') }}
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-                        wire:click="setViewMode('edit')"
-                        @style($editMode ? 'background-color: var(--theme-accent); color: #fff;' : 'color: var(--theme-muted-text-color);')
-                    >
-                        <i class="fa-solid fa-pen-to-square mr-1 text-[10px]"></i>
-                        {{ __('Edit') }}
                     </button>
                     <button
                         type="button"
@@ -139,8 +136,8 @@
         <div @class([
             'gap-5',
             'flex min-h-0 flex-1 flex-col' => $codeMode,
-            'grid lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)] lg:items-start' => ! $codeMode && ($editMode || $aiEditPanelOpen),
-            'grid' => ! $codeMode && ! $editMode && ! $aiEditPanelOpen,
+            'grid lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)] lg:items-start' => ! $codeMode && $aiEditPanelOpen,
+            'grid' => ! $codeMode && ! $aiEditPanelOpen,
         ])>
             @if ($codeMode)
                 <x-ui.card
@@ -194,15 +191,15 @@
             @else
             <x-ui.card @class([
                 'overflow-hidden border-0 p-3 shadow-sm sm:p-4 min-w-0',
-                'lg:min-h-[calc(75vh+4rem)]' => $editMode || $aiEditPanelOpen,
+                'lg:min-h-[calc(75vh+4rem)]' => $aiEditPanelOpen,
             ]) style="background: rgba(var(--theme-border-color-rgb), 0.2);">
             <div class="flex justify-center">
                 <div
                     class="w-full overflow-hidden p-3 shadow-lg transition-all duration-300 sm:p-4"
                     style="background: rgba(15, 23, 42, 0.92); border-radius: var(--theme-input-radius, 0.75rem);"
                     x-bind:class="{
-                        'max-w-[1200px]': device === 'laptop',
-                        'max-w-[820px]': device === 'tablet',
+                        'max-w-[1280px]': device === 'laptop',
+                        'max-w-[768px]': device === 'tablet',
                         'max-w-[390px]': device === 'mobile',
                     }"
                     x-bind:style="device === 'mobile' ? 'border-radius: 1.75rem;' : 'border-radius: var(--theme-input-radius, 0.75rem);'"
@@ -249,26 +246,12 @@
 
             @if ($aiEditPanelOpen)
                 @include('appwebsitebuilder::partials.website-ai-edit-panel')
-            @elseif ($editMode)
-                <x-ui.card class="max-h-[calc(75vh+4rem)] overflow-y-auto p-4 sm:p-5 lg:sticky lg:top-4">
-                    <p class="mb-4 text-sm" style="color: var(--theme-muted-text-color);">
-                        {{ __('Edit your AI landing page copy. Layout, theme, and AI photos stay as generated — save to apply text changes.') }}
-                    </p>
-                    @include('appwebsitebuilder::partials.website-content-editor', [
-                        'editorPanelTabs' => \Modules\AppWebsiteBuilder\Support\WebsiteContentForm::editorPanelTabs($enrichedStored ?? []),
-                        'editorPanel' => $editorPanel,
-                        'isPromptSite' => $isPromptSite,
-                        'siteName' => $this->siteName,
-                        'siteLogoUrl' => $this->siteLogoUrl,
-                        'brandPrimary' => $this->brandPrimary,
-                    ])
-                </x-ui.card>
             @endif
             @endif
         </div>
     </div>
 
-    @if (! $codeMode && ! $editMode && ! $aiEditPanelOpen)
+    @if (! $codeMode && ! $aiEditPanelOpen)
         <button
             type="button"
             wire:click="openAiEditPanel"
@@ -280,6 +263,7 @@
         </button>
     @endif
 
+    @include('appwebsitebuilder::partials.landing.landing-preview-device-overrides')
     <style>
         .website-code-export {
             border-color: rgba(var(--theme-border-color-rgb), 0.65);
@@ -287,45 +271,5 @@
             color: var(--theme-header-text-color);
         }
         [x-cloak]{display:none!important}
-        .preview-device-frame[data-device="mobile"] .lp-nav-desktop,
-        .preview-device-frame[data-device="tablet"] .lp-nav-desktop { display: none !important; }
-        .preview-device-frame[data-device="mobile"] .lp-nav-toggle,
-        .preview-device-frame[data-device="tablet"] .lp-nav-toggle { display: inline-flex !important; }
-        .preview-device-frame[data-device="laptop"] .lp-nav-mobile-panel,
-        .preview-device-frame[data-device="laptop"] .lp-nav-mobile-backdrop { display: none !important; }
-        .preview-device-frame[data-device="mobile"] .lp-grid-2,
-        .preview-device-frame[data-device="mobile"] .lp-grid-3,
-        .preview-device-frame[data-device="mobile"] .lp-grid-4,
-        .preview-device-frame[data-device="mobile"] .lp-highlight-grid,
-        .preview-device-frame[data-device="mobile"] .lp-cq-split,
-        .preview-device-frame[data-device="mobile"] .lp-contact-split { grid-template-columns: minmax(0, 1fr) !important; }
-        .preview-device-frame[data-device="tablet"] .lp-contact-split { grid-template-columns: minmax(0, 1fr) !important; }
-        .preview-device-frame[data-device="mobile"] .lp-subpage-intro,
-        .preview-device-frame[data-device="tablet"] .lp-subpage-intro { flex-direction: column !important; align-items: stretch !important; }
-        .preview-device-frame[data-device="mobile"] .lp-footer-main { flex-direction: column !important; align-items: stretch !important; }
-        .preview-device-frame[data-device="mobile"] .lp-cq-contact-actions { flex-direction: column !important; align-items: stretch !important; }
-        .preview-device-frame[data-device="mobile"] .lp-hero-aside { display: none !important; }
-        .preview-device-frame[data-device="mobile"] .lp-hero-overlap-media,
-        .preview-device-frame[data-device="tablet"] .lp-hero-overlap-media {
-            margin-bottom: 0 !important;
-        }
-        .preview-device-frame[data-device="mobile"] .lp-hero-overlap-copy,
-        .preview-device-frame[data-device="tablet"] .lp-hero-overlap-copy {
-            padding-top: 0 !important;
-        }
-        .preview-device-frame[data-device="mobile"] .lp-hero-overlap-img,
-        .preview-device-frame[data-device="tablet"] .lp-hero-overlap-img {
-            aspect-ratio: 4 / 3 !important;
-        }
-        .preview-device-frame[data-device="tablet"] .lp-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-        .preview-device-frame[data-device="tablet"] .lp-grid-2 { grid-template-columns: minmax(0, 1fr) !important; }
-        .preview-device-frame[data-device="laptop"] .lp-nav-toggle { display: none !important; }
-        .preview-device-frame[data-device="laptop"] .lp-nav-desktop { display: flex !important; }
-        .preview-device-frame[data-device="mobile"] .lp-landing #home.lp-hero-style-banner .lp-hero-bg:not([data-custom-fit]) {
-            object-position: 70% 5% !important;
-        }
-        .preview-device-frame[data-device="mobile"] .lp-landing #home.lp-hero-has-bg .lp-hero-bg:not([data-custom-fit]) {
-            object-position: center 6% !important;
-        }
     </style>
 </div>

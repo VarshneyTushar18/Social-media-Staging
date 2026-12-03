@@ -95,7 +95,6 @@
         align-self: start;
     }
 
-    .lp-landing .lp-faq-contact-split .lp-home-cta-split .lp-contact-lead,
     .lp-landing .lp-faq-contact-split .lp-services-cta-split p {
         display: -webkit-box;
         -webkit-box-orient: vertical;
@@ -230,7 +229,16 @@
         }
     }
 
+    @container lp (min-width: 56rem) {
+        .lp-landing .lp-grid-4 {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
     @container lp (min-width: 64rem) {
+        .lp-landing .lp-grid-4 {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
 
         .lp-landing .lp-hero-overlap-media {
             margin-bottom: -2.5rem;
@@ -293,13 +301,28 @@
         background-color: rgb(15 23 42);
     }
 
-    .lp-landing #home .lp-hero-overlay {
+    .lp-landing #home:not(.lp-hero-has-bg) .lp-hero-overlay {
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
     }
 
     .lp-landing .lp-hero-overlap-copy p {
         text-wrap: pretty;
+    }
+
+    @container lp (max-width: 52rem) {
+        .lp-landing #home.lp-hero-has-bg .relative.z-\[1\] :is(h1, p) {
+            text-shadow: 0 1px 2px rgb(15 23 42 / 0.4), 0 6px 20px rgb(15 23 42 / 0.35);
+        }
+
+        .lp-landing #home.lp-hero-has-bg .relative.z-\[1\] .text-white\/75,
+        .lp-landing #home.lp-hero-has-bg .relative.z-\[1\] .text-white\/80 {
+            color: rgb(255 255 255 / 0.93) !important;
+        }
+
+        .lp-landing #home.lp-hero-has-bg .relative.z-\[1\] .text-white\/85 {
+            color: rgb(255 255 255 / 0.96) !important;
+        }
     }
 
     /* Type scales with landing column width (mobile/tablet preview frames + narrow viewports). */
@@ -428,6 +451,88 @@
         .lp-landing .lg\:text-3xl {
             font-size: 1.875rem !important;
             line-height: 2.25rem !important;
+        }
+
+        .lp-landing .lp-nav-desktop {
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            row-gap: 0.35rem;
+            max-width: min(52rem, 70%);
+        }
+
+        .lp-landing .lp-nav-desktop a {
+            max-width: 9rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .lp-landing .lp-nav-desktop-cta {
+            max-width: 11rem;
+        }
+    }
+
+    /* Prompt sites: container-first layouts (no viewport sm:/lg: grid). */
+    .lp-landing.lp-theme-prompt .lp-service-feature-row {
+        grid-template-columns: minmax(0, 1fr);
+        align-items: center;
+    }
+
+    @container lp (min-width: 40rem) {
+        .lp-landing.lp-theme-prompt .lp-service-feature-row.lp-service-feature-row--has-media {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .lp-landing.lp-theme-prompt .lp-service-feature-row:not(.lp-service-feature-row--has-media) {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 14rem);
+        }
+
+        .lp-landing.lp-theme-prompt .lp-service-feature-row--reverse.lp-service-feature-row--has-media > .lp-service-feature-media {
+            order: 2;
+        }
+
+        .lp-landing.lp-theme-prompt .lp-service-feature-row--reverse.lp-service-feature-row--has-media > .lp-service-feature-copy {
+            order: 1;
+        }
+    }
+
+    .lp-landing.lp-theme-prompt .lp-service-icon-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    @container lp (min-width: 36rem) {
+        .lp-landing.lp-theme-prompt .lp-service-icon-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .lp-landing.lp-theme-prompt .lp-generic-sidebyside .lp-generic-media img,
+    .lp-landing.lp-theme-prompt .lp-generic-sidebyside .lp-generic-bleed-media img {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+    }
+
+    @container lp (min-width: 48rem) {
+        .lp-landing.lp-theme-prompt .lp-generic-layout-media-right .lp-generic-sidebyside > .lp-generic-copy {
+            order: 1;
+        }
+
+        .lp-landing.lp-theme-prompt .lp-generic-layout-media-right .lp-generic-sidebyside > .lp-generic-media {
+            order: 2;
+        }
+
+        .lp-landing.lp-theme-prompt .lp-generic-layout-media-left .lp-generic-sidebyside > .lp-generic-media {
+            order: 1;
+        }
+
+        .lp-landing.lp-theme-prompt .lp-generic-layout-media-left .lp-generic-sidebyside > .lp-generic-copy {
+            order: 2;
+        }
+
+        .lp-landing.lp-theme-prompt .lp-generic-sidebyside .lp-generic-media {
+            position: sticky;
+            top: 5.5rem;
         }
     }
 </style>

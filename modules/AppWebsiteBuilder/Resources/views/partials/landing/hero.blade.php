@@ -46,7 +46,7 @@
                     <p class="max-w-2xl text-base leading-relaxed text-white/85">{{ data_get($hero, 'subheadline') }}</p>
                 @endif
                 @if (filled(data_get($hero, 'cta_text')))
-                    <a href="#contact" class="lp-cta inline-flex px-8 py-3.5 text-sm font-semibold text-white shadow-lg" style="background: {{ $brand }};">
+                    <a href="#contact" class="lp-cta inline-flex px-8 py-3.5 text-sm font-semibold shadow-lg">
                         {{ data_get($hero, 'cta_text') }}
                     </a>
                 @endif
@@ -65,7 +65,7 @@
                     <p class="mx-auto max-w-2xl text-sm leading-relaxed text-white/85 sm:text-base">{{ data_get($hero, 'subheadline') }}</p>
                 @endif
                 @if (filled(data_get($hero, 'cta_text')))
-                    <a href="#contact" class="lp-cta inline-flex px-6 py-3 text-sm font-semibold text-white shadow-lg" style="background: {{ $brand }};">
+                    <a href="#contact" class="lp-cta inline-flex px-6 py-3 text-sm font-semibold shadow-lg">
                         {{ data_get($hero, 'cta_text') }}
                     </a>
                 @endif
@@ -94,7 +94,7 @@
                         <p class="max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">{{ data_get($hero, 'subheadline') }}</p>
                     @endif
                     @if (filled(data_get($hero, 'cta_text')))
-                        <a href="#contact" class="lp-cta inline-flex px-6 py-3 text-sm font-semibold text-white shadow-lg" style="background: {{ $brand }};">
+                        <a href="#contact" class="lp-cta inline-flex px-6 py-3 text-sm font-semibold shadow-lg">
                             {{ data_get($hero, 'cta_text') }}
                         </a>
                     @endif
@@ -115,7 +115,7 @@
                         <p class="max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">{{ data_get($hero, 'subheadline') }}</p>
                     @endif
                     @if (filled(data_get($hero, 'cta_text')))
-                        <a href="#contact" class="lp-cta inline-flex px-6 py-3 text-sm font-semibold text-white shadow-lg" style="background: {{ $brand }};">
+                        <a href="#contact" class="lp-cta inline-flex px-6 py-3 text-sm font-semibold shadow-lg">
                             {{ data_get($hero, 'cta_text') }}
                         </a>
                     @endif

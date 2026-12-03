@@ -15,7 +15,7 @@
             $step === $aiStepSiteName && $buildPath === 'ai' => __('Site name'),
             $step === $aiStepLogo && $buildPath === 'ai' => __('Site logo'),
             $step === $aiStepDescribe && $buildPath === 'ai' => __('Describe your site'),
-            $step === $aiStepPages && $buildPath === 'ai' => __('Select pages'),
+            $step === $aiStepPages && $buildPath === 'ai' => __('Ready to generate?'),
             default => __('Add new website'),
         }"
         :description="match (true) {
@@ -25,18 +25,14 @@
             $step === $aiStepSiteName && $buildPath === 'ai' => __('This name appears in the header, footer, and browser tab.'),
             $step === $aiStepLogo && $buildPath === 'ai' => __('Generate a logo with AI or upload your own. You can skip and add one later.'),
             $step === $aiStepDescribe && $buildPath === 'ai' => __('Tell AI about your business. Use AI prompt to expand a short idea.'),
-            $step === $aiStepPages && $buildPath === 'ai' => __('Choose which pages to include, then generate your site.'),
+            $step === $aiStepPages && $buildPath === 'ai' => __('Check the details below. Everything looks good? Hit generate.'),
             default => '',
         }"
     />
 
     @if ($step === 3 && $buildPath === 'template')
         <div class="relative w-full min-w-0">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <x-ui.button href="{{ route('portal.agents.website.dashboard') }}" variant="secondary" size="sm" wire:navigate>
-                    <i class="fa-solid fa-arrow-left mr-2 text-[10px]"></i>
-                    {{ __('Dashboard') }}
-                </x-ui.button>
+            <div class="mb-3 flex flex-wrap items-center justify-end gap-3">
                 <button
                     type="button"
                     wire:click="backToTypeStep"
@@ -143,25 +139,19 @@
         </div>
     @else
         <div class="mx-auto w-full max-w-3xl">
-            <div class="mb-2 flex justify-start">
-                <x-ui.button href="{{ route('portal.agents.website.dashboard') }}" variant="secondary" size="sm" wire:navigate>
-                    <i class="fa-solid fa-arrow-left mr-2 text-[10px]"></i>
-                    {{ __('Dashboard') }}
-                </x-ui.button>
-            </div>
-
-            <x-ui.card padding="none" class="p-4 sm:p-5">
+            <x-ui.card padding="none" class="wizard-main-card p-4 sm:p-5 lg:p-6">
                 @include('appwebsitebuilder::partials.create-website-progress', ['step' => $step, 'buildPath' => $buildPath])
 
                 @if ($step === 1)
-                    <div class="mt-4 space-y-3">
+                    <div class="mt-2 space-y-3" x-data="{ pendingPath: @entangle('pendingBuildPath').live }">
+                        @error('method')
+                            <x-ui.alert variant="warning" :description="$message" inline />
+                        @enderror
                         <button
                             type="button"
-                            wire:click="chooseAiPath"
-                            wire:loading.attr="disabled"
-                            wire:loading.class="pointer-events-none opacity-60"
-                            wire:target="chooseAiPath"
-                            class="wizard-method-option group w-full rounded-[var(--theme-card-radius,0.875rem)] border p-4 text-left sm:p-5 disabled:cursor-not-allowed"
+                            @click="pendingPath = 'ai'"
+                            :class="pendingPath === 'ai' ? 'wizard-method-option--selected' : ''"
+                            class="wizard-method-option group w-full rounded-[var(--theme-card-radius,0.875rem)] border p-4 text-left sm:p-5"
                         >
                             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div class="space-y-2">
@@ -193,11 +183,9 @@
 
                         <button
                             type="button"
-                            wire:click="chooseTemplatePath"
-                            wire:loading.attr="disabled"
-                            wire:loading.class="pointer-events-none opacity-60"
-                            wire:target="chooseTemplatePath"
-                            class="wizard-method-option group w-full rounded-[var(--theme-card-radius,0.875rem)] border p-4 text-left sm:p-5 disabled:cursor-not-allowed"
+                            @click="pendingPath = 'template'"
+                            :class="pendingPath === 'template' ? 'wizard-method-option--selected' : ''"
+                            class="wizard-method-option group w-full rounded-[var(--theme-card-radius,0.875rem)] border p-4 text-left sm:p-5"
                         >
                             <div class="flex items-start gap-4">
                                 <span
@@ -216,6 +204,17 @@
                                 </div>
                             </div>
                         </button>
+                    </div>
+                    <div class="mt-5 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-end" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
+                        <x-ui.button
+                            type="button"
+                            wire:click="continueFromMethod"
+                            wire:loading.attr="disabled"
+                            wire:target="continueFromMethod"
+                            class="h-11 min-w-[8.5rem] justify-center"
+                        >
+                            {{ __('Next') }}
+                        </x-ui.button>
                     </div>
                 @elseif ($step === 2 && $buildPath === 'template')
                     <form
@@ -366,7 +365,12 @@
                             </div>
                         </div>
                     @elseif ($step === $aiStepDescribe)
-                        <form wire:submit="continueFromDescribe" class="mt-4 space-y-4">
+                        <form
+                            wire:submit="continueFromDescribe"
+                            class="mt-4 space-y-4"
+                            wire:loading.class="pointer-events-none opacity-80"
+                            wire:target="continueFromDescribe"
+                        >
                             <div class="space-y-2.5">
                                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                     <x-ui.label for="website-ai-prompt" class="mb-0">{{ __('Your prompt') }}</x-ui.label>
@@ -389,74 +393,53 @@
                                 @error('userPrompt')
                                     <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>
                                 @enderror
+                                @error('structureDetect')
+                                    <x-ui.alert variant="warning" :description="$message" inline />
+                                @enderror
                             </div>
                             <div class="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
-                                <button type="button" wire:click="backToLogoStep" class="text-sm font-medium" style="color: var(--theme-muted-text-color);">
+                                <button type="button" wire:click="backToLogoStep" class="text-sm font-medium" style="color: var(--theme-muted-text-color);" wire:loading.attr="disabled" wire:target="continueFromDescribe">
                                     <i class="fa-solid fa-arrow-left mr-1 text-xs"></i>{{ __('Back') }}
                                 </button>
-                                <x-ui.button type="submit" class="h-11 min-w-[8rem] justify-center" wire:loading.attr="disabled" wire:target="continueFromDescribe">{{ __('Next') }}</x-ui.button>
-                            </div>
-                        </form>
-                    @elseif ($step === $aiStepPages)
-                        @if ($wizardPagesFromPrompt ?? false)
-                            <p class="mt-2 text-sm" style="color: var(--theme-muted-text-color);">
-                                {{ __('Home is always included. Other pages appear only if you named them in describe (e.g. “pages: home, contact” or “about page”).') }}
-                            </p>
-                        @endif
-                        @error('generate')
-                            <x-ui.alert class="mt-4" variant="danger" :description="$message" inline />
-                        @enderror
-                        <form
-                            data-website-generate-form
-                            wire:submit="generateFromUserPrompt"
-                            class="mt-4 space-y-4"
-                            wire:loading.class="pointer-events-none opacity-70"
-                            wire:target="generateFromUserPrompt"
-                            x-on:submit="$el.setAttribute('data-generating', 'true'); $dispatch('website-gen-progress-start')"
-                        >
-                            <ul class="space-y-2">
-                                @foreach ($wizardPageOptions as $option)
-                                    @php
-                                        $key = (string) ($option['key'] ?? '');
-                                        $locked = (bool) ($option['locked'] ?? false);
-                                    @endphp
-                                    <li wire:key="wizard-page-option-{{ $key }}">
-                                        <label
-                                            for="wizard-page-{{ $key }}"
-                                            @class([
-                                                'group flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition',
-                                                'opacity-90' => $locked,
-                                            ])
-                                            style="border-color: var(--theme-border-color);"
-                                        >
-                                            <input
-                                                id="wizard-page-{{ $key }}"
-                                                type="checkbox"
-                                                class="peer sr-only"
-                                                value="{{ $key }}"
-                                                wire:model.live="selectedPages"
-                                                @disabled($locked)
-                                            />
-                                            <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[0.4rem] border border-slate-300 bg-white text-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-all duration-150 group-hover:border-[color:rgba(var(--theme-accent-rgb),0.45)] peer-checked:border-[color:var(--theme-accent)] peer-checked:bg-[color:var(--theme-accent)] peer-checked:text-white peer-checked:shadow-[0_0_0_3px_rgba(var(--theme-accent-rgb),0.14)] peer-checked:[&_svg]:opacity-100 peer-disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900">
-                                                <svg viewBox="0 0 16 16" aria-hidden="true" class="h-3.5 w-3.5 opacity-0 transition-opacity duration-150" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
-                                                    <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
-                                                </svg>
-                                            </span>
-                                            <span class="min-w-0 text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ $option['label'] }}</span>
-                                        </label>
-                                    </li>
-                                @endforeach
-                            </ul>
-                            <div class="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
-                                <button type="button" wire:click="backToDescribeStep" class="text-sm font-medium" style="color: var(--theme-muted-text-color);" @disabled($isGenerating)>
-                                    <i class="fa-solid fa-arrow-left mr-1 text-xs"></i>{{ __('Back') }}
-                                </button>
-                                <x-ui.button type="submit" class="h-11 min-w-[10rem] justify-center" wire:loading.attr="disabled" wire:target="generateFromUserPrompt" :disabled="$isGenerating">
-                                    <span wire:loading.remove wire:target="generateFromUserPrompt"><i class="fa-solid fa-wand-magic-sparkles mr-2 text-xs"></i>{{ __('Generate website') }}</span>
-                                    <span wire:loading wire:target="generateFromUserPrompt">{{ __('Generating…') }}</span>
+                                <x-ui.button type="submit" class="h-11 min-w-[10rem] justify-center" wire:loading.attr="disabled" wire:target="continueFromDescribe" :disabled="$isDetectingStructure">
+                                    <span wire:loading.remove wire:target="continueFromDescribe">{{ __('Next') }}</span>
+                                    <span wire:loading wire:target="continueFromDescribe">{{ __('Detecting pages…') }}</span>
                                 </x-ui.button>
                             </div>
                         </form>
+                    @elseif ($step === $aiStepPages)
+                        @include('appwebsitebuilder::partials.create-website-structure-review')
+                        @error('generate')
+                            <x-ui.alert class="mt-4" variant="danger" :description="$message" inline />
+                        @enderror
+                        <div class="mt-4 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
+                            <button type="button" wire:click="backToDescribeStep" class="text-sm font-medium" style="color: var(--theme-muted-text-color);" @disabled($isGenerating)>
+                                <i class="fa-solid fa-arrow-left mr-1 text-xs"></i>{{ __('Back') }}
+                            </button>
+                            @php
+                                $structurePages = is_array($wizardStructurePlan['pages'] ?? null) ? $wizardStructurePlan['pages'] : [];
+                                $canGenerateStructure = $structurePages !== [];
+                            @endphp
+                            <form
+                                data-website-generate-form
+                                wire:submit="generateFromUserPrompt"
+                                class="contents"
+                                wire:loading.class="pointer-events-none opacity-70"
+                                wire:target="generateFromUserPrompt"
+                                x-on:submit="$el.setAttribute('data-generating', 'true'); $dispatch('website-gen-progress-start')"
+                            >
+                                <x-ui.button
+                                    type="submit"
+                                    class="h-11 min-w-[10rem] justify-center"
+                                    wire:loading.attr="disabled"
+                                    wire:target="generateFromUserPrompt"
+                                    :disabled="$isGenerating || ! $canGenerateStructure"
+                                >
+                                    <span wire:loading.remove wire:target="generateFromUserPrompt"><i class="fa-solid fa-wand-magic-sparkles mr-2 text-xs"></i>{{ __('Generate website') }}</span>
+                                    <span wire:loading wire:target="generateFromUserPrompt">{{ __('Generating…') }}</span>
+                                </x-ui.button>
+                            </form>
+                        </div>
                     @endif
                 @endif
             </x-ui.card>
@@ -471,11 +454,12 @@
         .wizard-method-option {
             border-color: var(--theme-border-color);
             background: var(--theme-surface-overlay);
+            border-width: 1px;
             transition:
                 transform 0.2s ease,
-                box-shadow 0.2s ease,
-                border-color 0.2s ease,
-                background 0.2s ease;
+                box-shadow 0.15s ease,
+                border-color 0.12s ease,
+                background 0.12s ease;
         }
 
         .wizard-method-option:hover:not(:disabled) {
@@ -488,6 +472,17 @@
         .wizard-method-option:active:not(:disabled) {
             transform: translateY(0);
             box-shadow: 0 2px 8px -4px rgba(var(--theme-accent-rgb), 0.2);
+        }
+
+        .wizard-method-option--selected {
+            border-color: rgba(var(--theme-accent-rgb), 0.65) !important;
+            border-width: 2px;
+            background: color-mix(in srgb, var(--theme-accent) 6%, var(--theme-surface-overlay));
+            box-shadow: 0 6px 20px -10px rgba(var(--theme-accent-rgb), 0.35);
+        }
+
+        .wizard-main-card {
+            box-shadow: 0 12px 40px -24px rgba(var(--theme-border-color-rgb), 0.45);
         }
     </style>
 

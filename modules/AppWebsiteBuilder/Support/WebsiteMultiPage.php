@@ -121,6 +121,22 @@ final class WebsiteMultiPage
    */
   public static function bodySectionOrderForPage(array $content, string $page): array
   {
+    if (WebsiteStructuredSections::usesStructureDriven($content)) {
+      $orders = is_array($content['page_section_orders'] ?? null) ? $content['page_section_orders'] : [];
+      $pageOrder = is_array($orders[$page] ?? null) ? $orders[$page] : [];
+
+      if ($pageOrder !== []) {
+        if ($page === WebsiteWizardPagePlan::PAGE_HOME) {
+          return array_values(array_filter(
+            $pageOrder,
+            fn (string $key): bool => $key !== 'hero' && $key !== 'footer',
+          ));
+        }
+
+        return array_values(array_filter($pageOrder, fn ($key): bool => is_string($key) && $key !== ''));
+      }
+    }
+
     if (! self::usesMultiPage($content) || $page === WebsiteWizardPagePlan::PAGE_HOME) {
       if (self::usesMultiPage($content)) {
         return self::homeBodySectionOrder($content);
@@ -137,6 +153,36 @@ final class WebsiteMultiPage
     }
 
     return WebsiteSubpageLayout::sectionOrder($page);
+  }
+
+  /**
+   * Renderable section slot order for structure-driven sites (supports duplicate generic sections).
+   *
+   * @return list<string>
+   */
+  public static function bodySectionSlotOrderForPage(array $content, string $page): array
+  {
+    if (! WebsiteStructuredSections::usesStructureDriven($content)) {
+      return [];
+    }
+
+    $slotOrders = is_array($content['page_section_slot_orders'] ?? null)
+      ? $content['page_section_slot_orders']
+      : [];
+    $pageSlots = is_array($slotOrders[$page] ?? null) ? $slotOrders[$page] : [];
+
+    if ($pageSlots === []) {
+      return [];
+    }
+
+    if ($page === WebsiteWizardPagePlan::PAGE_HOME) {
+      return array_values(array_filter(
+        $pageSlots,
+        fn (string $slot): bool => ! str_contains($slot, ':hero:') && ! str_contains($slot, ':footer:'),
+      ));
+    }
+
+    return array_values(array_filter($pageSlots, fn ($slot): bool => is_string($slot) && $slot !== ''));
   }
 
   public static function pageLabel(string $slug): string

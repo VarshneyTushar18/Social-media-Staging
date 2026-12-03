@@ -331,7 +331,9 @@ class WebsiteContentForm
             'heroImageFit' => self::normalizeImageFit((string) ($stored['hero_image_fit'] ?? 'cover')),
             'heroImageFocal' => self::normalizeImageFocal((string) ($stored['hero_image_focal'] ?? 'center')),
             'aboutHeadline' => self::editsBodySection($bodySections, 'about') ? (string) data_get($about, 'headline', '') : '',
-            'aboutBody' => self::editsBodySection($bodySections, 'about') ? (string) data_get($about, 'body', '') : '',
+            'aboutBody' => self::editsBodySection($bodySections, 'about')
+                ? WebsiteSectionContentSchemas::coerceText(data_get($about, 'body', ''))
+                : '',
             'aboutImageUrl' => self::editsBodySection($bodySections, 'about') ? (string) data_get($about, 'image_url', '') : '',
             'aboutImageFit' => self::editsBodySection($bodySections, 'about')
                 ? self::normalizeImageFit((string) data_get($about, 'image_fit', 'contain'))
@@ -357,7 +359,9 @@ class WebsiteContentForm
                 ? self::mapFaqItems($faqItemsRaw, self::editorListMinimum($faqItemsRaw))
                 : [],
             'contactHeadline' => self::editsBodySection($bodySections, 'contact') ? (string) data_get($contact, 'headline', '') : '',
-            'contactBody' => self::editsBodySection($bodySections, 'contact') ? (string) data_get($contact, 'body', '') : '',
+            'contactBody' => self::editsBodySection($bodySections, 'contact')
+                ? WebsiteSectionContentSchemas::coerceText(data_get($contact, 'body', ''))
+                : '',
             'contactImageUrl' => self::editsBodySection($bodySections, 'contact') ? (string) data_get($contact, 'image_url', '') : '',
             'contactEmail' => self::editsBodySection($bodySections, 'contact') ? (string) data_get($contact, 'email_placeholder', '') : '',
             'contactPhone' => self::editsBodySection($bodySections, 'contact') ? (string) data_get($contact, 'phone_placeholder', '') : '',
@@ -896,6 +900,11 @@ class WebsiteContentForm
             $stored['theme'] = WebsiteAiTheme::resolve($themeInput, $userPrompt, $brand, $editInstruction);
         }
 
+        if ($hasDecodedTheme || $brandChanged
+            || (! $hasDecodedTheme && WebsiteAiEditIntent::requestsUiChange($editInstruction))) {
+            $stored = WebsiteThemeTokens::refreezeOnContent($stored);
+        }
+
         $imageActions = is_array($decoded['image_actions'] ?? null) ? $decoded['image_actions'] : [];
         $imageActions = WebsiteAiEditIntent::filterImageActions($imageActions, $editInstruction);
 
@@ -1402,7 +1411,9 @@ class WebsiteContentForm
     {
         foreach (['headline', 'subheadline', 'body', 'cta_text'] as $key) {
             if (array_key_exists($key, $patch)) {
-                $existing[$key] = trim((string) $patch[$key]);
+                $existing[$key] = $key === 'body' || $key === 'subheadline'
+                    ? WebsiteSectionContentSchemas::coerceText($patch[$key])
+                    : trim((string) $patch[$key]);
             }
         }
 

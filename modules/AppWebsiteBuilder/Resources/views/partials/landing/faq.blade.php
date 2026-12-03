@@ -17,7 +17,11 @@
 @endphp
 
 @if (! $isSplitColumn)
-<section id="faq" class="scroll-mt-16 border-b border-slate-100 bg-white px-4 py-12 sm:px-6 sm:py-16">
+<section id="faq" @class([
+    'scroll-mt-16 border-b px-4 py-12 sm:px-6 sm:py-16',
+    $sectionBackgroundClasses ?? '',
+    'border-slate-100 bg-white' => ($sectionBackgroundClasses ?? '') === '',
+])>
 @endif
     <div @class([
         'mx-auto' => ! $isSplitColumn,

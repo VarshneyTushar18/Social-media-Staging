@@ -9,6 +9,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Modules\AdminUser\Models\User;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
+use Modules\AppWebsiteBuilder\Support\WebsitePromptImageGenerationException;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptImagePipeline;
 use Throwable;
 
@@ -60,7 +61,12 @@ class GenerateWebsiteAiImagesJob implements ShouldQueue
             $content = WebsitePromptImagePipeline::generateForContent($user, $content, $site->id);
             $content['ai_images_status'] = 'completed';
             $content['ai_images_deferred'] = false;
-            unset($content['ai_images_error']);
+            unset($content['ai_images_error'], $content['ai_images_slot_errors']);
+        } catch (WebsitePromptImageGenerationException $exception) {
+            $content = $exception->content;
+            $content['ai_images_status'] = 'failed';
+            $content['ai_images_error'] = $exception->getMessage();
+            $content['ai_images_slot_errors'] = $exception->slotErrors;
         } catch (Throwable $exception) {
             $content['ai_images_status'] = 'failed';
             $content['ai_images_error'] = $exception->getMessage();

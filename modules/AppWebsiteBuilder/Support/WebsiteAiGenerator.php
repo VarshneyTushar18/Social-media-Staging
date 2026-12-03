@@ -35,6 +35,14 @@ class WebsiteAiGenerator
         return $metrics;
     }
 
+    /**
+     * @return array{prompt_tokens: int, completion_tokens: int, total_tokens: int, estimated_cost: float}
+     */
+    public function pullAccumulatedChatUsage(): array
+    {
+        return $this->pullChatUsageMetrics();
+    }
+
     protected function recordOpenAiChatUsage(array $body, string $model): void
     {
         if (! function_exists('ai_usage_from_openai_chat') || ! function_exists('ai_usage_merge')) {
@@ -198,23 +206,25 @@ class WebsiteAiGenerator
             $payload['generation_mode'] = 'prompt';
         }
 
-        $enriched = WebsiteLandingAssets::enrich($payload, $siteType, $ownerPrompt);
-        $enriched['layout_variety_seed'] = $varietySeed;
-        $enriched['layout_config'] = WebsiteAiLayout::resolve($layoutInput, $siteType, $ownerPrompt, $varietySeed);
+        $payload['layout_variety_seed'] = $varietySeed;
+        $payload['layout_config'] = WebsiteAiLayout::resolve($layoutInput, $siteType, $ownerPrompt, $varietySeed);
         $themeInput = is_array($decoded['theme'] ?? null) ? $decoded['theme'] : [];
         $themeInput['brand_secondary'] = $brandColors['secondary'];
-        $enriched['theme'] = WebsiteAiTheme::resolve(
+        $payload['theme'] = WebsiteAiTheme::resolve(
             $themeInput,
             $ownerPrompt,
-            (string) $enriched['brand_primary'],
+            (string) $payload['brand_primary'],
             '',
             $varietySeed,
         );
-        $enriched['generation_mode'] = $promptMode ? 'prompt' : 'ai';
+        $payload['generation_mode'] = $promptMode ? 'prompt' : 'ai';
 
         if ($promptMode) {
-            $enriched['user_prompt'] = $ownerPrompt;
+            $payload['user_prompt'] = $ownerPrompt;
+            $payload = WebsiteThemeTokens::freezeOnContent($payload);
         }
+
+        $enriched = WebsiteLandingAssets::enrich($payload, $siteType, $ownerPrompt);
 
         if ($runAiImages) {
             $enriched = WebsitePromptImagePipeline::generateForContent($owner, $enriched);
@@ -248,6 +258,67 @@ class WebsiteAiGenerator
             WebsiteAiLayout::promptInstructions(),
             'Write compelling marketing copy for a public landing page.',
         ]));
+    }
+
+    /**
+     * Shared OpenAI JSON chat call (structure + section generation, tests).
+     *
+     * @return array<string, mixed>
+     */
+    public function requestOpenAiJson(string $systemPrompt, string $userPrompt, float $temperature = 0.6): array
+    {
+        if ((string) $this->options->get('ai_content_status', '1') !== '1') {
+            throw new RuntimeException(__('AI content generation is disabled.'));
+        }
+
+        $provider = (string) $this->options->get('ai_content_provider', 'openai');
+        if ($provider !== 'openai') {
+            throw new RuntimeException(__('Website AI generation currently supports OpenAI as the content provider.'));
+        }
+
+        $model = (string) $this->options->get('ai_content_model', 'gpt-4o-mini');
+        $apiKey = trim((string) $this->options->get('ai_openai_api_key', ''));
+        $baseUrl = rtrim((string) $this->options->get('ai_openai_url', 'https://api.openai.com/v1'), '/');
+
+        if ($apiKey === '') {
+            throw new RuntimeException(__('OpenAI API key is missing.'));
+        }
+
+        $verify = is_file(storage_path('ssl/cacert.pem'))
+            ? (realpath(storage_path('ssl/cacert.pem')) ?: storage_path('ssl/cacert.pem'))
+            : true;
+
+        $response = Http::timeout(120)
+            ->withOptions(['verify' => $verify])
+            ->withToken($apiKey)
+            ->acceptJson()
+            ->post($baseUrl.'/chat/completions', [
+                'model' => $model,
+                'temperature' => $temperature,
+                'response_format' => ['type' => 'json_object'],
+                'messages' => [
+                    ['role' => 'system', 'content' => $systemPrompt],
+                    ['role' => 'user', 'content' => $userPrompt],
+                ],
+            ]);
+
+        if (! $response->successful()) {
+            $message = (string) data_get($response->json(), 'error.message', $response->body());
+
+            throw new RuntimeException($message !== '' ? $message : __('OpenAI request failed.'));
+        }
+
+        $body = (array) $response->json();
+        $this->recordOpenAiChatUsage($body, $model);
+
+        $content = (string) data_get($body, 'choices.0.message.content', '');
+        $decoded = json_decode($content, true);
+
+        if (! is_array($decoded)) {
+            throw new RuntimeException(__('AI returned invalid JSON.'));
+        }
+
+        return $decoded;
     }
 
     /**

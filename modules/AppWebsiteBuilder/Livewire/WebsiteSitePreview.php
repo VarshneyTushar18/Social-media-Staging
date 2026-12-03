@@ -16,8 +16,11 @@ use Modules\AppWebsiteBuilder\Support\WebsiteContentForm;
 use Modules\AppWebsiteBuilder\Support\WebsiteLandingAssets;
 use Modules\AppWebsiteBuilder\Support\WebsiteLandingHeaderCopy;
 use Modules\AppWebsiteBuilder\Support\WebsiteLandingHtmlExporter;
-use Modules\AppWebsiteBuilder\Support\WebsiteMultiPage;
+use Modules\AppWebsiteBuilder\Support\WebsitePromptImageBudget;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptImagePipeline;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructuredLandingImages;
+use Modules\AppWebsiteBuilder\Support\WebsiteSectionSlots;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructureSectionRecovery;
 use Throwable;
 
 #[Title('Website preview')]
@@ -33,95 +36,11 @@ class WebsiteSitePreview extends Component
 
     public bool $codeMode = false;
 
-    public bool $editMode = false;
-
     public bool $aiEditPanelOpen = false;
 
     public bool $aiEditBusy = false;
 
     public string $aiEditPrompt = '';
-
-    public string $editorPanel = 'nav';
-
-    /** @var array<int, array{href: string, label: string}> */
-    public array $navLinks = [];
-
-    public string $siteName = '';
-
-    public string $siteLogoUrl = '';
-
-    public string $tagline = '';
-
-    public string $brandPrimary = '#5b4dff';
-
-    public string $navCtaText = '';
-
-    public string $heroHeadline = '';
-
-    public string $heroSubheadline = '';
-
-    public string $heroCtaText = '';
-
-    public string $heroImageUrl = '';
-
-    public string $heroImageFit = 'cover';
-
-    public string $heroImageFocal = 'center';
-
-    public string $aboutHeadline = '';
-
-    public string $aboutBody = '';
-
-    public string $aboutImageUrl = '';
-
-    public string $aboutImageFit = 'contain';
-
-    public string $aboutImageFocal = 'center';
-
-    public string $servicesHeadline = '';
-
-    /** @var array<int, array{title: string, description: string, image_url: string, icon: string}> */
-    public array $serviceItems = [];
-
-    public string $highlightsHeadline = '';
-
-    public string $highlightsSubheadline = '';
-
-    /** @var array<int, array{title: string, description: string, image_url: string, icon: string}> */
-    public array $highlightItems = [];
-
-    public string $faqHeadline = '';
-
-    public string $faqSubheadline = '';
-
-    /** @var array<int, array{question: string, answer: string}> */
-    public array $faqItems = [];
-
-    public string $contactHeadline = '';
-
-    public string $contactBody = '';
-
-    public string $contactImageUrl = '';
-
-    public string $contactEmail = '';
-
-    public string $contactPhone = '';
-
-    public string $footerTagline = '';
-
-    public string $footerExploreHeading = '';
-
-    public string $footerExploreSubheading = '';
-
-    public string $footerConnectHeading = '';
-
-    public string $footerFacebookUrl = '';
-
-    public string $footerInstagramUrl = '';
-
-    public string $footerLinkedinUrl = '';
-
-    public string $footerCopyrightText = '';
 
     public function mount(WebsiteSite $websiteSite): void
     {
@@ -129,7 +48,6 @@ class WebsiteSitePreview extends Component
         $this->guardSiteAccess($websiteSite);
         $this->websiteSite = $websiteSite;
         $this->previewDevice = $this->normalizePreviewDevice($this->previewDevice);
-        $this->hydrateFormFromSite();
     }
 
     public function updatedPreviewDevice(string $value): void
@@ -145,20 +63,14 @@ class WebsiteSitePreview extends Component
     public function setViewMode(string $mode): void
     {
         $mode = match ($mode) {
-            'preview', 'edit', 'code' => $mode,
+            'preview', 'code' => $mode,
             default => 'preview',
         };
 
         $this->codeMode = $mode === 'code';
-        $this->editMode = $mode === 'edit';
 
         if ($mode !== 'preview') {
             $this->aiEditPanelOpen = false;
-        }
-
-        if ($mode === 'edit') {
-            $this->editorPanel = 'nav';
-            $this->hydrateFormFromSite();
         }
     }
 
@@ -169,7 +81,6 @@ class WebsiteSitePreview extends Component
         }
 
         $this->aiEditPanelOpen = true;
-        $this->editMode = false;
         $this->codeMode = false;
         $this->resetErrorBag('aiEditPrompt');
     }
@@ -276,7 +187,6 @@ class WebsiteSitePreview extends Component
             ])->save();
 
             $this->websiteSite->refresh();
-            $this->hydrateFormFromSite();
             $this->aiEditPrompt = '';
 
             if (function_exists('consume_credits')) {
@@ -307,59 +217,68 @@ class WebsiteSitePreview extends Component
         }
     }
 
-    public function setEditorPanel(string $panel): void
-    {
-        $allowed = ['nav', 'hero', 'about', 'services', 'highlights', 'faq', 'contact', 'footer'];
-        $panel = strtolower(trim($panel));
-
-        if (in_array($panel, $allowed, true)) {
-            $this->editorPanel = $panel;
-        }
-    }
-
     public function setCodeMode(bool $codeMode = true): void
     {
-        $this->setViewMode($codeMode ? 'code' : ($this->editMode ? 'edit' : 'preview'));
-    }
-
-    public function setEditMode(bool $editMode = true): void
-    {
-        $this->setViewMode($editMode ? 'edit' : ($this->codeMode ? 'code' : 'preview'));
-    }
-
-    public function saveContent(): void
-    {
-        $this->validate(WebsiteContentForm::validationRules());
-
-        $stored = is_array($this->websiteSite->generated_content)
-            ? $this->websiteSite->generated_content
-            : [];
-
-        $bodySections = WebsiteContentForm::editorBodySectionTypes($stored);
-
-        $stored = WebsiteContentForm::toStoredContent(
-            $stored,
-            $this->formPayload(),
-            $bodySections,
-            WebsiteContentForm::editorShowsHero($stored),
-        );
-
-        $siteName = WebsiteLandingHeaderCopy::shortSiteName(trim($this->siteName));
-
-        $this->websiteSite->forceFill([
-            'name' => $siteName !== '' ? $siteName : $this->websiteSite->name,
-            'generated_content' => $stored,
-        ])->save();
-
-        $this->websiteSite->refresh();
-        $this->hydrateFormFromSite();
-
-        session()->flash('status', __('Changes saved.'));
+        $this->setViewMode($codeMode ? 'code' : 'preview');
     }
 
     public function refreshAiImagesStatus(): void
     {
         $this->websiteSite->refresh();
+    }
+
+    public bool $sectionRecoveryBusy = false;
+
+    public function retrySection(string $slot, WebsiteStructureSectionRecovery $recovery): void
+    {
+        $this->guardWebsiteAgent();
+        $this->guardSiteAccess($this->websiteSite);
+
+        if (! WebsiteSectionSlots::usesSectionRecovery(is_array($this->websiteSite->generated_content) ? $this->websiteSite->generated_content : [])) {
+            return;
+        }
+
+        $user = auth()->user();
+        abort_unless($user, 403);
+
+        $this->sectionRecoveryBusy = true;
+
+        try {
+            $this->websiteSite = $recovery->retry($this->websiteSite, $user, [$slot]);
+            $this->websiteSite->refresh();
+            session()->flash('status', __('Section regenerated successfully.'));
+        } catch (Throwable $exception) {
+            WebsiteBuilderUi::toastError($this, $exception->getMessage(), __('Section recovery'));
+        } finally {
+            $this->sectionRecoveryBusy = false;
+        }
+    }
+
+    public function retryAllIncompleteSections(WebsiteStructureSectionRecovery $recovery): void
+    {
+        $this->guardWebsiteAgent();
+        $this->guardSiteAccess($this->websiteSite);
+
+        $stored = is_array($this->websiteSite->generated_content) ? $this->websiteSite->generated_content : [];
+
+        if (! WebsiteSectionSlots::usesSectionRecovery($stored)) {
+            return;
+        }
+
+        $user = auth()->user();
+        abort_unless($user, 403);
+
+        $this->sectionRecoveryBusy = true;
+
+        try {
+            $this->websiteSite = $recovery->retry($this->websiteSite, $user, null);
+            $this->websiteSite->refresh();
+            session()->flash('status', __('Incomplete sections were regenerated.'));
+        } catch (Throwable $exception) {
+            WebsiteBuilderUi::toastError($this, $exception->getMessage(), __('Section recovery'));
+        } finally {
+            $this->sectionRecoveryBusy = false;
+        }
     }
 
     public function retryAiImages(): void
@@ -378,16 +297,24 @@ class WebsiteSitePreview extends Component
         }
 
         $stored['ai_images_status'] = 'queued';
+        $missingSlots = WebsitePromptImagePipeline::missingLandingImageSlotLabels($stored);
+        if ($missingSlots === [] && is_array($stored['ai_images_slot_errors'] ?? null)) {
+            $missingSlots = array_values(array_unique(array_filter(
+                array_column($stored['ai_images_slot_errors'], 'slot'),
+                static fn ($label): bool => is_string($label)
+                    && WebsitePromptImageBudget::isTrackableSlotId($label),
+            )));
+        }
+
         unset(
             $stored['ai_images_error'],
+            $stored['ai_images_slot_errors'],
             $stored['images_source'],
-            $stored['hero_image_url'],
-            $stored['site_logo_url'],
             $stored['ai_images_generated'],
             $stored['ai_images_warning'],
         );
+        $stored = WebsiteStructuredLandingImages::clearLandingUrlsForSlots($stored, $missingSlots);
         $stored = WebsitePromptImagePipeline::stripPromptStockPlaceholderImages($stored);
-        $stored = $this->clearPromptAiImageUrls($stored);
 
         $this->websiteSite->forceFill(['generated_content' => $stored])->save();
         $this->websiteSite->refresh();
@@ -418,13 +345,6 @@ class WebsiteSitePreview extends Component
                 && ! WebsitePromptImagePipeline::landingImageSlotsComplete($stored)
             );
 
-        $isPromptSite = ($stored['generation_mode'] ?? '') === 'prompt'
-            || (($stored['source'] ?? '') === 'ai' && filled($stored['user_prompt'] ?? null));
-
-        $siteType = (string) ($this->websiteSite->site_type ?? $this->websiteSite->name);
-        $userPrompt = (string) ($stored['user_prompt'] ?? '');
-        $enrichedStored = WebsiteLandingAssets::enrich($stored, $siteType, $userPrompt);
-
         return view('appwebsitebuilder::livewire.website-site-preview', [
             'site' => $this->websiteSite,
             'content' => $content,
@@ -433,11 +353,11 @@ class WebsiteSitePreview extends Component
             'aiImagesStatus' => $aiImagesStatus,
             'pollAiImages' => $pollAiImages,
             'aiImagesError' => (string) ($stored['ai_images_error'] ?? ''),
-            'enrichedStored' => $enrichedStored,
-            'editorSectionOrder' => WebsiteContentForm::editorSectionOrder($enrichedStored),
-            'editorPanel' => $this->editorPanel,
-            'isPromptSite' => $isPromptSite,
             'previewPage' => $this->page,
+            'showSectionRecovery' => WebsiteSectionSlots::usesSectionRecovery($stored),
+            'sectionManifest' => WebsiteSectionSlots::manifest($stored),
+            'sectionRecoveryCounts' => WebsiteSectionSlots::summaryCounts($stored),
+            'sectionGenerationStatus' => (string) ($stored['section_generation_status'] ?? ''),
         ])->layout(theme_view('layouts.app', 'app'), [
             'shellArea' => 'user',
             'hideSidebar' => true,
@@ -454,118 +374,10 @@ class WebsiteSitePreview extends Component
             ? $this->websiteSite->generated_content
             : [];
 
-        if ($this->editMode) {
-            $stored = WebsiteContentForm::toStoredContent(
-                $stored,
-                $this->formPayload(),
-                WebsiteContentForm::editorBodySectionTypes($stored),
-                WebsiteContentForm::editorShowsHero($stored),
-            );
-        }
-
         $siteType = (string) ($this->websiteSite->site_type ?? $this->websiteSite->name);
         $userPrompt = (string) ($stored['user_prompt'] ?? '');
 
         return WebsiteLandingAssets::enrich($stored, $siteType, $userPrompt);
-    }
-
-    protected function hydrateFormFromSite(): void
-    {
-        $stored = is_array($this->websiteSite->generated_content)
-            ? $this->websiteSite->generated_content
-            : [];
-
-        $siteType = (string) ($this->websiteSite->site_type ?? $this->websiteSite->name);
-        $userPrompt = (string) ($stored['user_prompt'] ?? '');
-        $enriched = WebsiteLandingAssets::enrich($stored, $siteType, $userPrompt);
-
-        $form = WebsiteContentForm::fromStoredContent($enriched, (string) $this->websiteSite->name);
-
-        $this->siteName = (string) ($form['siteName'] ?? '');
-        $this->siteLogoUrl = (string) ($form['siteLogoUrl'] ?? '');
-        $this->tagline = (string) ($form['tagline'] ?? '');
-        $this->brandPrimary = (string) ($form['brandPrimary'] ?? '#5b4dff');
-        $this->navCtaText = (string) ($form['navCtaText'] ?? '');
-        $this->navLinks = is_array($form['navLinks'] ?? null) ? $form['navLinks'] : [];
-        $this->heroHeadline = (string) ($form['heroHeadline'] ?? '');
-        $this->heroSubheadline = (string) ($form['heroSubheadline'] ?? '');
-        $this->heroCtaText = (string) ($form['heroCtaText'] ?? '');
-        $this->heroImageUrl = (string) ($form['heroImageUrl'] ?? '');
-        $this->heroImageFit = (string) ($form['heroImageFit'] ?? 'cover');
-        $this->heroImageFocal = (string) ($form['heroImageFocal'] ?? 'center');
-        $this->aboutHeadline = (string) ($form['aboutHeadline'] ?? '');
-        $this->aboutBody = (string) ($form['aboutBody'] ?? '');
-        $this->aboutImageUrl = (string) ($form['aboutImageUrl'] ?? '');
-        $this->aboutImageFit = (string) ($form['aboutImageFit'] ?? 'contain');
-        $this->aboutImageFocal = (string) ($form['aboutImageFocal'] ?? 'center');
-        $this->servicesHeadline = (string) ($form['servicesHeadline'] ?? '');
-        $this->serviceItems = is_array($form['serviceItems'] ?? null) ? $form['serviceItems'] : [];
-        $this->highlightsHeadline = (string) ($form['highlightsHeadline'] ?? '');
-        $this->highlightsSubheadline = (string) ($form['highlightsSubheadline'] ?? '');
-        $this->highlightItems = is_array($form['highlightItems'] ?? null) ? $form['highlightItems'] : [];
-        $this->faqHeadline = (string) ($form['faqHeadline'] ?? '');
-        $this->faqSubheadline = (string) ($form['faqSubheadline'] ?? '');
-        $this->faqItems = is_array($form['faqItems'] ?? null) ? $form['faqItems'] : [];
-        $this->contactHeadline = (string) ($form['contactHeadline'] ?? '');
-        $this->contactBody = (string) ($form['contactBody'] ?? '');
-        $this->contactImageUrl = (string) ($form['contactImageUrl'] ?? '');
-        $this->contactEmail = (string) ($form['contactEmail'] ?? '');
-        $this->contactPhone = (string) ($form['contactPhone'] ?? '');
-        $this->footerTagline = (string) ($form['footerTagline'] ?? '');
-        $this->footerExploreHeading = (string) ($form['footerExploreHeading'] ?? '');
-        $this->footerExploreSubheading = (string) ($form['footerExploreSubheading'] ?? '');
-        $this->footerConnectHeading = (string) ($form['footerConnectHeading'] ?? '');
-        $this->footerFacebookUrl = (string) ($form['footerFacebookUrl'] ?? '');
-        $this->footerInstagramUrl = (string) ($form['footerInstagramUrl'] ?? '');
-        $this->footerLinkedinUrl = (string) ($form['footerLinkedinUrl'] ?? '');
-        $this->footerCopyrightText = (string) ($form['footerCopyrightText'] ?? '');
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function formPayload(): array
-    {
-        return [
-            'siteName' => $this->siteName,
-            'siteLogoUrl' => $this->siteLogoUrl,
-            'tagline' => $this->tagline,
-            'brandPrimary' => $this->brandPrimary,
-            'navCtaText' => $this->navCtaText,
-            'navLinks' => $this->navLinks,
-            'heroHeadline' => $this->heroHeadline,
-            'heroSubheadline' => $this->heroSubheadline,
-            'heroCtaText' => $this->heroCtaText,
-            'heroImageUrl' => $this->heroImageUrl,
-            'heroImageFit' => $this->heroImageFit,
-            'heroImageFocal' => $this->heroImageFocal,
-            'aboutHeadline' => $this->aboutHeadline,
-            'aboutBody' => $this->aboutBody,
-            'aboutImageUrl' => $this->aboutImageUrl,
-            'aboutImageFit' => $this->aboutImageFit,
-            'aboutImageFocal' => $this->aboutImageFocal,
-            'servicesHeadline' => $this->servicesHeadline,
-            'serviceItems' => $this->serviceItems,
-            'highlightsHeadline' => $this->highlightsHeadline,
-            'highlightsSubheadline' => $this->highlightsSubheadline,
-            'highlightItems' => $this->highlightItems,
-            'faqHeadline' => $this->faqHeadline,
-            'faqSubheadline' => $this->faqSubheadline,
-            'faqItems' => $this->faqItems,
-            'contactHeadline' => $this->contactHeadline,
-            'contactBody' => $this->contactBody,
-            'contactImageUrl' => $this->contactImageUrl,
-            'contactEmail' => $this->contactEmail,
-            'contactPhone' => $this->contactPhone,
-            'footerTagline' => $this->footerTagline,
-            'footerExploreHeading' => $this->footerExploreHeading,
-            'footerExploreSubheading' => $this->footerExploreSubheading,
-            'footerConnectHeading' => $this->footerConnectHeading,
-            'footerFacebookUrl' => $this->footerFacebookUrl,
-            'footerInstagramUrl' => $this->footerInstagramUrl,
-            'footerLinkedinUrl' => $this->footerLinkedinUrl,
-            'footerCopyrightText' => $this->footerCopyrightText,
-        ];
     }
 
     protected function guardWebsiteAgent(): void
@@ -581,35 +393,6 @@ class WebsiteSitePreview extends Component
      * @param  array<string, mixed>  $content
      * @return array<string, mixed>
      */
-    protected function clearPromptAiImageUrls(array $content): array
-    {
-        $sections = is_array($content['sections'] ?? null) ? $content['sections'] : [];
-
-        foreach ($sections as $index => $section) {
-            if (! is_array($section)) {
-                continue;
-            }
-
-            $type = strtolower((string) ($section['type'] ?? ''));
-            if ($type === 'hero') {
-                unset($section['image_url']);
-            }
-            if ($type === 'about') {
-                unset($section['image_url'], $section['image_url_secondary']);
-            }
-            if ($type === 'contact') {
-                unset($section['image_url']);
-            }
-            $sections[$index] = $section;
-        }
-
-        unset($content['site_logo_url']);
-
-        $content['sections'] = $sections;
-
-        return $content;
-    }
-
     protected function guardSiteAccess(WebsiteSite $site): void
     {
         $user = auth()->user();

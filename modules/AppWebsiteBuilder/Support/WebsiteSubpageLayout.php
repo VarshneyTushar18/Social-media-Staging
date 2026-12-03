@@ -26,12 +26,17 @@ final class WebsiteSubpageLayout
      */
     public static function pageIntro(string $pageKey, array $content, string $siteName): array
     {
-        $primary = self::primarySectionForPage($pageKey, $content);
         $tagline = trim((string) ($content['tagline'] ?? ''));
         $label = WebsiteMultiPage::pageLabel($pageKey);
 
+        if (WebsiteStructuredSections::usesStructureDriven($content)) {
+            return self::structureDrivenPageIntro($pageKey, $content, $siteName, $tagline, $label);
+        }
+
+        $primary = self::primarySectionForPage($pageKey, $content);
+
         $headline = trim((string) data_get($primary, 'headline', ''));
-        $body = trim((string) data_get($primary, 'body', data_get($primary, 'subheadline', '')));
+        $body = WebsiteSectionContentSchemas::coerceText(data_get($primary, 'body', data_get($primary, 'subheadline', '')));
 
         if ($headline === '') {
             $headline = match ($pageKey) {
@@ -80,6 +85,85 @@ final class WebsiteSubpageLayout
     }
 
     /**
+     * Structure-driven subpage intros use plan metadata — not full body copy from the first section.
+     *
+     * @param  array<string, mixed>  $content
+     * @return array{
+     *   eyebrow: string,
+     *   headline: string,
+     *   subheadline: string,
+     *   image_url: string,
+     *   image_alt: string,
+     * }
+     */
+    protected static function structureDrivenPageIntro(
+        string $pageKey,
+        array $content,
+        string $siteName,
+        string $tagline,
+        string $label,
+    ): array {
+        $pageName = $label;
+        $pageDescription = '';
+
+        foreach ($content['structure_plan']['pages'] ?? [] as $planPage) {
+            if (! is_array($planPage) || (string) ($planPage['slug'] ?? '') !== $pageKey) {
+                continue;
+            }
+
+            $pageName = trim((string) ($planPage['name'] ?? '')) ?: $label;
+            $pageDescription = trim((string) ($planPage['description'] ?? ''));
+            break;
+        }
+
+        $slotOrders = is_array($content['page_section_slot_orders'][$pageKey] ?? null)
+            ? $content['page_section_slot_orders'][$pageKey]
+            : [];
+        $firstSlot = is_string($slotOrders[0] ?? null) ? $slotOrders[0] : '';
+
+        $firstSection = $firstSlot !== ''
+            ? WebsiteStructuredSections::sectionBySlot($content, $pageKey, $firstSlot)
+            : [];
+
+        $headline = $pageName;
+        $subheadline = $pageDescription !== '' ? $pageDescription : $tagline;
+
+        if ($subheadline === '') {
+            $subheadline = match ($pageKey) {
+                WebsiteWizardPagePlan::PAGE_ABOUT => __('Our story, values, and the team behind your experience.'),
+                WebsiteWizardPagePlan::PAGE_SERVICES => __('What we offer and how we help customers every day.'),
+                WebsiteWizardPagePlan::PAGE_CONTACT => __('Reach out — we are ready to answer your questions.'),
+                WebsiteWizardPagePlan::PAGE_BLOG => __('News, tips, and updates from our team.'),
+                default => '',
+            };
+        }
+
+        if (strlen($subheadline) > 220) {
+            $subheadline = mb_substr($subheadline, 0, 217).'…';
+        }
+
+        $imageUrl = trim((string) data_get($firstSection, 'image_url', ''));
+        if (in_array($pageKey, [WebsiteWizardPagePlan::PAGE_SERVICES, WebsiteWizardPagePlan::PAGE_CONTACT], true)) {
+            $imageUrl = '';
+        }
+
+        $imageAlt = trim((string) data_get($firstSection, 'image_alt', $headline));
+
+        $eyebrow = match ($pageKey) {
+            WebsiteWizardPagePlan::PAGE_ABOUT => __('Story'),
+            default => $label,
+        };
+
+        return [
+            'eyebrow' => $eyebrow,
+            'headline' => $headline,
+            'subheadline' => $subheadline,
+            'image_url' => $imageUrl,
+            'image_alt' => $imageAlt !== '' ? $imageAlt : $siteName,
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $content
      * @return array<string, mixed>
      */
@@ -101,6 +185,13 @@ final class WebsiteSubpageLayout
      */
     public static function shouldRenderSection(string $sectionKey, string $pageKey, array $content): bool
     {
+        if (WebsiteStructuredSections::usesStructureDriven($content)) {
+            $orders = is_array($content['page_section_orders'] ?? null) ? $content['page_section_orders'] : [];
+            $pageOrder = is_array($orders[$pageKey] ?? null) ? $orders[$pageKey] : [];
+
+            return in_array($sectionKey, $pageOrder, true);
+        }
+
         $allowed = WebsitePageSectionBlueprint::sectionsForPage($pageKey);
 
         if (! in_array($sectionKey, $allowed, true)) {
@@ -122,6 +213,20 @@ final class WebsiteSubpageLayout
         }
 
         return true;
+    }
+
+    public static function shouldRenderSlot(string $slot, string $pageKey, array $content): bool
+    {
+        if (! WebsiteStructuredSections::usesStructureDriven($content)) {
+            return true;
+        }
+
+        $slotOrders = is_array($content['page_section_slot_orders'] ?? null)
+            ? $content['page_section_slot_orders']
+            : [];
+        $pageSlots = is_array($slotOrders[$pageKey] ?? null) ? $slotOrders[$pageKey] : [];
+
+        return in_array($slot, $pageSlots, true);
     }
 
     /**
@@ -264,7 +369,7 @@ final class WebsiteSubpageLayout
         return [
             'email' => $email,
             'phone' => $phone,
-            'body' => trim((string) data_get($contact, 'body', '')),
+            'body' => WebsiteSectionContentSchemas::coerceText(data_get($contact, 'body', '')),
             'headline' => trim((string) data_get($contact, 'headline', '')),
         ];
     }

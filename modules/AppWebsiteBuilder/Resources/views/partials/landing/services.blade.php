@@ -1,12 +1,29 @@
 @php
     use Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan;
 
+    if (is_array($structuredSection ?? null) && (($structuredSection['headline'] ?? '') !== '' || ($structuredSection['items'] ?? []) !== [])) {
+        $services = array_replace(is_array($services ?? null) ? $services : [], $structuredSection);
+    }
     $servicesStyle = (string) ($layout['services'] ?? 'image-cards');
+    $promptServicesLayout = ($isPromptSite ?? false);
     $servicesSubpage = ($isSubpage ?? false)
         && ($currentPage ?? '') === WebsiteWizardPagePlan::PAGE_SERVICES;
+    $servicesSectionImage = trim((string) data_get($services, 'image_url', ''));
+    $servicesSectionImageAlt = trim((string) data_get($services, 'image_alt', data_get($services, 'headline', __('Our services'))));
+    $servicesItemHasImage = collect((array) data_get($services, 'items', []))
+        ->contains(fn ($item) => is_array($item) && trim((string) ($item['image_url'] ?? '')) !== '');
+    $showServicesSectionImage = $servicesSectionImage !== ''
+        && (
+            in_array($servicesStyle, ['feature-list', 'icon-row', 'menu-rows'], true)
+            || ($servicesItemHasImage === false && in_array($servicesStyle, ['image-cards', 'product-grid'], true))
+        );
 @endphp
 
-<section id="services" class="lp-services-section scroll-mt-16 px-4 py-12 sm:px-6 sm:py-16">
+<section id="services" @class([
+    'lp-services-section scroll-mt-16 px-4 py-12 sm:px-6 sm:py-16',
+    'lp-services-layout-'.$servicesStyle => $promptServicesLayout,
+    $sectionBackgroundClasses ?? '',
+])>
     <div class="mx-auto max-w-5xl">
         @unless ($servicesSubpage)
             <p class="lp-section-eyebrow text-xs font-bold uppercase tracking-widest text-slate-500 @if($servicesStyle !== 'menu-rows') text-center @endif">
@@ -17,7 +34,82 @@
             </h2>
         @endunless
 
-        @if (in_array($servicesStyle, ['feature-list', 'icon-row'], true))
+        @if ($showServicesSectionImage)
+            @include('appwebsitebuilder::partials.landing.section-inline-image', [
+                'imageUrl' => $servicesSectionImage,
+                'imageAlt' => $servicesSectionImageAlt,
+                'aspectClass' => 'aspect-[21/9]',
+                'wrapperClass' => 'mt-8',
+                'fallbackKey' => 'service',
+            ])
+        @endif
+
+        @if ($servicesStyle === 'feature-list' && $promptServicesLayout)
+            <ul class="mx-auto mt-8 max-w-4xl divide-y divide-slate-200" role="list">
+                @foreach ((array) data_get($services, 'items', []) as $index => $item)
+                    @php
+                        $icon = preg_replace('/[^a-z0-9-]/', '', strtolower((string) data_get($item, 'icon', '')));
+                        $itemImage = trim((string) data_get($item, 'image_url', ''));
+                        $reverse = ($index % 2) === 1;
+                    @endphp
+                    <li @class([
+                        'lp-service-feature-row lp-cq-split grid gap-6 py-8 sm:gap-8',
+                        'border-t border-slate-200 first:border-t-0' => true,
+                        'lp-service-feature-row--has-media' => $itemImage !== '',
+                        'lp-service-feature-row--reverse' => $reverse && $itemImage !== '',
+                    ])>
+                        <div class="lp-service-feature-copy min-w-0 space-y-3">
+                            <div class="flex items-start gap-4">
+                                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-bold text-white shadow-sm" style="background: {{ $brand }};">
+                                    @if ($icon !== '')
+                                        <i class="fa-solid fa-{{ $icon }}" aria-hidden="true"></i>
+                                    @else
+                                        {{ $index + 1 }}
+                                    @endif
+                                </span>
+                                <div class="min-w-0">
+                                    <h3 class="text-lg font-semibold text-slate-900 sm:text-xl">{{ data_get($item, 'title', '') }}</h3>
+                                    <p class="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">{{ data_get($item, 'description', '') }}</p>
+                                </div>
+                            </div>
+                        </div>
+                        @if ($itemImage !== '')
+                            <div class="lp-service-feature-media min-w-0">
+                                <img
+                                    src="{{ $itemImage }}"
+                                    alt=""
+                                    class="aspect-[4/3] w-full rounded-2xl object-cover object-center shadow-md"
+                                    loading="lazy"
+                                    referrerpolicy="no-referrer"
+                                    decoding="async"
+                                    onerror="this.onerror=null;this.src=@js($imageFallbacks['service'] ?? '');"
+                                />
+                            </div>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        @elseif ($servicesStyle === 'icon-row' && $promptServicesLayout)
+            <ul class="lp-grid-2 lp-service-icon-grid mx-auto mt-8 grid max-w-3xl gap-x-10 gap-y-5" role="list">
+                @foreach ((array) data_get($services, 'items', []) as $item)
+                    @php
+                        $icon = preg_replace('/[^a-z0-9-]/', '', strtolower((string) data_get($item, 'icon', 'star')));
+                        if ($icon === '') {
+                            $icon = 'star';
+                        }
+                    @endphp
+                    <li class="lp-service-inline-row flex items-start gap-3 text-left">
+                        <span class="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm text-white" style="background: {{ $brand }};" aria-hidden="true">
+                            <i class="fa-solid fa-{{ $icon }}"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 class="text-base font-semibold text-slate-900">{{ data_get($item, 'title', '') }}</h3>
+                            <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ data_get($item, 'description', '') }}</p>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @elseif (in_array($servicesStyle, ['feature-list', 'icon-row'], true))
             <ul @class(['lp-grid-3', 'lp-service-square-grid', 'mx-auto', 'grid', 'gap-5', 'sm:gap-6', 'mt-8' => ! $servicesSubpage])>
                 @foreach ((array) data_get($services, 'items', []) as $index => $item)
                     @php

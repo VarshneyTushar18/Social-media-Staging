@@ -51,7 +51,7 @@
                     <label for="lp-contact-message" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('Message') }}</label>
                     <textarea id="lp-contact-message" name="message" rows="4" required class="lp-contact-field w-full min-h-[7.5rem] resize-y rounded-xl border border-slate-300 px-4 py-2.5 text-base shadow-sm outline-none focus:ring-2 focus:ring-[color:var(--lp-brand)]/25 sm:text-sm" placeholder="{{ __('Tell us more…') }}"></textarea>
                 </div>
-                <button type="submit" class="lp-contact-submit inline-flex w-full items-center justify-center rounded-full px-6 py-3.5 text-sm font-semibold text-white shadow-sm" style="background: {{ $brand }};">{{ __('Send') }}</button>
+                <button type="submit" class="lp-cta lp-contact-submit inline-flex w-full items-center justify-center rounded-full px-6 py-3.5 text-sm font-semibold shadow-sm">{{ __('Send') }}</button>
             </form>
         </div>
     </div>

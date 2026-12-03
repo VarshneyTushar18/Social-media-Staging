@@ -20,6 +20,7 @@ use Modules\AppWebsiteBuilder\Support\WebsiteDomainInputValidator;
 use Modules\AppWebsiteBuilder\Support\WebsiteDomainRegistrarResolver;
 use Modules\AppWebsiteBuilder\Support\WebsiteDomainSearchResults;
 use Modules\AppWebsiteBuilder\Support\WebsitePublishConfig;
+use Modules\AppWebsiteBuilder\Support\WebsiteSectionPublishGuard;
 
 #[Title('Publish website')]
 class WebsitePublishWizard extends Component
@@ -385,6 +386,7 @@ class WebsitePublishWizard extends Component
         $domain = $validated['domain'];
         $this->assertDomainNotUsedByAnotherSite($domain);
         $this->assertPublishTargetsAreAllowed();
+        WebsiteSectionPublishGuard::assertCanPublish($this->websiteSite);
 
         $verify = app(WebsiteCustomDomainDnsVerifier::class)->verify($domain);
 

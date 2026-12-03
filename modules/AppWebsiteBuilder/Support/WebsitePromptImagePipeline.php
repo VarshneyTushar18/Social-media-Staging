@@ -28,7 +28,9 @@ class WebsitePromptImagePipeline
      */
     public static function plannedImageSlotCount(array $content): int
     {
-        return count(self::imageSlots($content));
+        $content = WebsitePromptImageBudget::prepareGenerationPlan($content);
+
+        return count(WebsitePromptImageBudget::selectedSlotIds($content));
     }
 
     /**
@@ -36,15 +38,7 @@ class WebsitePromptImagePipeline
      */
     public static function missingLandingImageSlotLabels(array $content): array
     {
-        $missing = [];
-
-        foreach (['logo', 'hero_background', 'about', 'contact'] as $label) {
-            if (self::slotNeedsGeneration($content, $label)) {
-                $missing[] = $label;
-            }
-        }
-
-        return $missing;
+        return WebsitePromptImageBudget::missingSelectedSlotIds($content);
     }
 
     public static function landingImageSlotsComplete(array $content): bool
@@ -86,6 +80,45 @@ class WebsitePromptImagePipeline
 
         $content['sections'] = $sections;
 
+        $structured = is_array($content['structured_sections'] ?? null) ? $content['structured_sections'] : [];
+
+        foreach ($structured as $pageKey => $pageSections) {
+            if (! is_array($pageSections)) {
+                continue;
+            }
+
+            foreach ($pageSections as $index => $section) {
+                if (! is_array($section)) {
+                    continue;
+                }
+
+                if (WebsiteLandingAssets::isPromptStockPlaceholderImageUrl((string) ($section['image_url'] ?? ''))) {
+                    unset($section['image_url']);
+                }
+
+                $pageSections[$index] = $section;
+            }
+
+            $structured[$pageKey] = $pageSections;
+        }
+
+        $content['structured_sections'] = $structured;
+
+        $pages = is_array($content['pages'] ?? null) ? $content['pages'] : [];
+
+        foreach ($pages as $pageKey => $pageSection) {
+            if (! is_array($pageSection)) {
+                continue;
+            }
+
+            if (WebsiteLandingAssets::isPromptStockPlaceholderImageUrl((string) ($pageSection['image_url'] ?? ''))) {
+                unset($pageSection['image_url']);
+                $pages[$pageKey] = $pageSection;
+            }
+        }
+
+        $content['pages'] = $pages;
+
         if (($content['images_source'] ?? '') !== 'ai') {
             unset($content['images_source'], $content['ai_images_generated']);
         }
@@ -97,7 +130,13 @@ class WebsitePromptImagePipeline
      * @param  array<string, mixed>  $content
      * @return list<array{label: string, prompt: string, ratio: string, style: string, apply: callable(string): void}>
      */
-    protected static function imageSlots(array &$content): array
+    /**
+     * Legacy four-slot definitions (logo, hero, about, contact).
+     *
+     * @param  array<string, mixed>  $content
+     * @return list<array<string, mixed>>
+     */
+    public static function legacyImageSlots(array &$content): array
     {
         $userPrompt = trim((string) ($content['user_prompt'] ?? ''));
         $heroQuery = (string) ($content['hero_image_query'] ?? 'hero');
@@ -132,6 +171,7 @@ class WebsitePromptImagePipeline
         /** @var list<array{label: string, prompt: string, ratio: string, style: string, credit_metadata?: array<string, mixed>, apply: callable(string): void}> $slots */
         return [
             [
+                'id' => 'logo',
                 'label' => 'logo',
                 'prompt' => self::logoSlotPrompt($userPrompt, $logoQuery, $brandHex),
                 'ratio' => '1:1',
@@ -142,6 +182,7 @@ class WebsitePromptImagePipeline
                 },
             ],
             [
+                'id' => 'hero_background',
                 'label' => 'hero_background',
                 'prompt' => self::slotPrompt($userPrompt, $heroQuery, __('One wide cinematic hero photograph: a single environment or mood, not a cast poster. If people appear, at most 2–3 adults in modest attire, faces sharp and fully in frame.')),
                 'ratio' => '16:9',
@@ -151,6 +192,7 @@ class WebsitePromptImagePipeline
                 },
             ],
             [
+                'id' => 'about',
                 'label' => 'about',
                 'prompt' => self::slotPrompt($userPrompt, $aboutQuery, __('One about-us photograph: a single team, office, or workspace scene — not a group poster or face grid.')),
                 'ratio' => '16:9',
@@ -169,6 +211,7 @@ class WebsitePromptImagePipeline
                 },
             ],
             [
+                'id' => 'contact',
                 'label' => 'contact',
                 'prompt' => self::slotPrompt(
                     $userPrompt,
@@ -264,11 +307,16 @@ class WebsitePromptImagePipeline
             $content = self::stripPromptStockPlaceholderImages($content);
         }
 
-        $slots = self::imageSlots($content);
+        $slots = WebsitePromptImageSlots::resolveSlotsForGeneration($content);
 
         $slots = array_values(array_filter(
             $slots,
-            static fn (array $slot): bool => self::slotNeedsGeneration($content, (string) ($slot['label'] ?? '')),
+            static function (array $slot) use ($content): bool {
+                $slotId = (string) ($slot['id'] ?? $slot['label'] ?? '');
+
+                return $slotId !== ''
+                    && WebsitePromptImageSlots::slotNeedsGeneration($content, $slotId);
+            },
         ));
 
         if ($slots === []) {
@@ -285,7 +333,30 @@ class WebsitePromptImagePipeline
         $usedKeys = [];
         $generated = 0;
 
+        /** @var list<array{slot: string, message: string, context: array<string, mixed>}> $slotErrors */
+        $slotErrors = [];
+        $creditExhausted = false;
+
         foreach (array_chunk($slots, self::PARALLEL_IMAGE_BATCH) as $batch) {
+            if ($creditExhausted) {
+                break;
+            }
+
+            foreach ($batch as $slot) {
+                $slotId = (string) ($slot['id'] ?? $slot['label'] ?? '');
+
+                if (! $forAiEdit && $slotId !== '' && ! self::ensureCreditsForNextImage($owner, $slotErrors, $websiteSiteId, $slotId)) {
+                    $creditExhausted = true;
+                    $content['ai_images_credit_stopped'] = true;
+
+                    break;
+                }
+            }
+
+            if ($creditExhausted) {
+                break;
+            }
+
             $batchSpecs = [];
             foreach ($batch as $slot) {
                 $batchSpecs[] = [
@@ -296,6 +367,9 @@ class WebsitePromptImagePipeline
                 ];
             }
 
+            $urls = [];
+            $parallelFailed = false;
+
             try {
                 $urls = $studio->generateOwnedImagesParallel(
                     $owner,
@@ -305,61 +379,116 @@ class WebsitePromptImagePipeline
                     },
                     $creditContext,
                 );
-            } catch (Throwable) {
-                $urls = [];
-                foreach ($batch as $slot) {
-                    $urls[] = self::generateUniqueUrl(
-                        $studio,
-                        $owner,
-                        $slot['prompt'],
-                        $slot['style'],
-                        $slot['ratio'],
-                        $slot['label'],
-                        $usedKeys,
-                        self::creditContextForSlot($creditContext, $slot),
-                    );
-                    $generated++;
-                }
+            } catch (Throwable $batchException) {
+                $parallelFailed = true;
+                $urls = array_fill(0, count($batch), '');
+                self::logSlotFailure(
+                    $websiteSiteId,
+                    'parallel_batch',
+                    $batchException->getMessage(),
+                    ['stage' => 'parallel_batch', 'batch_size' => count($batch)],
+                );
             }
 
             foreach ($batch as $index => $slot) {
-                $url = trim((string) ($urls[$index] ?? ''));
-                if ($url === '') {
-                    try {
-                        $url = self::generateUniqueUrl(
-                            $studio,
-                            $owner,
-                            $slot['prompt'],
-                            $slot['style'],
-                            $slot['ratio'],
-                            (string) ($slot['label'] ?? 'slot'),
-                            $usedKeys,
-                            self::creditContextForSlot($creditContext, $slot),
-                        );
-                    } catch (Throwable) {
-                        continue;
-                    }
+                if ($creditExhausted) {
+                    break;
                 }
 
-                $url = self::ensureUrlIsUnique(
+                $label = (string) ($slot['label'] ?? $slot['id'] ?? 'slot');
+                $slotId = (string) ($slot['id'] ?? $label);
+
+                $initialUrl = trim((string) ($urls[$index] ?? ''));
+
+                if ($initialUrl === '' && $parallelFailed) {
+                    $applied = self::applyImageSlotUrl(
+                        $studio,
+                        $owner,
+                        $slot,
+                        $usedKeys,
+                        $creditContext,
+                        $websiteSiteId,
+                        $slotErrors,
+                        null,
+                        'parallel_fallback',
+                    );
+                    if ($applied) {
+                        $generated++;
+                    }
+
+                    continue;
+                }
+
+                if ($initialUrl === '') {
+                    $applied = self::applyImageSlotUrl(
+                        $studio,
+                        $owner,
+                        $slot,
+                        $usedKeys,
+                        $creditContext,
+                        $websiteSiteId,
+                        $slotErrors,
+                        null,
+                        'generate',
+                    );
+                    if ($applied) {
+                        $generated++;
+                    }
+
+                    continue;
+                }
+
+                $applied = self::applyImageSlotUrl(
                     $studio,
                     $owner,
-                    $url,
                     $slot,
                     $usedKeys,
-                    self::creditContextForSlot($creditContext, $slot),
+                    $creditContext,
+                    $websiteSiteId,
+                    $slotErrors,
+                    $initialUrl,
+                    'parallel',
                 );
 
-                ($slot['apply'])($url);
+                if ($applied) {
+                    $content = WebsitePromptImageBudget::refreshBudgetMetadata($content);
+                }
             }
         }
 
+        $content = WebsitePromptImageBudget::refreshBudgetMetadata($content);
+
         $missing = self::missingLandingImageSlotLabels($content);
         if ($missing !== [] && ! $forAiEdit) {
-            throw new RuntimeException(__('AI landing images incomplete: :slots', [
-                'slots' => implode(', ', $missing),
-            ]));
+            $recordedSlots = array_column($slotErrors, 'slot');
+            foreach ($missing as $missingLabel) {
+                if (! in_array($missingLabel, $recordedSlots, true)) {
+                    self::recordSlotError(
+                        $slotErrors,
+                        $missingLabel,
+                        new RuntimeException(__('No image URL was stored for this slot.')),
+                        $websiteSiteId,
+                        'incomplete',
+                    );
+                }
+            }
+
+            $message = ($content['ai_images_credit_stopped'] ?? false) === true
+                ? __('AI image generation stopped: not enough credits. Missing: :slots', [
+                    'slots' => implode(', ', $missing),
+                ])
+                : __('AI landing images incomplete: :slots', [
+                    'slots' => implode(', ', $missing),
+                ]);
+            $content['ai_images_slot_errors'] = $slotErrors;
+            if (WebsiteStructuredLandingImages::isStructureDrivenContent($content)) {
+                $content = WebsiteStructuredLandingImages::synchronize($content);
+            }
+
+            throw new WebsitePromptImageGenerationException($message, $content, $slotErrors);
         }
+
+        unset($content['ai_images_slot_errors']);
 
         $content['images_source'] = 'ai';
         $content['ai_images_generated'] = max($generated, $totalSlots);
@@ -367,7 +496,15 @@ class WebsitePromptImagePipeline
 
         $content = self::ensureAllLandingImagesUnique($content, $owner, $studio, $slots, $creditContext);
 
-        return WebsiteLandingAssets::clearHeroSectionFeatureImage($content);
+        $content = WebsiteLandingAssets::clearHeroSectionFeatureImage($content);
+
+        if (WebsiteStructuredLandingImages::isStructureDrivenContent($content)) {
+            $content = WebsiteStructuredLandingImages::synchronize($content);
+        }
+
+        $content = WebsitePromptImageBudget::refreshBudgetMetadata($content);
+
+        return $content;
     }
 
     /**
@@ -561,57 +698,14 @@ class WebsitePromptImagePipeline
     /**
      * @param  array<string, mixed>  $content
      */
-    protected static function slotNeedsGeneration(array $content, string $label): bool
-    {
-        if ($label === 'logo' && ! empty($content['site_logo_declined'])) {
-            return false;
-        }
-
-        if (WebsiteMultiPage::usesMultiPage($content)) {
-            $pageBySlot = [
-                'about' => WebsiteWizardPagePlan::PAGE_ABOUT,
-                'contact' => WebsiteWizardPagePlan::PAGE_CONTACT,
-            ];
-
-            if (isset($pageBySlot[$label])
-                && ! in_array($pageBySlot[$label], WebsiteMultiPage::activeSubpageSlugs($content), true)) {
-                return false;
-            }
-        }
-
-        $requiresAi = ($content['use_ai_images'] ?? false) === true
-            && ($content['images_source'] ?? '') !== 'ai';
-
-        $url = match ($label) {
-            'logo' => trim((string) ($content['site_logo_url'] ?? '')),
-            'hero_background' => trim((string) ($content['hero_image_url'] ?? '')),
-            'about' => self::sectionImageUrl($content, 'about'),
-            'contact' => self::sectionImageUrl($content, 'contact'),
-            default => '',
-        };
-
-        if ($url === '') {
-            return true;
-        }
-
-        if ($requiresAi && WebsiteLandingAssets::isPromptStockPlaceholderImageUrl($url)) {
-            return true;
-        }
-
-        return match ($label) {
-            'logo' => ! filled($content['site_logo_url'] ?? null),
-            'hero_background' => ! filled($content['hero_image_url'] ?? null),
-            'about' => self::sectionImageUrl($content, 'about') === '',
-            'contact' => self::sectionImageUrl($content, 'contact') === '',
-            default => true,
-        };
-    }
-
-    /**
-     * @param  array<string, mixed>  $content
-     */
     protected static function sectionImageUrl(array $content, string $type): string
     {
+        $type = strtolower(trim($type));
+
+        if (WebsiteStructuredLandingImages::isStructureDrivenContent($content)) {
+            return WebsiteStructuredLandingImages::resolveTypeImageUrl($content, $type);
+        }
+
         $sections = is_array($content['sections'] ?? null) ? $content['sections'] : [];
 
         foreach ($sections as $section) {
@@ -649,20 +743,14 @@ class WebsitePromptImagePipeline
             $entries[] = ['label' => 'hero_background', 'url' => $heroBackground];
         }
 
-        $sections = is_array($content['sections'] ?? null) ? $content['sections'] : [];
-        foreach ($sections as $section) {
-            if (! is_array($section)) {
-                continue;
-            }
+        $aboutUrl = WebsiteStructuredLandingImages::resolveTypeImageUrl($content, 'about');
+        if ($aboutUrl !== '') {
+            $entries[] = ['label' => 'about', 'url' => $aboutUrl];
+        }
 
-            $type = strtolower((string) ($section['type'] ?? ''));
-            if ($type === 'about' && filled($section['image_url'] ?? null)) {
-                $entries[] = ['label' => 'about', 'url' => (string) $section['image_url']];
-            }
-
-            if ($type === 'contact' && filled($section['image_url'] ?? null)) {
-                $entries[] = ['label' => 'contact', 'url' => (string) $section['image_url']];
-            }
+        $contactUrl = WebsiteStructuredLandingImages::resolveTypeImageUrl($content, 'contact');
+        if ($contactUrl !== '') {
+            $entries[] = ['label' => 'contact', 'url' => $contactUrl];
         }
 
         return $entries;
@@ -694,9 +782,39 @@ class WebsitePromptImagePipeline
 
         return array_merge($base, [
             'metadata' => array_merge($meta, $extra, array_filter([
-                'slot' => (string) ($slot['label'] ?? ''),
+                'slot' => (string) ($slot['id'] ?? $slot['label'] ?? ''),
             ])),
         ]);
+    }
+
+    /**
+     * @param  list<array{slot: string, message: string, context: array<string, mixed>}>  $slotErrors
+     */
+    protected static function ensureCreditsForNextImage(
+        User $owner,
+        array &$slotErrors,
+        ?int $websiteSiteId,
+        string $slotId,
+    ): bool {
+        if (! function_exists('credit_service')) {
+            return true;
+        }
+
+        try {
+            credit_service()->ensureCanConsume($owner, 'website_builder_ai_image');
+
+            return true;
+        } catch (Throwable $exception) {
+            self::recordSlotError(
+                $slotErrors,
+                $slotId,
+                $exception,
+                $websiteSiteId,
+                WebsitePromptImageBudget::REASON_INSUFFICIENT_CREDITS,
+            );
+
+            return false;
+        }
     }
 
     protected static function logoImageGuardrails(): string
@@ -709,7 +827,7 @@ class WebsitePromptImagePipeline
         ]);
     }
 
-    protected static function logoSlotPrompt(string $userPrompt, string $logoQuery, string $brandHex): string
+    public static function logoSlotPrompt(string $userPrompt, string $logoQuery, string $brandHex): string
     {
         $brief = trim($userPrompt);
         if ($brief !== '') {
@@ -726,7 +844,7 @@ class WebsitePromptImagePipeline
         return implode('. ', $parts);
     }
 
-    protected static function slotPrompt(string $userPrompt, string $imageQuery, ?string $hint = null): string
+    public static function slotPrompt(string $userPrompt, string $imageQuery, ?string $hint = null): string
     {
         $brief = trim($userPrompt);
         if ($brief !== '') {
@@ -748,6 +866,10 @@ class WebsitePromptImagePipeline
      */
     public static function generateWizardLogo(User $owner, string $siteName, string $logoPrompt): string
     {
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(600);
+        }
+
         $siteName = trim($siteName);
         $logoPrompt = trim($logoPrompt);
         $query = $logoPrompt !== '' ? $logoPrompt : ($siteName !== '' ? $siteName.' brand emblem' : 'business brand emblem');
@@ -790,5 +912,123 @@ class WebsitePromptImagePipeline
                 $exception
             );
         }
+    }
+
+    /**
+     * @param  list<array{slot: string, message: string, context: array<string, mixed>}>  $slotErrors
+     * @param  array{action_key: string, feature: string, metadata: array<string, mixed>}  $creditContext
+     */
+    protected static function applyImageSlotUrl(
+        AiContentStudioService $studio,
+        User $owner,
+        array $slot,
+        array &$usedKeys,
+        array $creditContext,
+        ?int $websiteSiteId,
+        array &$slotErrors,
+        ?string $initialUrl,
+        string $stage,
+    ): bool {
+        $label = (string) ($slot['label'] ?? 'slot');
+        $slotCredit = self::creditContextForSlot($creditContext, $slot);
+
+        try {
+            $url = trim((string) ($initialUrl ?? ''));
+            if ($url === '') {
+                $url = self::generateUniqueUrl(
+                    $studio,
+                    $owner,
+                    (string) ($slot['prompt'] ?? ''),
+                    (string) ($slot['style'] ?? 'editorial'),
+                    (string) ($slot['ratio'] ?? '16:9'),
+                    $label,
+                    $usedKeys,
+                    $slotCredit,
+                );
+            }
+
+            $url = self::ensureUrlIsUnique($studio, $owner, $url, $slot, $usedKeys, $slotCredit);
+            ($slot['apply'])($url);
+
+            return true;
+        } catch (Throwable $exception) {
+            self::recordSlotError($slotErrors, $label, $exception, $websiteSiteId, $stage);
+
+            return false;
+        }
+    }
+
+    /**
+     * @param  list<array{slot: string, message: string, context: array<string, mixed>}>  $slotErrors
+     * @param  array<string, mixed>  $extraContext
+     */
+    protected static function recordSlotError(
+        array &$slotErrors,
+        string $slot,
+        Throwable $exception,
+        ?int $websiteSiteId,
+        string $stage,
+        array $extraContext = [],
+    ): void {
+        $message = self::sanitizeDiagnosticMessage($exception->getMessage());
+
+        $entry = [
+            'slot' => $slot,
+            'message' => $message,
+            'context' => array_merge([
+                'stage' => $stage,
+            ], $extraContext),
+        ];
+
+        $slotErrors[] = $entry;
+
+        self::logSlotFailure($websiteSiteId, $slot, $message, $entry['context']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    protected static function logSlotFailure(?int $websiteSiteId, string $slot, string $message, array $context = []): void
+    {
+        if (! function_exists('log_ai_usage')) {
+            return;
+        }
+
+        try {
+            log_ai_usage([
+                'provider' => 'website-builder',
+                'capability' => 'image',
+                'feature' => 'website-builder.image',
+                'status' => 'error',
+                'error_message' => self::sanitizeDiagnosticMessage($message),
+                'metadata' => array_filter(array_merge([
+                    'site_id' => $websiteSiteId,
+                    'slot' => $slot,
+                ], $context), static fn ($value) => $value !== null && $value !== ''),
+            ]);
+        } catch (Throwable) {
+            // Logging must not interrupt image generation or diagnostics persistence.
+        }
+    }
+
+    public static function sanitizeDiagnosticMessage(string $message): string
+    {
+        $message = trim($message);
+
+        if ($message === '') {
+            return __('Image generation failed.');
+        }
+
+        $patterns = [
+            '/\bsk-[a-zA-Z0-9]{10,}\b/' => '[redacted]',
+            '/\bBearer\s+[a-zA-Z0-9._\-]+/i' => 'Bearer [redacted]',
+            '/\bapi[_-]?key[=:\s]+[a-zA-Z0-9._\-]+/i' => 'api_key=[redacted]',
+        ];
+
+        foreach ($patterns as $pattern => $replacement) {
+            $message = (string) preg_replace($pattern, $replacement, $message);
+        }
+
+        return mb_strlen($message) > 500 ? mb_substr($message, 0, 497).'…' : $message;
     }
 }

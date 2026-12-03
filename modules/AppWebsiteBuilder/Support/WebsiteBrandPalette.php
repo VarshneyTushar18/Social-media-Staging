@@ -69,6 +69,10 @@ class WebsiteBrandPalette
             $userPrompt = trim((string) $content['user_prompt']);
         }
 
+        if (data_get($content, 'theme.palette_locked') === true) {
+            return $content;
+        }
+
         $existingPrimary = WebsiteLandingAssets::sanitizeHexPublic((string) ($content['brand_primary'] ?? ''), '');
         $fromTemplate = ($content['source'] ?? '') === 'template' && filled($content['template_id'] ?? null);
         $promptDriven = ($content['generation_mode'] ?? '') === 'prompt'
@@ -86,12 +90,15 @@ class WebsiteBrandPalette
         $theme = is_array($content['theme'] ?? null) ? $content['theme'] : [];
         $aiSecondary = (string) ($theme['brand_secondary'] ?? '');
 
+        $varietySeed = trim((string) ($content['layout_variety_seed'] ?? ''));
+
         $resolved = self::resolve(
             $userPrompt,
             $siteType,
             (string) ($content['site_name'] ?? ''),
             (string) ($content['brand_primary'] ?? ''),
             $aiSecondary,
+            $varietySeed,
         );
 
         $content['brand_primary'] = $resolved['primary'];

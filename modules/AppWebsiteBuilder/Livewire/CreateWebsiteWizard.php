@@ -10,9 +10,13 @@ use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AdminSettings\Support\OptionStore;
 use Modules\AppWebsiteBuilder\Support\WebsiteLandingHeaderCopy;
+use Modules\AppWebsiteBuilder\Support\WebsitePromptImageBudget;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptImagePipeline;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptSuggester;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteCreator;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructureDetector;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructurePlan;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructurePlanMutator;
 use Modules\AppWebsiteBuilder\Support\WebsiteTemplates;
 use Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan;
 use Throwable;
@@ -37,6 +41,13 @@ class CreateWebsiteWizard extends Component
     #[Locked]
     public string $buildPath = '';
 
+    /**
+     * Method step highlight before continuing (UI only until Next).
+     *
+     * @var ''|'ai'|'template'
+     */
+    public string $pendingBuildPath = 'ai';
+
     public string $siteType = '';
 
     public string $wizardSiteName = '';
@@ -58,6 +69,27 @@ class CreateWebsiteWizard extends Component
      * @var list<string>
      */
     public array $wizardVisiblePageKeys = [];
+
+    /**
+     * AI-detected pages and sections (prompt path only).
+     *
+     * @var array<string, mixed>
+     */
+    public array $wizardStructurePlan = [];
+
+    public string $structureDetectInputHash = '';
+
+    public bool $isDetectingStructure = false;
+
+    public bool $structureDetectUsedFallback = false;
+
+    public bool $structureConfirmed = false;
+
+  public string $structureAddPageSlug = '';
+
+  public string $structureAddSectionPageSlug = '';
+
+  public string $structureAddSectionType = 'generic';
 
     public bool $isGenerating = false;
 
@@ -91,14 +123,46 @@ class CreateWebsiteWizard extends Component
         ];
     }
 
+    public function selectBuildPath(string $path): void
+    {
+        abort_unless(in_array($path, ['ai', 'template'], true), 404);
+
+        $this->pendingBuildPath = $path;
+        $this->resetErrorBag('method');
+    }
+
+    public function updatedPendingBuildPath(): void
+    {
+        if (in_array($this->pendingBuildPath, ['ai', 'template'], true)) {
+            $this->resetErrorBag('method');
+        }
+    }
+
+    public function continueFromMethod(): void
+    {
+        if ($this->step !== 1) {
+            return;
+        }
+
+        if (! in_array($this->pendingBuildPath, ['ai', 'template'], true)) {
+            $this->addError('method', __('Choose how you want to create your website.'));
+
+            return;
+        }
+
+        $this->choosePath($this->pendingBuildPath);
+    }
+
     public function chooseAiPath(): void
     {
-        $this->choosePath('ai');
+        $this->selectBuildPath('ai');
+        $this->continueFromMethod();
     }
 
     public function chooseTemplatePath(): void
     {
-        $this->choosePath('template');
+        $this->selectBuildPath('template');
+        $this->continueFromMethod();
     }
 
     public function choosePath(string $path): void
@@ -110,6 +174,10 @@ class CreateWebsiteWizard extends Component
         if ($path === 'ai') {
             $this->selectedPages = WebsiteWizardPagePlan::defaultSelection();
             $this->wizardVisiblePageKeys = [];
+            $this->wizardStructurePlan = [];
+            $this->structureDetectInputHash = '';
+            $this->structureDetectUsedFallback = false;
+            $this->structureConfirmed = false;
         }
         $this->resetErrorBag(['generate', 'userPrompt', 'siteType', 'wizardSiteName', 'logoPrompt', 'siteLogoUrl', 'suggestPrompt', 'suggestLogoPrompt', 'generateLogo']);
     }
@@ -117,8 +185,9 @@ class CreateWebsiteWizard extends Component
     public function backToMethodStep(): void
     {
         $this->step = 1;
+        $this->pendingBuildPath = $this->buildPath !== '' ? $this->buildPath : 'ai';
         $this->buildPath = '';
-        $this->resetErrorBag(['generate', 'userPrompt', 'siteType', 'wizardSiteName', 'logoPrompt', 'siteLogoUrl', 'suggestPrompt', 'suggestLogoPrompt', 'generateLogo']);
+        $this->resetErrorBag(['generate', 'userPrompt', 'siteType', 'wizardSiteName', 'logoPrompt', 'siteLogoUrl', 'suggestPrompt', 'suggestLogoPrompt', 'generateLogo', 'method']);
     }
 
     public function continueFromSiteName(): void
@@ -227,6 +296,10 @@ class CreateWebsiteWizard extends Component
         $this->isGeneratingLogo = true;
         $this->resetErrorBag('generateLogo');
 
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(600);
+        }
+
         try {
             $url = WebsitePromptImagePipeline::generateWizardLogo(
                 $user,
@@ -235,16 +308,6 @@ class CreateWebsiteWizard extends Component
             );
 
             $this->siteLogoUrl = $url;
-
-            if (function_exists('consume_credits')) {
-                consume_credits($user, 'website_builder_ai_image', [
-                    'feature' => 'website-builder.image',
-                    'metadata' => [
-                        'context' => 'wizard-logo',
-                        'site_name' => $this->wizardSiteName,
-                    ],
-                ]);
-            }
         } catch (Throwable $exception) {
             $this->addError('generateLogo', $exception->getMessage());
         } finally {
@@ -274,7 +337,7 @@ class CreateWebsiteWizard extends Component
         $this->resetErrorBag();
     }
 
-    public function continueFromDescribe(): void
+    public function continueFromDescribe(WebsiteStructureDetector $detector): void
     {
         abort_unless($this->buildPath === 'ai', 403);
 
@@ -289,12 +352,69 @@ class CreateWebsiteWizard extends Component
         ]);
 
         $prompt = trim($this->userPrompt);
-        $pageKeys = WebsiteWizardPagePlan::pagesStepFromPrompt($prompt);
+        $siteName = trim($this->wizardSiteName);
+        $inputHash = hash('sha256', $siteName.'|'.$prompt);
+
+        if ($inputHash === $this->structureDetectInputHash && $this->wizardStructurePlan !== []) {
+            $this->wizardStructurePlan = WebsiteStructurePlanMutator::ensureSectionIds($this->wizardStructurePlan);
+            $pageKeys = WebsiteWizardPagePlan::pageKeysFromStructurePlan($this->wizardStructurePlan);
+            $this->wizardVisiblePageKeys = $pageKeys;
+            $this->selectedPages = $pageKeys;
+            $this->step = self::AI_STEP_PAGES;
+            $this->structureConfirmed = ($this->wizardStructurePlan['confirmed'] ?? false) === true;
+            $this->resetErrorBag();
+
+            return;
+        }
+
+        $user = auth()->user();
+        abort_unless($user, 403);
+
+        $this->resetErrorBag('structureDetect');
+        $this->isDetectingStructure = true;
+        $this->structureDetectUsedFallback = false;
+
+        try {
+            if (function_exists('credit_service')) {
+                credit_service()->ensureCanConsume($user, 'website_builder_ai_structure_detect');
+            }
+
+            $plan = $detector->detect($siteName, $prompt);
+            $this->wizardStructurePlan = $plan;
+            $this->structureDetectInputHash = $inputHash;
+
+            if (function_exists('consume_credits')) {
+                consume_credits($user, 'website_builder_ai_structure_detect', [
+                    'feature' => 'website-builder.structure-detect',
+                    'metadata' => [
+                        'site_name' => $siteName,
+                        'prompt_chars' => strlen($prompt),
+                        'page_count' => count($plan['pages'] ?? []),
+                    ],
+                ]);
+            }
+        } catch (Throwable $exception) {
+            $regexPages = WebsiteWizardPagePlan::pagesStepFromPrompt($prompt);
+            $fallback = WebsiteStructurePlan::fallbackFromRegexPages($siteName, $prompt, $regexPages);
+            $this->wizardStructurePlan = $fallback;
+            $this->structureDetectInputHash = $inputHash;
+            $this->structureDetectUsedFallback = true;
+            $this->addError(
+                'structureDetect',
+                $exception->getMessage().' '.__('Using a basic page list from your text instead.'),
+            );
+        } finally {
+            $this->isDetectingStructure = false;
+        }
+
+        $this->wizardStructurePlan = WebsiteStructurePlanMutator::ensureSectionIds($this->wizardStructurePlan);
+        $this->structureConfirmed = false;
+
+        $pageKeys = WebsiteWizardPagePlan::pageKeysFromStructurePlan($this->wizardStructurePlan);
         $this->wizardVisiblePageKeys = $pageKeys;
         $this->selectedPages = $pageKeys;
 
         $this->step = self::AI_STEP_PAGES;
-        $this->resetErrorBag();
     }
 
     public function backToDescribeStep(): void
@@ -303,7 +423,208 @@ class CreateWebsiteWizard extends Component
 
         $this->step = self::AI_STEP_DESCRIBE;
         $this->wizardVisiblePageKeys = [];
+        $this->wizardStructurePlan = [];
+        $this->structureDetectInputHash = '';
+        $this->structureDetectUsedFallback = false;
+        $this->structureConfirmed = false;
         $this->resetErrorBag();
+    }
+
+    public function confirmStructure(): void
+    {
+        abort_unless($this->buildPath === 'ai' && $this->step === self::AI_STEP_PAGES, 403);
+
+        $this->resetErrorBag('structureConfirm');
+
+        try {
+            $confirmed = WebsiteStructurePlan::normalizeUserConfirmedPlan($this->wizardStructurePlan);
+            $this->wizardStructurePlan = $confirmed;
+            $this->structureConfirmed = true;
+            $this->selectedPages = WebsiteStructurePlan::canonicalPageKeys($confirmed);
+            $this->wizardVisiblePageKeys = $this->selectedPages;
+            session()->flash('status', __('Structure confirmed. You can generate your website when ready.'));
+        } catch (Throwable $exception) {
+            $this->structureConfirmed = false;
+            $this->addError('structureConfirm', $exception->getMessage());
+        }
+    }
+
+    public function addStructurePage(): void
+    {
+        $this->guardStructureEditing();
+        $slug = trim($this->structureAddPageSlug);
+        if ($slug === '') {
+            $this->addError('structureEdit', __('Choose a page to add.'));
+
+            return;
+        }
+
+        try {
+            $this->wizardStructurePlan = WebsiteStructurePlanMutator::addPage($this->wizardStructurePlan, $slug);
+            $this->invalidateStructureConfirmation();
+            $this->structureAddPageSlug = '';
+            $this->syncSelectedPagesFromPlan();
+        } catch (Throwable $exception) {
+            $this->addError('structureEdit', $exception->getMessage());
+        }
+    }
+
+    public function removeStructurePage(string $slug): void
+    {
+        $this->guardStructureEditing();
+
+        try {
+            $this->wizardStructurePlan = WebsiteStructurePlanMutator::removePage($this->wizardStructurePlan, $slug);
+            $this->invalidateStructureConfirmation();
+            $this->syncSelectedPagesFromPlan();
+        } catch (Throwable $exception) {
+            $this->addError('structureEdit', $exception->getMessage());
+        }
+    }
+
+    public function updateStructurePageName(string $slug, string $name): void
+    {
+        $this->guardStructureEditing();
+
+        try {
+            $this->wizardStructurePlan = WebsiteStructurePlanMutator::updatePageField($this->wizardStructurePlan, $slug, 'name', $name);
+            $this->invalidateStructureConfirmation();
+        } catch (Throwable $exception) {
+            $this->addError('structureEdit', $exception->getMessage());
+        }
+    }
+
+    public function updateStructurePageDescription(string $slug, string $description): void
+    {
+        $this->guardStructureEditing();
+
+        try {
+            $this->wizardStructurePlan = WebsiteStructurePlanMutator::updatePageField($this->wizardStructurePlan, $slug, 'description', $description);
+            $this->invalidateStructureConfirmation();
+        } catch (Throwable $exception) {
+            $this->addError('structureEdit', $exception->getMessage());
+        }
+    }
+
+    public function addStructureSection(): void
+    {
+        $this->guardStructureEditing();
+        $pageSlug = trim($this->structureAddSectionPageSlug);
+        $type = trim($this->structureAddSectionType) !== '' ? trim($this->structureAddSectionType) : 'generic';
+
+        if ($pageSlug === '') {
+            $this->addError('structureEdit', __('Choose a page for the new section.'));
+
+            return;
+        }
+
+        $this->addStructureSectionOnPage($pageSlug, $type);
+    }
+
+    public function addStructureSectionOnPage(string $pageSlug, string $sectionType): void
+    {
+        $this->guardStructureEditing();
+        $pageSlug = trim($pageSlug);
+        $sectionType = strtolower(trim($sectionType));
+
+        if ($pageSlug === '' || $sectionType === '') {
+            $this->addError('structureEdit', __('Choose a valid section to add.'));
+
+            return;
+        }
+
+        try {
+            $this->wizardStructurePlan = WebsiteStructurePlanMutator::addSection(
+                $this->wizardStructurePlan,
+                $pageSlug,
+                $sectionType,
+            );
+            $this->invalidateStructureConfirmation();
+            $this->resetErrorBag('structureEdit');
+        } catch (Throwable $exception) {
+            $this->addError('structureEdit', $exception->getMessage());
+        }
+    }
+
+    public function addStructurePageBySlug(string $slug): void
+    {
+        $this->guardStructureEditing();
+        $slug = trim($slug);
+
+        if ($slug === '') {
+            return;
+        }
+
+        $this->structureAddPageSlug = $slug;
+        $this->addStructurePage();
+    }
+
+    public function removeStructureSection(string $pageSlug, string $sectionId): void
+    {
+        $this->guardStructureEditing();
+
+        try {
+            $this->wizardStructurePlan = WebsiteStructurePlanMutator::removeSection($this->wizardStructurePlan, $pageSlug, $sectionId);
+            $this->invalidateStructureConfirmation();
+        } catch (Throwable $exception) {
+            $this->addError('structureEdit', $exception->getMessage());
+        }
+    }
+
+    public function updateStructureSectionName(string $pageSlug, string $sectionId, string $name): void
+    {
+        $this->guardStructureEditing();
+
+        try {
+            $this->wizardStructurePlan = WebsiteStructurePlanMutator::updateSectionField(
+                $this->wizardStructurePlan,
+                $pageSlug,
+                $sectionId,
+                'name',
+                $name,
+            );
+            $this->invalidateStructureConfirmation();
+        } catch (Throwable $exception) {
+            $this->addError('structureEdit', $exception->getMessage());
+        }
+    }
+
+    public function updateStructureSectionDescription(string $pageSlug, string $sectionId, string $description): void
+    {
+        $this->guardStructureEditing();
+
+        try {
+            $this->wizardStructurePlan = WebsiteStructurePlanMutator::updateSectionField(
+                $this->wizardStructurePlan,
+                $pageSlug,
+                $sectionId,
+                'description',
+                $description,
+            );
+            $this->invalidateStructureConfirmation();
+        } catch (Throwable $exception) {
+            $this->addError('structureEdit', $exception->getMessage());
+        }
+    }
+
+    protected function guardStructureEditing(): void
+    {
+        abort_unless($this->buildPath === 'ai' && $this->step === self::AI_STEP_PAGES, 403);
+    }
+
+    protected function invalidateStructureConfirmation(): void
+    {
+        $this->structureConfirmed = false;
+        if (is_array($this->wizardStructurePlan)) {
+            unset($this->wizardStructurePlan['confirmed'], $this->wizardStructurePlan['confirmed_at']);
+            $this->wizardStructurePlan = WebsiteStructurePlanMutator::adoptStructureAsUserChoices($this->wizardStructurePlan);
+        }
+    }
+
+    protected function syncSelectedPagesFromPlan(): void
+    {
+        $this->selectedPages = WebsiteStructurePlan::canonicalPageKeys($this->wizardStructurePlan);
+        $this->wizardVisiblePageKeys = $this->selectedPages;
     }
 
     public function continueFromType(): void
@@ -430,11 +751,37 @@ class CreateWebsiteWizard extends Component
         $user = auth()->user();
         $project = $onboarding->activeProject($user);
 
+        if ($this->wizardStructurePlan === []) {
+            $this->addError('generate', __('No page structure detected. Go back and try again.'));
+
+            return;
+        }
+
+        $this->resetErrorBag('structureConfirm');
+
+        try {
+            $confirmed = WebsiteStructurePlan::normalizeUserConfirmedPlan($this->wizardStructurePlan);
+            $this->wizardStructurePlan = $confirmed;
+            $this->structureConfirmed = true;
+            $this->selectedPages = WebsiteStructurePlan::canonicalPageKeys($confirmed);
+            $this->wizardVisiblePageKeys = $this->selectedPages;
+        } catch (Throwable $exception) {
+            $this->structureConfirmed = false;
+            $this->addError('structureConfirm', $exception->getMessage());
+            $this->addError('generate', __('Could not confirm your structure. Check page names and try again.'));
+
+            return;
+        }
+
+        $structurePlan = $this->wizardStructurePlan;
+        $selectedPages = WebsiteStructurePlan::canonicalPageKeys($structurePlan);
+
         $this->generateWithAi($creator, $user, $project, $type, $prompt, [
             'site_name' => $this->wizardSiteName,
             'site_logo_url' => trim($this->siteLogoUrl),
             'logo_prompt' => trim($this->logoPrompt),
-            'selected_pages' => WebsiteWizardPagePlan::normalizeSelection($this->selectedPages),
+            'selected_pages' => $selectedPages,
+            'structure_plan' => $structurePlan,
         ]);
     }
 
@@ -488,6 +835,11 @@ class CreateWebsiteWizard extends Component
             'aiImagesEnabled' => WebsitePromptImagePipeline::isAdminAiImagesEnabled(),
             'wizardPageOptions' => WebsiteWizardPagePlan::visiblePageOptions($this->wizardVisiblePageKeys),
             'wizardPagesFromPrompt' => true,
+            'wizardStructurePlan' => $this->wizardStructurePlan,
+            'structureConfirmed' => $this->structureConfirmed,
+            'structureAddablePages' => WebsiteStructurePlanMutator::addablePages($this->wizardStructurePlan),
+            'structureDetectUsedFallback' => $this->structureDetectUsedFallback,
+            'isDetectingStructure' => $this->isDetectingStructure,
             'aiStepSiteName' => self::AI_STEP_SITE_NAME,
             'aiStepLogo' => self::AI_STEP_LOGO,
             'aiStepDescribe' => self::AI_STEP_DESCRIBE,
@@ -543,13 +895,13 @@ class CreateWebsiteWizard extends Component
             }
 
             if (WebsitePromptImagePipeline::isAdminAiImagesEnabled() && function_exists('credit_service')) {
-                $wizardLogoUrl = trim((string) ($wizardContext['site_logo_url'] ?? ''));
-                $wizardLogoPrompt = trim((string) ($wizardContext['logo_prompt'] ?? ''));
-                $remainingImages = match (true) {
-                    $wizardLogoUrl !== '' => 3,
-                    $wizardLogoPrompt !== '' => WebsitePromptImagePipeline::MAX_IMAGE_CREDITS_PER_SITE,
-                    default => 3,
-                };
+                $structurePlan = is_array($wizardContext['structure_plan'] ?? null)
+                    ? $wizardContext['structure_plan']
+                    : null;
+                $preflight = array_merge($wizardContext, [
+                    'user_prompt' => $userPrompt,
+                ]);
+                $remainingImages = WebsitePromptImageBudget::preflightCreditCount($preflight, $structurePlan);
                 if ($remainingImages > 0) {
                     credit_service()->ensureCanConsume(
                         $user,
