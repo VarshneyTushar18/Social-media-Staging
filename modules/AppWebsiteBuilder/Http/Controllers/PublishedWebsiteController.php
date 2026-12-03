@@ -11,7 +11,7 @@ use Modules\AppWebsiteBuilder\Support\WebsiteSubdomain;
 
 class PublishedWebsiteController
 {
-    public function __invoke(Request $request, string $subdomainSlug): View
+    public function __invoke(Request $request, string $subdomainSlug, ?string $page = null): View
     {
         if (! Schema::hasTable('website_sites')) {
             abort(404);
@@ -33,6 +33,6 @@ class PublishedWebsiteController
             abort(404);
         }
 
-        return PublishedWebsiteResponder::viewForSite($site);
+        return PublishedWebsiteResponder::viewForSite($site, $page);
     }
 }

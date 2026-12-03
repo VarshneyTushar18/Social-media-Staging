@@ -7,20 +7,32 @@ use Illuminate\Support\ServiceProvider;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppWebsiteBuilder\Http\Middleware\ServePublishedWebsiteByCustomDomain;
 use Modules\AppWebsiteBuilder\Support\WebsiteAiGenerator;
+use Modules\AppWebsiteBuilder\Support\WebsitePromptSuggester;
 use Modules\AppWebsiteBuilder\Support\WebsiteAuditService;
+use Modules\AppWebsiteBuilder\Support\WebsiteTechnicalAudit;
 use Modules\AppWebsiteBuilder\Support\WebsiteExternalPageSnapshot;
 use Modules\AppWebsiteBuilder\Support\WebsiteOverviewMetrics;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteCreator;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructureDetector;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructureDrivenGenerator;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructureSectionRecovery;
+use Modules\AppWebsiteBuilder\Console\Commands\BackfillPromptWebsiteSkinsCommand;
 
 class AppWebsiteBuilderServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/config.php', 'modules.appwebsitebuilder');
+        $this->mergeConfigFrom(__DIR__.'/../config/website_builder.php', 'website_builder');
         $this->app->singleton(WebsiteAiGenerator::class);
+        $this->app->singleton(WebsitePromptSuggester::class);
+        $this->app->singleton(WebsiteTechnicalAudit::class);
         $this->app->singleton(WebsiteAuditService::class);
         $this->app->singleton(WebsiteExternalPageSnapshot::class);
         $this->app->singleton(WebsiteSiteCreator::class);
+        $this->app->singleton(WebsiteStructureDetector::class);
+        $this->app->singleton(WebsiteStructureDrivenGenerator::class);
+        $this->app->singleton(WebsiteStructureSectionRecovery::class);
     }
 
     public function boot(): void
@@ -34,12 +46,58 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../Routes/web.php');
         $this->loadViewsFrom(__DIR__.'/../Resources/views', 'appwebsitebuilder');
 
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                BackfillPromptWebsiteSkinsCommand::class,
+            ]);
+        }
+
         register_credit_action([
             'key' => 'website_builder_ai_generate',
             'label' => __('Website Builder AI site generation'),
             'default_cost' => 2,
             'order' => 22,
             'description' => __('Credits deducted each time AI generates a website draft.'),
+        ]);
+
+        register_credit_action([
+            'key' => 'website_builder_ai_image',
+            'label' => __('AI img'),
+            'default_cost' => 1,
+            'order' => 24,
+            'description' => __('Credits deducted for each AI-generated landing page image (when Admin → AI Image is enabled).'),
+        ]);
+
+        register_credit_action([
+            'key' => 'website_builder_ai_prompt_suggest',
+            'label' => __('Website Builder AI prompt suggestion'),
+            'default_cost' => 1,
+            'order' => 21,
+            'description' => __('Credits deducted each time AI expands your website owner brief.'),
+        ]);
+
+        register_credit_action([
+            'key' => 'website_builder_ai_structure_detect',
+            'label' => __('Website Builder AI structure detection'),
+            'default_cost' => 1,
+            'order' => 21,
+            'description' => __('Credits deducted when AI detects pages and sections from your prompt (Create with Prompt).'),
+        ]);
+
+        register_credit_action([
+            'key' => 'website_builder_ai_edit',
+            'label' => __('Website Builder AI edit'),
+            'default_cost' => 1,
+            'order' => 22,
+            'description' => __('Credits deducted each time AI revises site copy from your edit prompt.'),
+        ]);
+
+        register_credit_action([
+            'key' => 'website_builder_ai_edit_image',
+            'label' => __('Website Builder AI edit image regeneration'),
+            'default_cost' => 1,
+            'order' => 23,
+            'description' => __('Credits deducted for each landing image regenerated during Edit with AI (logo, hero, about, contact).'),
         ]);
 
         register_credit_action([

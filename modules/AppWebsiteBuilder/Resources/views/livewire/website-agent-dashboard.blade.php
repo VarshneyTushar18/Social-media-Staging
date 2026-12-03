@@ -6,6 +6,7 @@
         publishSiteName: '',
         publishStep: 'choice',
         domainProviders: @js($domainProviders),
+        domainProviderKeys: @js($domainProviderKeys),
         publishUrlPattern: @js($publishUrlPattern),
         selectedProviderKey: null,
         subdomainSlug: '',
@@ -56,18 +57,22 @@
             this.subdomainSlug = '';
         },
         confirmPublishSubdomain() {
-            if (! this.subdomainSlug) {
+            const slug = (this.subdomainSlug || '').trim();
+            if (slug.length < 3) {
+                return;
+            }
+            if (! this.publishSiteId) {
                 return;
             }
 
-            $wire.publishSubdomain(this.publishSiteId, this.subdomainSlug).then(() => this.closePublishSite());
+            $wire.publishSubdomain(this.publishSiteId, slug);
         },
         confirmCustomDomain() {
             if (! this.selectedProviderKey) {
                 return;
             }
 
-            if (! ['godaddy', 'namecheap'].includes(this.selectedProviderKey)) {
+            if (! this.domainProviderKeys.includes(this.selectedProviderKey)) {
                 return;
             }
 
@@ -129,13 +134,23 @@
                         class="relative min-h-[22rem] overflow-hidden rounded-[var(--theme-card-radius,0.875rem)] border sm:min-h-[18.5rem]"
                         style="border-color: var(--theme-border-color); background: rgba(var(--theme-border-color-rgb), 0.25);"
                     >
-                        <img
-                            src="{{ $card['preview_url'] }}"
-                            alt=""
-                            class="absolute inset-0 h-full w-full object-cover"
-                            loading="lazy"
-                            onerror="this.onerror=null;this.src=@js($card['preview_fallback']);"
-                        />
+                        @if (filled($card['preview_url']))
+                            <img
+                                src="{{ $card['preview_url'] }}"
+                                alt=""
+                                class="absolute inset-0 h-full w-full object-cover"
+                                loading="lazy"
+                                @if (filled($card['preview_fallback'] ?? ''))
+                                    onerror="this.onerror=null;this.src=@js($card['preview_fallback']);"
+                                @endif
+                            />
+                        @else
+                            <div
+                                class="absolute inset-0"
+                                style="background: linear-gradient(145deg, {{ $card['accent'] }}, #0f172a);"
+                                aria-hidden="true"
+                            ></div>
+                        @endif
                         <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/55 to-slate-950/15"></div>
 
                         <div class="absolute inset-0 flex min-h-0 flex-col p-4 sm:p-5">
@@ -390,7 +405,7 @@
                                     type="button"
                                     x-show="publishStep === 'subdomain'"
                                     x-cloak
-                                    x-bind:disabled="! subdomainSlug"
+                                    x-bind:disabled="(subdomainSlug || '').trim().length < 3"
                                     wire:loading.attr="disabled"
                                     wire:target="publishSubdomain"
                                     x-on:click="confirmPublishSubdomain()"
@@ -399,8 +414,9 @@
                                 </x-ui.button>
                                 <x-ui.button
                                     type="button"
-                                    x-show="publishStep === 'providers' && selectedProviderKey"
+                                    x-show="publishStep === 'providers'"
                                     x-cloak
+                                    x-bind:disabled="! selectedProviderKey"
                                     x-on:click="confirmCustomDomain()"
                                 >
                                     {{ __('Continue') }}

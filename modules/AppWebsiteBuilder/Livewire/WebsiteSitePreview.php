@@ -4,111 +4,325 @@ namespace Modules\AppWebsiteBuilder\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppWebsiteBuilder\Jobs\GenerateWebsiteAiImagesJob;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
+use Illuminate\Validation\ValidationException;
+use Modules\AppWebsiteBuilder\Support\WebsiteAiGenerator;
 use Modules\AppWebsiteBuilder\Support\WebsiteBuilderUi;
 use Modules\AppWebsiteBuilder\Support\WebsiteContentForm;
 use Modules\AppWebsiteBuilder\Support\WebsiteLandingAssets;
+use Modules\AppWebsiteBuilder\Support\WebsiteLandingHeaderCopy;
 use Modules\AppWebsiteBuilder\Support\WebsiteLandingHtmlExporter;
+use Modules\AppWebsiteBuilder\Support\WebsitePromptImageBudget;
+use Modules\AppWebsiteBuilder\Support\WebsitePromptImagePipeline;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructuredLandingImages;
+use Modules\AppWebsiteBuilder\Support\WebsiteSectionSlots;
+use Modules\AppWebsiteBuilder\Support\WebsiteStructureSectionRecovery;
+use Throwable;
 
 #[Title('Website preview')]
 class WebsiteSitePreview extends Component
 {
     public WebsiteSite $websiteSite;
 
-    public bool $editMode = false;
+    #[Url(as: 'page', history: true, keep: true)]
+    public ?string $page = null;
+
+    #[Url(as: 'device', history: true, keep: true)]
+    public string $previewDevice = 'laptop';
 
     public bool $codeMode = false;
 
-    public string $siteName = '';
+    public bool $aiEditPanelOpen = false;
 
-    public string $tagline = '';
+    public bool $aiEditBusy = false;
 
-    public string $brandPrimary = '#5b4dff';
-
-    public string $heroHeadline = '';
-
-    public string $heroSubheadline = '';
-
-    public string $heroCtaText = '';
-
-    public string $heroImageUrl = '';
-
-    public string $aboutHeadline = '';
-
-    public string $aboutBody = '';
-
-    public string $aboutImageUrl = '';
-
-    public string $servicesHeadline = '';
-
-    /** @var array<int, array{title: string, description: string, image_url: string}> */
-    public array $serviceItems = [];
-
-    public string $highlightsHeadline = '';
-
-    public string $highlightsSubheadline = '';
-
-    /** @var array<int, array{title: string, description: string, image_url: string}> */
-    public array $highlightItems = [];
-
-    public string $contactHeadline = '';
-
-    public string $contactImageUrl = '';
-
-    public string $contactBody = '';
-
-    public string $contactEmail = '';
-
-    public string $contactPhone = '';
+    public string $aiEditPrompt = '';
 
     public function mount(WebsiteSite $websiteSite): void
     {
         $this->guardWebsiteAgent();
         $this->guardSiteAccess($websiteSite);
         $this->websiteSite = $websiteSite;
-        $this->hydrateFormFromSite();
+        $this->previewDevice = $this->normalizePreviewDevice($this->previewDevice);
     }
 
-    public function setEditMode(bool $editMode): void
+    public function updatedPreviewDevice(string $value): void
     {
-        $this->editMode = $editMode;
+        $this->previewDevice = $this->normalizePreviewDevice($value);
+    }
+
+    protected function normalizePreviewDevice(string $device): string
+    {
+        return in_array($device, ['laptop', 'tablet', 'mobile'], true) ? $device : 'laptop';
+    }
+
+    public function setViewMode(string $mode): void
+    {
+        $mode = match ($mode) {
+            'preview', 'code' => $mode,
+            default => 'preview',
+        };
+
+        $this->codeMode = $mode === 'code';
+
+        if ($mode !== 'preview') {
+            $this->aiEditPanelOpen = false;
+        }
+    }
+
+    public function openAiEditPanel(): void
+    {
+        if ($this->codeMode) {
+            return;
+        }
+
+        $this->aiEditPanelOpen = true;
         $this->codeMode = false;
-        $this->hydrateFormFromSite();
+        $this->resetErrorBag('aiEditPrompt');
+    }
+
+    public function closeAiEditPanel(): void
+    {
+        $this->aiEditPanelOpen = false;
+        $this->resetErrorBag('aiEditPrompt');
+    }
+
+    public function applyAiEdit(WebsiteAiGenerator $generator): void
+    {
+        try {
+            $this->validate([
+                'aiEditPrompt' => ['required', 'string', 'min:8', 'max:2000'],
+            ]);
+        } catch (ValidationException $exception) {
+            $message = collect($exception->errors())->flatten()->first();
+            WebsiteBuilderUi::toastError(
+                $this,
+                is_string($message) && $message !== '' ? $message : __('Check your edit prompt and try again.'),
+                __('Edit with AI'),
+            );
+
+            return;
+        }
+
+        $user = auth()->user();
+        abort_unless($user, 403);
+
+        if (function_exists('credit_service')) {
+            try {
+                credit_service()->ensureCanConsume($user, 'website_builder_ai_edit');
+            } catch (Throwable $exception) {
+                WebsiteBuilderUi::toastError($this, $exception->getMessage(), __('Edit with AI'));
+
+                return;
+            }
+        }
+
+        $this->aiEditBusy = true;
+
+        try {
+            $stored = is_array($this->websiteSite->generated_content)
+                ? $this->websiteSite->generated_content
+                : [];
+
+            $editPrompt = trim($this->aiEditPrompt);
+            $beforeStored = $stored;
+
+            $revision = $generator->reviseExistingContent($stored, $editPrompt);
+            $revised = is_array($revision['stored'] ?? null) ? $revision['stored'] : [];
+            $imageActions = is_array($revision['image_actions'] ?? null) ? $revision['image_actions'] : [];
+
+            $revised = WebsiteContentForm::applyAiImageActions($revised, $imageActions);
+
+            $siteType = (string) ($this->websiteSite->site_type ?? $this->websiteSite->name);
+            $userPrompt = (string) ($revised['user_prompt'] ?? '');
+
+            $needsAiPhotos = WebsitePromptImagePipeline::isAdminAiImagesEnabled()
+                && trim($userPrompt) !== ''
+                && (
+                    ! empty($imageActions['regenerate_logo'])
+                    || ! empty($imageActions['regenerate_hero'])
+                    || ! empty($imageActions['regenerate_about'])
+                    || ! empty($imageActions['regenerate_contact'])
+                );
+
+            if ($needsAiPhotos) {
+                $imageSlotCount = WebsitePromptImagePipeline::plannedEditImageSlotCount($imageActions);
+
+                if ($imageSlotCount > 0 && function_exists('credit_service')) {
+                    credit_service()->ensureCanConsume(
+                        $user,
+                        'website_builder_ai_edit_image',
+                        $imageSlotCount,
+                    );
+                }
+
+                $revised = WebsitePromptImagePipeline::generateForContent(
+                    $user,
+                    $revised,
+                    $this->websiteSite->id,
+                    forAiEdit: true,
+                );
+            }
+
+            $layout = is_array($revised['layout_config'] ?? null) ? $revised['layout_config'] : [];
+            $servicesLayout = (string) ($layout['services'] ?? '');
+
+            if (
+                ! empty($imageActions['fill_service_images'])
+                || ! empty($imageActions['regenerate_service_images'])
+                || in_array($servicesLayout, ['image-cards', 'product-grid'], true)
+            ) {
+                $revised = WebsiteLandingAssets::enrich($revised, $siteType, $userPrompt);
+            }
+
+            $siteName = WebsiteLandingHeaderCopy::shortSiteName((string) ($revised['site_name'] ?? $this->websiteSite->name));
+
+            $this->websiteSite->forceFill([
+                'name' => $siteName !== '' ? $siteName : $this->websiteSite->name,
+                'generated_content' => $revised,
+            ])->save();
+
+            $this->websiteSite->refresh();
+            $this->aiEditPrompt = '';
+
+            if (function_exists('consume_credits')) {
+                consume_credits($user, 'website_builder_ai_edit', [
+                    'feature' => 'website-builder.ai-edit',
+                    'metadata' => [
+                        'site_id' => $this->websiteSite->id,
+                    ],
+                ]);
+            }
+
+            $changeSummary = WebsiteContentForm::summarizeAiEditChanges($beforeStored, $revised);
+
+            $status = match (true) {
+                $needsAiPhotos && $changeSummary['ui_changed'] => __('AI updated your site layout, colors, and photos.'),
+                $needsAiPhotos => __('AI updated your site, including new photos where requested.'),
+                $changeSummary['ui_changed'] && $changeSummary['copy_changed'] => __('AI updated your site copy and UI (layout/colors).'),
+                $changeSummary['ui_changed'] => __('AI updated your site UI (layout and colors).'),
+                $changeSummary['copy_changed'] => __('AI updated your site copy.'),
+                default => __('AI saved, but little changed in the preview. Try being specific: e.g. “theme surface dark, brandPrimary #2563eb, skin saas”.'),
+            };
+
+            session()->flash('status', $status);
+        } catch (Throwable $exception) {
+            WebsiteBuilderUi::toastError($this, $exception->getMessage(), __('Edit with AI'));
+        } finally {
+            $this->aiEditBusy = false;
+        }
     }
 
     public function setCodeMode(bool $codeMode = true): void
     {
-        $this->codeMode = $codeMode;
-        $this->editMode = false;
+        $this->setViewMode($codeMode ? 'code' : 'preview');
     }
 
-    public function saveContent(): void
+    public function refreshAiImagesStatus(): void
     {
-        $this->validate(WebsiteContentForm::validationRules());
+        $this->websiteSite->refresh();
+    }
+
+    public bool $sectionRecoveryBusy = false;
+
+    public function retrySection(string $slot, WebsiteStructureSectionRecovery $recovery): void
+    {
+        $this->guardWebsiteAgent();
+        $this->guardSiteAccess($this->websiteSite);
+
+        if (! WebsiteSectionSlots::usesSectionRecovery(is_array($this->websiteSite->generated_content) ? $this->websiteSite->generated_content : [])) {
+            return;
+        }
+
+        $user = auth()->user();
+        abort_unless($user, 403);
+
+        $this->sectionRecoveryBusy = true;
+
+        try {
+            $this->websiteSite = $recovery->retry($this->websiteSite, $user, [$slot]);
+            $this->websiteSite->refresh();
+            session()->flash('status', __('Section regenerated successfully.'));
+        } catch (Throwable $exception) {
+            WebsiteBuilderUi::toastError($this, $exception->getMessage(), __('Section recovery'));
+        } finally {
+            $this->sectionRecoveryBusy = false;
+        }
+    }
+
+    public function retryAllIncompleteSections(WebsiteStructureSectionRecovery $recovery): void
+    {
+        $this->guardWebsiteAgent();
+        $this->guardSiteAccess($this->websiteSite);
+
+        $stored = is_array($this->websiteSite->generated_content) ? $this->websiteSite->generated_content : [];
+
+        if (! WebsiteSectionSlots::usesSectionRecovery($stored)) {
+            return;
+        }
+
+        $user = auth()->user();
+        abort_unless($user, 403);
+
+        $this->sectionRecoveryBusy = true;
+
+        try {
+            $this->websiteSite = $recovery->retry($this->websiteSite, $user, null);
+            $this->websiteSite->refresh();
+            session()->flash('status', __('Incomplete sections were regenerated.'));
+        } catch (Throwable $exception) {
+            WebsiteBuilderUi::toastError($this, $exception->getMessage(), __('Section recovery'));
+        } finally {
+            $this->sectionRecoveryBusy = false;
+        }
+    }
+
+    public function retryAiImages(): void
+    {
+        if (! WebsitePromptImagePipeline::isAdminAiImagesEnabled()) {
+            return;
+        }
 
         $stored = is_array($this->websiteSite->generated_content)
             ? $this->websiteSite->generated_content
             : [];
 
-        $form = $this->editorFormState();
+        if (($stored['ai_images_status'] ?? '') === 'completed'
+            && WebsitePromptImagePipeline::landingImageSlotsComplete($stored)) {
+            return;
+        }
 
-        $siteType = (string) ($this->websiteSite->site_type ?? $this->websiteSite->name);
-        $userPrompt = (string) ($stored['user_prompt'] ?? '');
-        $enriched = WebsiteLandingAssets::enrich($stored, $siteType, $userPrompt);
-        $stored = WebsiteContentForm::toStoredContent($enriched, $form);
-        $stored = WebsiteLandingAssets::ensureUniqueLandingImages($stored);
+        $stored['ai_images_status'] = 'queued';
+        $missingSlots = WebsitePromptImagePipeline::missingLandingImageSlotLabels($stored);
+        if ($missingSlots === [] && is_array($stored['ai_images_slot_errors'] ?? null)) {
+            $missingSlots = array_values(array_unique(array_filter(
+                array_column($stored['ai_images_slot_errors'], 'slot'),
+                static fn ($label): bool => is_string($label)
+                    && WebsitePromptImageBudget::isTrackableSlotId($label),
+            )));
+        }
 
-        $this->websiteSite->forceFill([
-            'name' => (string) ($stored['site_name'] ?? $this->siteName),
-            'generated_content' => $stored,
-        ])->save();
+        unset(
+            $stored['ai_images_error'],
+            $stored['ai_images_slot_errors'],
+            $stored['images_source'],
+            $stored['ai_images_generated'],
+            $stored['ai_images_warning'],
+        );
+        $stored = WebsiteStructuredLandingImages::clearLandingUrlsForSlots($stored, $missingSlots);
+        $stored = WebsitePromptImagePipeline::stripPromptStockPlaceholderImages($stored);
 
+        $this->websiteSite->forceFill(['generated_content' => $stored])->save();
         $this->websiteSite->refresh();
-        $this->hydrateFormFromSite();
 
-        WebsiteBuilderUi::toastSuccess($this, __('Website content saved.'));
+        $user = auth()->user();
+        if ($user) {
+            GenerateWebsiteAiImagesJob::dispatch($this->websiteSite->id, $user->id);
+        }
     }
 
     public function render(): View
@@ -118,11 +332,32 @@ class WebsiteSitePreview extends Component
         $content = $this->previewContent();
 
         $exportHtml = WebsiteLandingHtmlExporter::forSite($this->websiteSite, $content);
+        $exportPageFiles = WebsiteLandingHtmlExporter::allPagesForSite($this->websiteSite, $content);
+
+        $stored = is_array($this->websiteSite->generated_content)
+            ? $this->websiteSite->generated_content
+            : [];
+        $aiImagesStatus = (string) ($stored['ai_images_status'] ?? '');
+        $pollAiImages = in_array($aiImagesStatus, ['queued', 'processing'], true)
+            || (
+                $aiImagesStatus === 'failed'
+                && WebsitePromptImagePipeline::isAdminAiImagesEnabled()
+                && ! WebsitePromptImagePipeline::landingImageSlotsComplete($stored)
+            );
 
         return view('appwebsitebuilder::livewire.website-site-preview', [
             'site' => $this->websiteSite,
             'content' => $content,
             'exportHtml' => $exportHtml,
+            'exportPageFiles' => $exportPageFiles,
+            'aiImagesStatus' => $aiImagesStatus,
+            'pollAiImages' => $pollAiImages,
+            'aiImagesError' => (string) ($stored['ai_images_error'] ?? ''),
+            'previewPage' => $this->page,
+            'showSectionRecovery' => WebsiteSectionSlots::usesSectionRecovery($stored),
+            'sectionManifest' => WebsiteSectionSlots::manifest($stored),
+            'sectionRecoveryCounts' => WebsiteSectionSlots::summaryCounts($stored),
+            'sectionGenerationStatus' => (string) ($stored['section_generation_status'] ?? ''),
         ])->layout(theme_view('layouts.app', 'app'), [
             'shellArea' => 'user',
             'hideSidebar' => true,
@@ -142,81 +377,7 @@ class WebsiteSitePreview extends Component
         $siteType = (string) ($this->websiteSite->site_type ?? $this->websiteSite->name);
         $userPrompt = (string) ($stored['user_prompt'] ?? '');
 
-        $content = WebsiteLandingAssets::enrich($stored, $siteType, $userPrompt);
-
-        if ($this->editMode) {
-            $content = WebsiteContentForm::toStoredContent($content, $this->editorFormState());
-        }
-
-        return $content;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function editorFormState(): array
-    {
-        return [
-            'siteName' => $this->siteName,
-            'tagline' => $this->tagline,
-            'brandPrimary' => $this->brandPrimary,
-            'heroHeadline' => $this->heroHeadline,
-            'heroSubheadline' => $this->heroSubheadline,
-            'heroCtaText' => $this->heroCtaText,
-            'heroImageUrl' => $this->heroImageUrl,
-            'aboutHeadline' => $this->aboutHeadline,
-            'aboutBody' => $this->aboutBody,
-            'aboutImageUrl' => $this->aboutImageUrl,
-            'servicesHeadline' => $this->servicesHeadline,
-            'serviceItems' => $this->serviceItems,
-            'highlightsHeadline' => $this->highlightsHeadline,
-            'highlightsSubheadline' => $this->highlightsSubheadline,
-            'highlightItems' => $this->highlightItems,
-            'contactHeadline' => $this->contactHeadline,
-            'contactBody' => $this->contactBody,
-            'contactImageUrl' => $this->contactImageUrl,
-            'contactEmail' => $this->contactEmail,
-            'contactPhone' => $this->contactPhone,
-        ];
-    }
-
-    protected function hydrateFormFromSite(): void
-    {
-        $stored = is_array($this->websiteSite->generated_content)
-            ? $this->websiteSite->generated_content
-            : [];
-
-        $enriched = WebsiteLandingAssets::enrich(
-            $stored,
-            (string) ($this->websiteSite->site_type ?? $this->websiteSite->name),
-            (string) ($stored['user_prompt'] ?? ''),
-        );
-
-        $form = WebsiteContentForm::fromStoredContent(
-            $enriched,
-            (string) ($enriched['site_name'] ?? $this->websiteSite->name),
-        );
-
-        $this->siteName = $form['siteName'];
-        $this->tagline = $form['tagline'];
-        $this->brandPrimary = $form['brandPrimary'];
-        $this->heroHeadline = $form['heroHeadline'];
-        $this->heroSubheadline = $form['heroSubheadline'];
-        $this->heroCtaText = $form['heroCtaText'];
-        $this->heroImageUrl = $form['heroImageUrl'];
-        $this->aboutHeadline = $form['aboutHeadline'];
-        $this->aboutBody = $form['aboutBody'];
-        $this->aboutImageUrl = $form['aboutImageUrl'];
-        $this->servicesHeadline = $form['servicesHeadline'];
-        $this->serviceItems = $form['serviceItems'];
-        $this->highlightsHeadline = $form['highlightsHeadline'];
-        $this->highlightsSubheadline = $form['highlightsSubheadline'];
-        $this->highlightItems = $form['highlightItems'];
-        $this->contactHeadline = $form['contactHeadline'];
-        $this->contactBody = $form['contactBody'];
-        $this->contactImageUrl = $form['contactImageUrl'];
-        $this->contactEmail = $form['contactEmail'];
-        $this->contactPhone = $form['contactPhone'];
+        return WebsiteLandingAssets::enrich($stored, $siteType, $userPrompt);
     }
 
     protected function guardWebsiteAgent(): void
@@ -228,6 +389,10 @@ class WebsiteSitePreview extends Component
         abort_unless(in_array('website', $onboarding->enabledAgentsForProject($user), true), 403);
     }
 
+    /**
+     * @param  array<string, mixed>  $content
+     * @return array<string, mixed>
+     */
     protected function guardSiteAccess(WebsiteSite $site): void
     {
         $user = auth()->user();

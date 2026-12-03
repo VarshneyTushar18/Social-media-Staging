@@ -54,11 +54,10 @@ class WebsiteOverviewMetrics
                     'ai_built' => 0,
                     'template_built' => 0,
                 ],
-                'recentSites' => [],
             ];
         }
 
-        $sites = (clone $query)->latest('updated_at')->get();
+        $sites = (clone $query)->get();
 
         return [
             'metrics' => [
@@ -68,13 +67,6 @@ class WebsiteOverviewMetrics
                 'ai_built' => $sites->where('build_method', 'ai')->count(),
                 'template_built' => $sites->where('build_method', 'template')->count(),
             ],
-            'recentSites' => $sites->take(5)->map(fn (WebsiteSite $site): array => [
-                'id' => (int) $site->id,
-                'name' => (string) $site->name,
-                'status' => (string) $site->status,
-                'build_method' => (string) ($site->build_method ?? 'scratch'),
-                'updated_at' => $site->updated_at?->format('M d, H:i'),
-            ])->values()->all(),
         ];
     }
 
@@ -226,7 +218,12 @@ class WebsiteOverviewMetrics
     protected static function creditActionsSummary(?Authenticatable $user): array
     {
         $keys = [
+            'website_builder_ai_prompt_suggest' => __('AI prompt suggestion'),
+            'website_builder_ai_structure_detect' => __('AI structure detection'),
             'website_builder_ai_generate' => __('AI site generation'),
+            'website_builder_ai_image' => __('AI site image'),
+            'website_builder_ai_edit' => __('AI edit'),
+            'website_builder_ai_edit_image' => __('AI edit image regeneration'),
             'website_builder_ai_audit' => __('AI site audit'),
         ];
 
@@ -242,6 +239,16 @@ class WebsiteOverviewMetrics
                 ->pluck('total', 'action_key')
                 ->map(fn ($total): int => (int) $total)
                 ->all();
+
+            $legacyWebsiteImages = (int) CreditUsageLog::query()
+                ->where('user_id', (int) $planOwner->id)
+                ->where('action_key', 'ai_studio_generate_image')
+                ->where('feature', 'website-builder.image')
+                ->sum('amount');
+
+            if ($legacyWebsiteImages > 0) {
+                $usedByAction['website_builder_ai_image'] = (int) ($usedByAction['website_builder_ai_image'] ?? 0) + $legacyWebsiteImages;
+            }
         }
 
         $actions = [];
@@ -252,14 +259,23 @@ class WebsiteOverviewMetrics
             if ($planOwner !== null && function_exists('credit_service')) {
                 $cost = max(0, (int) credit_service()->costFor($planOwner, $key));
             } else {
-                $cost = $key === 'website_builder_ai_generate' ? 2 : 1;
+                $cost = match ($key) {
+                    'website_builder_ai_generate' => 2,
+                    'website_builder_ai_prompt_suggest' => 1,
+                    'website_builder_ai_structure_detect' => 1,
+                    'website_builder_ai_image' => 1,
+                    default => 1,
+                };
             }
+
+            $perImage = in_array($key, ['website_builder_ai_image', 'website_builder_ai_edit_image'], true);
 
             $actions[] = [
                 'key' => $key,
                 'label' => $label,
                 'cost' => $cost,
                 'used' => (int) ($usedByAction[$key] ?? 0),
+                'cost_unit' => $perImage ? __('per image') : __('per run'),
             ];
         }
 

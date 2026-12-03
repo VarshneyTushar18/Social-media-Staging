@@ -55,13 +55,17 @@
 
             <x-ui.card class="space-y-3 p-4">
                 <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('AI credit usage') }}</p>
-                <p class="text-xs leading-relaxed" style="color: var(--theme-muted-text-color);">{{ __('Per-run cost from your plan; “Used” is lifetime credits spent on that action.') }}</p>
+                <p class="text-xs leading-relaxed" style="color: var(--theme-muted-text-color);">{{ __('Cost from your plan; “Used” is lifetime credits spent on that action.') }}</p>
                 <ul class="space-y-3">
                     @foreach ($creditActions as $action)
                         <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5" style="border-color: rgba(var(--theme-border-color-rgb), 0.45);">
                             <span class="text-sm font-medium" style="color: var(--theme-header-text-color);">{{ $action['label'] }}</span>
                             <span class="text-xs font-semibold tabular-nums" style="color: var(--theme-muted-text-color);">
-                                {{ __(':cost credits per run · :used used', ['cost' => number_format((int) ($action['cost'] ?? 0)), 'used' => number_format((int) ($action['used'] ?? 0))]) }}
+                                {{ __(':cost credits :unit · :used used', [
+                                    'cost' => number_format((int) ($action['cost'] ?? 0)),
+                                    'unit' => $action['cost_unit'] ?? __('per run'),
+                                    'used' => number_format((int) ($action['used'] ?? 0)),
+                                ]) }}
                             </span>
                         </li>
                     @endforeach

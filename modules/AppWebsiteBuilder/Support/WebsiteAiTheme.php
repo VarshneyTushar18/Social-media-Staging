@@ -15,6 +15,7 @@ class WebsiteAiTheme
             'card_style' => ['bordered', 'flat', 'elevated', 'glass'],
             'cta_style' => ['pill', 'rounded', 'square'],
             'section_rhythm' => ['airy', 'default', 'compact'],
+            'font_pair' => WebsiteFontPairs::allowedIds(),
         ];
     }
 
@@ -22,13 +23,43 @@ class WebsiteAiTheme
      * @param  array<string, mixed>  $fromAi
      * @return array<string, mixed>
      */
-    public static function resolve(array $fromAi, string $userPrompt, string $brandPrimary): array
-    {
+    public static function resolve(
+        array $fromAi,
+        string $userPrompt,
+        string $brandPrimary,
+        string $editInstruction = '',
+        string $varietySeed = '',
+    ): array {
         $userPrompt = trim($userPrompt);
-        $hints = self::inferFromPrompt($userPrompt);
+        $editInstruction = trim($editInstruction);
+        $varietySeed = trim($varietySeed);
+        $hintBlob = $userPrompt;
+
+        if ($editInstruction !== '') {
+            $hintBlob = $hintBlob !== '' ? $hintBlob."\n".$editInstruction : $editInstruction;
+        }
+
+        $userExplicit = WebsiteAiLayout::inferExplicitUserLayoutChoices($userPrompt);
+        $hints = self::inferFromPrompt($hintBlob);
         $theme = ['source' => 'ai'];
 
         foreach (self::allowedOptions() as $key => $allowed) {
+            if ($key === 'font_pair') {
+                $value = strtolower(trim((string) ($fromAi[$key] ?? '')));
+                if ($value !== '' && in_array($value, $allowed, true)) {
+                    $theme[$key] = $value;
+                }
+
+                continue;
+            }
+
+            $fromUser = strtolower(trim((string) ($userExplicit[$key] ?? '')));
+            if ($fromUser !== '' && in_array($fromUser, $allowed, true)) {
+                $theme[$key] = $fromUser;
+
+                continue;
+            }
+
             $value = strtolower(trim((string) ($fromAi[$key] ?? '')));
             if ($value !== '' && in_array($value, $allowed, true)) {
                 $theme[$key] = $value;
@@ -42,7 +73,12 @@ class WebsiteAiTheme
                 continue;
             }
 
-            $theme[$key] = $allowed[self::hashIndex(($userPrompt !== '' ? $userPrompt : $brandPrimary).'|theme|'.$key, count($allowed))];
+            $hashSeed = ($userPrompt !== '' ? $userPrompt : $brandPrimary).'|theme|'.$key;
+            if ($varietySeed !== '') {
+                $hashSeed .= '|'.$varietySeed;
+            }
+
+            $theme[$key] = $allowed[self::hashIndex($hashSeed, count($allowed))];
         }
 
         $secondary = (string) ($fromAi['brand_secondary'] ?? '');
@@ -64,6 +100,7 @@ class WebsiteAiTheme
             'Required "theme" object derived ONLY from the owner brief (never from a template catalog): '.$options.'.',
             'theme.brand_secondary: hex color complementing brand_primary.',
             'Examples: luxury jewellery → surface dark, heading_weight black, card_style glass; kids party → surface warm, cta_style pill, section_rhythm airy; trades → surface light, card_style bordered, heading_weight bold.',
+            WebsitePromptIndustry::promptIndustryGuidance(),
         ]);
     }
 
@@ -73,12 +110,7 @@ class WebsiteAiTheme
      */
     public static function cssVariables(array $theme, string $brandPrimary): array
     {
-        $secondary = (string) ($theme['brand_secondary'] ?? WebsiteLandingAssets::sanitizeHexPublic('', $brandPrimary));
-
-        return [
-            '--lp-brand' => $brandPrimary,
-            '--lp-brand-secondary' => $secondary,
-        ];
+        return WebsiteThemeTokens::cssVariablesFromTheme($theme, $brandPrimary);
     }
 
     /**
@@ -108,7 +140,8 @@ class WebsiteAiTheme
     protected static function inferFromPrompt(string $text): array
     {
         $blob = strtolower($text);
-        $hints = [];
+        $industry = WebsitePromptIndustry::detect($text, '');
+        $hints = $industry !== null ? WebsitePromptIndustry::themeHints($industry) : [];
 
         if (preg_match('/\b(luxury|premium|elegant|exclusive|jewell?ery|night|dark|moody|editorial)\b/', $blob)) {
             $hints['surface'] = 'dark';
@@ -138,11 +171,12 @@ class WebsiteAiTheme
             $hints['cta_style'] = 'rounded';
         }
 
-        if (preg_match('/\b(spa|wellness|calm|yoga|meditation)\b/', $blob)) {
-            $hints['surface'] = 'cool';
-            $hints['card_style'] = 'flat';
-            $hints['section_rhythm'] = 'airy';
-            $hints['cta_style'] = 'pill';
+        if (preg_match('/\b(spa|wellness|calm|yoga|meditation)\b/', $blob)
+            && ! preg_match('/\b(?:medical|clinic|hospital|dental|doctor|physician|healthcare)\b/', $blob)) {
+            $hints['surface'] = $hints['surface'] ?? 'cool';
+            $hints['card_style'] = $hints['card_style'] ?? 'flat';
+            $hints['section_rhythm'] = $hints['section_rhythm'] ?? 'airy';
+            $hints['cta_style'] = $hints['cta_style'] ?? 'pill';
         }
 
         if (preg_match('/\b(trad(es|e)|contractor|plumb|electric|cleaning|industrial)\b/', $blob)) {
@@ -153,7 +187,46 @@ class WebsiteAiTheme
             $hints['section_rhythm'] = 'compact';
         }
 
+        if (preg_match('/\b(blue|navy|teal|cool tone|cool color)\b/', $blob)) {
+            $hints['surface'] = 'cool';
+        }
+
+        if (preg_match('/\b(orange|warm tone|warm color|red theme|earth tone|sunset)\b/', $blob)) {
+            $hints['surface'] = 'warm';
+        }
+
+        if (preg_match('/\b(dark mode|dark theme|dark ui|dark background|black theme|moody)\b/', $blob)) {
+            $hints['surface'] = 'dark';
+            $hints['card_style'] = $hints['card_style'] ?? 'glass';
+        }
+
+        if (preg_match('/\b(light mode|light theme|light background|bright ui)\b/', $blob)) {
+            $hints['surface'] = 'light';
+        }
+
+        if (preg_match('/\b(color pattern|color scheme|colour scheme|palette|whole site color|rebrand color)\b/', $blob)) {
+            $hints['card_style'] = $hints['card_style'] ?? 'elevated';
+            $hints['cta_style'] = $hints['cta_style'] ?? 'pill';
+        }
+
+        if (preg_match('/\b(glass|glassmorphism|frosted)\b/', $blob)) {
+            $hints['card_style'] = 'glass';
+        }
+
+        if (preg_match('/\b(spacious|airy|more whitespace)\b/', $blob)) {
+            $hints['section_rhythm'] = 'airy';
+        }
+
+        if (preg_match('/\b(compact|dense|tight spacing)\b/', $blob)) {
+            $hints['section_rhythm'] = 'compact';
+        }
+
         return $hints;
+    }
+
+    public static function shiftHexPublic(string $hex): string
+    {
+        return self::shiftHex($hex);
     }
 
     protected static function shiftHex(string $hex): string

@@ -22,7 +22,10 @@ class BlogAiImageGenerator
     public function generateForUser(User $user, string $prompt, ?AppFile $parent = null): AppFile
     {
         $provider = (string) $this->options->get('ai_image_provider', 'openai');
-        $model = (string) $this->options->get('ai_image_model', 'gpt-image-1');
+        $model = (string) $this->options->get('ai_image_model', \Modules\AdminAI\Support\AiOpenAiImageModel::DEFAULT_MODEL);
+        if ($provider === 'openai') {
+            $model = \Modules\AdminAI\Support\AiOpenAiImageModel::resolve($model);
+        }
         $startedAt = microtime(true);
 
         try {

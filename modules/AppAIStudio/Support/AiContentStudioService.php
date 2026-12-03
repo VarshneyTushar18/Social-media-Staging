@@ -14,6 +14,7 @@ use Modules\AppCaptions\Models\CaptionLibraryItem;
 use Modules\AppFiles\Models\AppFile;
 use Modules\AppFiles\Support\FileManager;
 use Modules\AppPublishing\Models\PublishingPost;
+use Modules\AppPublishing\Support\PublishingMediaUrlResolver;
 use Modules\AppAIStudio\Models\AIPromptHistory;
 use Modules\AppAIStudio\Models\AIStudioUserSetting;
 use Modules\AppAIStudio\Models\AIStudioWorkspaceSetting;
@@ -23,14 +24,25 @@ use Throwable;
 
 class AiContentStudioService
 {
+    /** @var array<string, mixed> */
+    protected array $lastRequestUsageMetrics = [];
+
     public function __construct(
         protected OptionStore $options,
         protected FileManager $files,
         protected AiImageExportNormalizer $imageExportNormalizer,
     ) {}
 
-    public function generateWorkspaceImage(User $user, string $prompt, string $style = 'product', string $ratio = '1:1'): array
-    {
+    /**
+     * @param  array{action_key?: string, feature?: string, metadata?: array<string, mixed>}  $creditContext
+     */
+    public function generateWorkspaceImage(
+        User $user,
+        string $prompt,
+        string $style = 'product',
+        string $ratio = '1:1',
+        array $creditContext = [],
+    ): array {
         if ((string) $this->options->get('ai_image_status', '1') !== '1') {
             throw new RuntimeException(__('AI image generation is currently disabled.'));
         }
@@ -38,21 +50,37 @@ class AiContentStudioService
         $team = TeamWorkspaceAccess::activeTeam($user);
         $creditUser = $team?->owner ?: $user;
 
-        if ($creditUser->plan && ! $creditUser->hasPlanFeature('ai_studio_image')) {
+        $creditAction = (string) ($creditContext['action_key'] ?? 'ai_studio_generate_image');
+        $creditFeature = (string) ($creditContext['feature'] ?? 'ai-studio.image');
+        $creditMetadata = is_array($creditContext['metadata'] ?? null) ? $creditContext['metadata'] : [];
+        $websiteBuilderImage = str_starts_with($creditFeature, 'website-builder.')
+            || str_starts_with($creditAction, 'website_builder_ai_');
+
+        if ($creditUser->plan && ! $websiteBuilderImage && ! $creditUser->hasPlanFeature('ai_studio_image')) {
             throw new RuntimeException(__('Your current plan does not allow AI image generation.'));
         }
 
         if (function_exists('credit_service')) {
-            credit_service()->ensureCanConsume($creditUser, 'ai_studio_generate_image');
+            credit_service()->ensureCanConsume($creditUser, $creditAction);
         }
 
         $provider = (string) $this->options->get('ai_image_provider', 'openai');
-        $model = (string) $this->options->get('ai_image_model', 'gpt-image-1');
+        $model = (string) $this->options->get('ai_image_model', \Modules\AdminAI\Support\AiOpenAiImageModel::DEFAULT_MODEL);
+        if ($provider === 'openai') {
+            $model = \Modules\AdminAI\Support\AiOpenAiImageModel::resolve($model);
+        }
         $startedAt = microtime(true);
         $workspaceOwner = User::query()->findOrFail(TeamWorkspaceAccess::workspaceOwnerUserId($user));
 
         try {
             $promptConfig = $this->promptConfigForUser($user);
+            if ($websiteBuilderImage) {
+                if (! empty($creditMetadata['website_logo_image'])) {
+                    $promptConfig['website_logo_image'] = true;
+                } else {
+                    $promptConfig['website_landing_image'] = true;
+                }
+            }
 
             $image = match ($provider) {
                 'openai' => $this->generateImageWithOpenAi($prompt, $style, $ratio, $model, $promptConfig),
@@ -71,27 +99,27 @@ class AiContentStudioService
             );
 
             if (function_exists('consume_credits')) {
-                consume_credits($creditUser, 'ai_studio_generate_image', [
-                    'feature' => 'ai-studio.image',
-                    'metadata' => [
+                consume_credits($creditUser, $creditAction, [
+                    'feature' => $creditFeature,
+                    'metadata' => array_merge([
                         'provider' => $provider,
                         'model' => $model,
                         'style' => $style,
                         'ratio' => $ratio,
                         'file_id' => $file->id,
-                    ],
+                    ], $creditMetadata),
                 ]);
             }
 
             if (function_exists('log_ai_usage')) {
-                log_ai_usage([
+                log_ai_usage(array_merge([
                     'provider' => $provider,
                     'capability' => 'image',
                     'model' => $model,
                     'feature' => 'ai-content-studio.image',
                     'status' => 'success',
                     'latency_ms' => (int) round((microtime(true) - $startedAt) * 1000),
-                ]);
+                ], $this->imageUsageMetrics($provider, $model, $ratio)));
             }
 
             return [
@@ -115,6 +143,84 @@ class AiContentStudioService
 
             throw $exception;
         }
+    }
+
+    /**
+     * @param  array{action_key?: string, feature?: string, metadata?: array<string, mixed>}  $creditContext
+     */
+    public function generateOwnedImage(
+        User $user,
+        string $prompt,
+        string $style = 'product',
+        string $ratio = '1:1',
+        array $creditContext = [],
+    ): array {
+        $result = $this->generateWorkspaceImage($user, $prompt, $style, $ratio, $creditContext);
+        $file = $result['file'] ?? null;
+
+        if (! $file instanceof AppFile) {
+            throw new RuntimeException(__('AI image was saved but the file record is missing.'));
+        }
+
+        $url = trim(app(PublishingMediaUrlResolver::class)->publicUrlForFile($file));
+
+        if ($url === '') {
+            throw new RuntimeException(__('AI image was saved but has no public URL.'));
+        }
+
+        return [
+            'url' => $url,
+            'file' => $file,
+            'provider' => (string) ($result['provider'] ?? ''),
+            'model' => (string) ($result['model'] ?? ''),
+            'prompt' => (string) ($result['prompt'] ?? ''),
+        ];
+    }
+
+    /**
+     * @param  list<array{prompt: string, style?: string, ratio?: string}>  $specs
+     * @param  (callable(): void)|null  $onEachGenerated
+     * @param  array{action_key?: string, feature?: string, metadata?: array<string, mixed>}  $creditContext
+     * @return list<string>
+     */
+    public function generateOwnedImagesParallel(
+        User $user,
+        array $specs,
+        ?callable $onEachGenerated = null,
+        array $creditContext = [],
+    ): array {
+        $urls = [];
+
+        foreach ($specs as $spec) {
+            if (! is_array($spec)) {
+                $urls[] = '';
+
+                continue;
+            }
+
+            try {
+                $specCredit = is_array($spec['credit_context'] ?? null)
+                    ? $spec['credit_context']
+                    : $creditContext;
+
+                $generated = $this->generateOwnedImage(
+                    $user,
+                    (string) ($spec['prompt'] ?? ''),
+                    (string) ($spec['style'] ?? 'product'),
+                    (string) ($spec['ratio'] ?? '1:1'),
+                    $specCredit,
+                );
+                $urls[] = trim((string) ($generated['url'] ?? ''));
+            } catch (Throwable) {
+                $urls[] = '';
+            }
+
+            if ($onEachGenerated !== null) {
+                $onEachGenerated();
+            }
+        }
+
+        return $urls;
     }
 
     public function startWorkspaceVideoGeneration(User $user, string $prompt, string $duration = '8', string $format = 'vertical-short'): array
@@ -166,14 +272,14 @@ class AiContentStudioService
             }
 
             if (function_exists('log_ai_usage')) {
-                log_ai_usage([
+                log_ai_usage(array_merge([
                     'provider' => $provider,
                     'capability' => 'video',
                     'model' => $model,
                     'feature' => 'ai-content-studio.video',
                     'status' => 'success',
                     'latency_ms' => (int) round((microtime(true) - $startedAt) * 1000),
-                ]);
+                ], $this->videoUsageMetrics($normalizedDuration)));
             }
 
             return $job;
@@ -229,14 +335,18 @@ class AiContentStudioService
             }
 
             if (function_exists('log_ai_usage')) {
-                log_ai_usage([
+                $usage = ($job['status'] ?? '') === 'completed'
+                    ? $this->videoUsageMetrics((int) ($context['duration'] ?? 5))
+                    : [];
+
+                log_ai_usage(array_merge([
                     'provider' => $provider,
                     'capability' => 'video',
                     'model' => $model,
                     'feature' => 'ai-content-studio.video.refresh',
                     'status' => 'success',
                     'latency_ms' => (int) round((microtime(true) - $startedAt) * 1000),
-                ]);
+                ], $usage));
             }
 
             return $job;
@@ -936,6 +1046,8 @@ class AiContentStudioService
         $startedAt = microtime(true);
 
         try {
+            $this->lastRequestUsageMetrics = [];
+
             $response = match ($provider) {
                 'openai' => $this->requestOpenAi($systemPrompt, $userPrompt, $model),
                 'gemini' => $this->requestGemini($systemPrompt, $userPrompt, $model),
@@ -943,14 +1055,14 @@ class AiContentStudioService
             };
 
             if (function_exists('log_ai_usage')) {
-                log_ai_usage([
+                log_ai_usage(array_merge([
                     'provider' => $provider,
                     'capability' => 'content',
                     'model' => $model,
                     'feature' => $feature,
                     'status' => 'success',
                     'latency_ms' => (int) round((microtime(true) - $startedAt) * 1000),
-                ]);
+                ], $this->lastRequestUsageMetrics));
             }
 
             return $response;
@@ -997,7 +1109,12 @@ class AiContentStudioService
             throw new RuntimeException($this->responseErrorMessage($response, __('AI request failed.')));
         }
 
-        $decoded = json_decode((string) data_get($response->json(), 'choices.0.message.content', ''), true);
+        $body = (array) $response->json();
+        $this->lastRequestUsageMetrics = function_exists('ai_usage_from_openai_chat')
+            ? ai_usage_from_openai_chat($body, $model)
+            : [];
+
+        $decoded = json_decode((string) data_get($body, 'choices.0.message.content', ''), true);
 
         if (! is_array($decoded)) {
             throw new RuntimeException(__('AI returned invalid JSON.'));
@@ -1032,7 +1149,12 @@ class AiContentStudioService
             throw new RuntimeException($this->responseErrorMessage($response, __('AI request failed.')));
         }
 
-        $text = collect((array) data_get($response->json(), 'candidates.0.content.parts', []))
+        $body = (array) $response->json();
+        $this->lastRequestUsageMetrics = function_exists('ai_usage_from_gemini_generate')
+            ? ai_usage_from_gemini_generate($body, $model)
+            : [];
+
+        $text = collect((array) data_get($body, 'candidates.0.content.parts', []))
             ->map(fn ($part) => $this->stringValue(data_get($part, 'text', '')))
             ->filter(fn ($text) => trim($text) !== '')
             ->implode("\n");
@@ -1873,12 +1995,24 @@ class AiContentStudioService
             ], $qualityLines)));
         }
 
-        return trim(implode("\n\n", array_merge([
+        $baseLines = [
             'Create an image that follows the user brief exactly. Do not change the subject or add unrelated social-media mockups, devices, UI screens, banners, logos, labels, or headline text unless the user explicitly asks for them.',
             $styleDirection,
             'Avoid watermarks, UI chrome, collage frames, unreadable text, extra branding, and decorative typography.',
             'If brand rules are provided, reflect them through subject choice, mood, color feel, environment, and composition. Do not add visible brand text unless the user asks for it.',
-        ], $qualityLines)));
+        ];
+
+        if (! empty($config['website_landing_image'])) {
+            $baseLines[] = 'Website landing page rule: produce ONE single photograph only — never a grid, montage, mood board, contact sheet, poster lineup, or multiple embedded pictures.';
+            $baseLines[] = 'Website landing page rule: family-safe professional photography (PG). No nudity, suggestive poses, or violent gore. Sharp focus on one clear subject or environment.';
+        }
+
+        if (! empty($config['website_logo_image'])) {
+            $baseLines[] = 'Website logo mark rule: one simple brand emblem or icon only, centered on white or transparent background with no outer colored square, frame, or badge — vector or flat illustration, not a photograph.';
+            $baseLines[] = 'Website logo mark rule: no readable text, letters, words, watermarks, or typography; abstract symbol only that fits the industry in the brief.';
+        }
+
+        return trim(implode("\n\n", array_merge($baseLines, $qualityLines)));
     }
 
     protected function openAiImageQuality(string $model): ?string
@@ -1897,6 +2031,41 @@ class AiContentStudioService
         }
 
         return null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function imageUsageMetrics(string $provider, string $model, string $ratio): array
+    {
+        if ($provider === 'openai' && function_exists('ai_usage_for_openai_image')) {
+            return ai_usage_for_openai_image(
+                $model,
+                $this->openAiImageSize($ratio, $model),
+                $this->openAiImageQuality($model),
+            );
+        }
+
+        if (class_exists(\Modules\AdminAI\Support\AiUsageMetering::class)) {
+            return \Modules\AdminAI\Support\AiUsageMetering::forMediaUnit($model, 0.04);
+        }
+
+        return ['estimated_cost' => 0.04];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function videoUsageMetrics(int $seconds): array
+    {
+        $seconds = max(1, min(60, $seconds));
+        $cost = round($seconds * 0.1, 6);
+
+        if (class_exists(\Modules\AdminAI\Support\AiUsageMetering::class)) {
+            return \Modules\AdminAI\Support\AiUsageMetering::forMediaUnit('sora', $cost);
+        }
+
+        return ['estimated_cost' => $cost];
     }
 
     protected function openAiImageSize(string $ratio, string $model = ''): string

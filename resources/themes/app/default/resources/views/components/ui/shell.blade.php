@@ -767,7 +767,7 @@
                 </div>
             </div>
 
-            <div class="pointer-events-none fixed inset-x-0 top-2 z-[190] flex max-w-full flex-col gap-3 px-3 sm:left-auto sm:right-6 sm:top-6 sm:w-full sm:max-w-sm sm:px-0">
+            <div class="pointer-events-none fixed inset-x-0 top-2 z-[190] flex max-w-full flex-col gap-3 px-3 sm:left-auto sm:right-6 sm:top-6 sm:w-full sm:max-w-lg sm:px-0">
                 <template x-for="toast in toasts" :key="toast.id">
                     <div
                         x-cloak
@@ -777,7 +777,7 @@
                         x-transition:leave="transform transition ease-in duration-150"
                         x-transition:leave-start="translate-y-0 opacity-100"
                         x-transition:leave-end="translate-y-1 opacity-0"
-                        class="pointer-events-auto w-full overflow-hidden rounded-[1rem] border shadow-[0_24px_60px_-24px_rgba(15,23,42,0.35)] backdrop-blur-xl"
+                        class="pointer-events-auto w-full overflow-x-clip rounded-[1rem] border shadow-[0_24px_60px_-24px_rgba(15,23,42,0.35)] backdrop-blur-xl"
                         :style="toast.type === 'error'
                             ? 'border-color: rgba(248,113,113,0.28); background: color-mix(in srgb, #fff1f2 88%, transparent);'
                             : toast.type === 'warning'
@@ -798,7 +798,7 @@
 
                             <div class="min-w-0 flex-1">
                                 <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);" x-text="toast.title"></p>
-                                <p class="mt-1 text-sm leading-6" style="color: var(--theme-muted-text-color);" x-text="toast.message"></p>
+                                <p class="mt-1 min-w-0 break-all text-sm leading-6 whitespace-pre-line [overflow-wrap:anywhere]" style="color: var(--theme-muted-text-color);" x-text="toast.message"></p>
                             </div>
 
                             <button
