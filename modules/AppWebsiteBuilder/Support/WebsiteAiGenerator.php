@@ -284,6 +284,12 @@ class WebsiteAiGenerator
             throw new RuntimeException(__('OpenAI API key is missing.'));
         }
 
+        $observability = WebsiteGenerationObservability::current();
+        if ($observability !== null) {
+            $observability->incrementShellAiRequest();
+            $observability->incrementSectionAiRequest();
+        }
+
         $verify = is_file(storage_path('ssl/cacert.pem'))
             ? (realpath(storage_path('ssl/cacert.pem')) ?: storage_path('ssl/cacert.pem'))
             : true;

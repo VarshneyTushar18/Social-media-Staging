@@ -113,6 +113,25 @@ final class WebsiteAiStyleCompatibility
             $theme['font_pair'] = $replacement;
         }
 
+        if (WebsiteDesignDiversity::contentHasDiversity($payload)) {
+            $mood = WebsiteTypographyMood::sanitizeMood(
+                (string) data_get($payload, 'design_intent.typography_mood', ''),
+            );
+            if ($mood !== '') {
+                $currentPair = WebsiteFontPairs::sanitizeId((string) ($theme['font_pair'] ?? ''));
+                $harmonized = WebsiteTypographyMood::harmonizeFontPair(
+                    $mood,
+                    $currentPair,
+                    $allowedFonts,
+                    $varietySeed,
+                );
+                if ($harmonized !== '' && $harmonized !== $currentPair) {
+                    $fixes[] = 'typography_mood:'.$mood.':font_pair:'.$currentPair.'->'.$harmonized;
+                    $theme['font_pair'] = $harmonized;
+                }
+            }
+        }
+
         if ($fixes !== []) {
             $theme['style_fixes'] = array_values($fixes);
             $payload['theme'] = $theme;

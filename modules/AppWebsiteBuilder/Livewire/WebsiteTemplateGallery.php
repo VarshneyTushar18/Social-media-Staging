@@ -8,6 +8,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteCreator;
+use Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteTemplateGalleryCatalog;
 use Modules\AppWebsiteBuilder\Support\WebsiteTemplates;
 use Throwable;
@@ -176,11 +177,10 @@ class WebsiteTemplateGallery extends Component
 
     protected function guardWebsiteAgent(): void
     {
-        $onboarding = app(AgencyOnboarding::class);
         $user = auth()->user();
 
-        abort_unless($user && $onboarding->isComplete($user), 403);
-        abort_unless(in_array('website', $onboarding->enabledAgentsForProject($user), true), 403);
+        WebsiteTeamAccess::ensureWebsiteWorkspaceIsReady($user);
+        abort_unless(WebsiteTeamAccess::canAccessFeature($user, 'templates'), 403);
     }
 
     protected function resolvedSiteType(): string

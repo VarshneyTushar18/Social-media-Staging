@@ -45,7 +45,7 @@ class AgentCatalog
      */
     public static function mainHubSidebarSections(): array
     {
-        return array_merge(['agents'], self::sharedHelpDeskSidebarSections());
+        return array_merge(['agents', 'collaboration'], self::sharedHelpDeskSidebarSections());
     }
 
     /**

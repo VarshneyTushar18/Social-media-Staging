@@ -14,12 +14,16 @@ class Team extends Model
         'description',
         'owner_user_id',
         'enabled_modules',
+        'enabled_agents',
+        'enabled_agent_features',
     ];
 
     protected function casts(): array
     {
         return [
             'enabled_modules' => 'array',
+            'enabled_agents' => 'array',
+            'enabled_agent_features' => 'array',
         ];
     }
 

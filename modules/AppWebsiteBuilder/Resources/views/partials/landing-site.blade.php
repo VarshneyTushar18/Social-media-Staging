@@ -174,6 +174,14 @@
     $contentForCss = $content;
     $contentForCss['theme'] = $themeForCss;
     $themeCssVars = \Modules\AppWebsiteBuilder\Support\WebsiteThemeTokens::cssVariablesForContent($contentForCss);
+    $designDiversityRenderPre = $isPromptSite
+        && \Modules\AppWebsiteBuilder\Support\WebsiteCompositionRender::shouldRenderDiversity($content, $isPromptSite);
+    if ($designDiversityRenderPre) {
+        $themeCssVars = array_merge(
+            $themeCssVars,
+            \Modules\AppWebsiteBuilder\Support\WebsiteCompositionRender::typographyCssVariables($content, $isPromptSite),
+        );
+    }
 
     $designV2 = (int) data_get($content, 'design_version', 0) === 2;
     $designPhase3 = $designPhase3 ?? \Modules\AppWebsiteBuilder\Support\WebsiteDesignPhase3::contentHasPhase3($content);
@@ -195,11 +203,21 @@
         $visualSkin = 'modern';
     }
 
+    $compositionModifierClasses = $isPromptSite
+        ? \Modules\AppWebsiteBuilder\Support\WebsiteCompositionRender::modifierBodyClasses($content, $isPromptSite)
+        : [];
+    $heroComposition = $isPromptSite
+        ? \Modules\AppWebsiteBuilder\Support\WebsiteCompositionRender::effectiveHeroStructure($content, $layout)
+        : (string) ($layout['hero'] ?? 'split');
+    $designDiversityRender = $isPromptSite
+        && \Modules\AppWebsiteBuilder\Support\WebsiteCompositionRender::shouldRenderDiversity($content, $isPromptSite);
+
     $landingClasses = trim(
         'lp-landing min-h-full text-slate-900 lp-tpl-'
         .str_replace(['_', '.'], '-', $templateKey)
         .' lp-skin-'.$visualSkin
         .' '.implode(' ', $themeClasses)
+        .' '.implode(' ', $compositionModifierClasses)
         .($designV2 ? ' lp-v2' : '')
         .($embedCardMode ? ' lp-embed-card' : '')
     );
@@ -330,6 +348,10 @@
     @include('appwebsitebuilder::partials.landing.section-composition-styles')
     @include('appwebsitebuilder::partials.landing.prompt-skin-consistency')
 @endif
+@if ($designDiversityRender ?? false)
+    @include('appwebsitebuilder::partials.landing.v2-composition-diversity-styles')
+    @include('appwebsitebuilder::partials.landing.v2-typography-mood-styles')
+@endif
 @if ($designV2)
     @include('appwebsitebuilder::partials.landing.v2-base-styles')
     @include('appwebsitebuilder::partials.landing.v2-card-styles')
@@ -348,7 +370,10 @@
         x-on:keydown.escape.window="mobileNav = false"
     @endunless
 >
-    @include('appwebsitebuilder::partials.landing.nav', ['useStandardNav' => ! $isPromptSite])
+    @include('appwebsitebuilder::partials.landing.nav', [
+        'useStandardNav' => ! $isPromptSite,
+        'showHero' => $showHero,
+    ])
 
     @if ($showHero)
         @include('appwebsitebuilder::partials.landing.hero')

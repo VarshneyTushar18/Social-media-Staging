@@ -1008,6 +1008,35 @@ class AiContentStudioService
         ];
     }
 
+    public function generateOnboardingProjectRequirements(string $industry, string $industryLabel = ''): array
+    {
+        $industry = trim($industry);
+
+        if ($industry === '') {
+            throw new RuntimeException(__('Industry is required to suggest goals.'));
+        }
+
+        if ((string) $this->options->get('ai_content_status', '1') !== '1') {
+            throw new RuntimeException(__('AI content generation is currently disabled.'));
+        }
+
+        $industryLabel = trim($industryLabel) !== '' ? trim($industryLabel) : $industry;
+
+        return $this->requestJson(
+            feature: 'agency-onboarding.project-requirements',
+            systemPrompt: 'You help agencies onboard marketing clients. Return valid JSON only. Do not use markdown.',
+            userPrompt: trim(implode("\n\n", [
+                'Suggest onboarding fields for a client project workspace.',
+                'Return JSON with exactly two string keys: goals, target_audience.',
+                'goals: 2-4 sentences describing realistic marketing and growth goals typical for this industry (max 1200 characters).',
+                'target_audience: 1-2 sentences describing the primary customer persona for this industry (max 450 characters).',
+                'Base suggestions only on the industry. Do not invent a specific company name, URL, or brand.',
+                'Write in clear English.',
+                'Industry: '.$industryLabel,
+            ])),
+        );
+    }
+
     public function generateLinkBioDraft(string $brief, array $config = []): array
     {
         $brief = trim($brief);

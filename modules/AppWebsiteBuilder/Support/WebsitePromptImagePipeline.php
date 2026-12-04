@@ -329,6 +329,11 @@ class WebsitePromptImagePipeline
 
         $totalSlots = count($slots);
 
+        $observability = WebsiteGenerationObservability::current();
+        $imagePhaseStarted = microtime(true);
+        $imageApiRequests = 0;
+        $imageFailCount = 0;
+
         /** @var array<string, true> $usedKeys */
         $usedKeys = [];
         $generated = 0;
@@ -338,6 +343,10 @@ class WebsitePromptImagePipeline
         $creditExhausted = false;
 
         foreach (array_chunk($slots, self::PARALLEL_IMAGE_BATCH) as $batch) {
+            $batchStarted = microtime(true);
+            $batchSuccess = 0;
+            $batchFail = 0;
+
             if ($creditExhausted) {
                 break;
             }
@@ -371,6 +380,7 @@ class WebsitePromptImagePipeline
             $parallelFailed = false;
 
             try {
+                $imageApiRequests++;
                 $urls = $studio->generateOwnedImagesParallel(
                     $owner,
                     $batchSpecs,
@@ -414,12 +424,17 @@ class WebsitePromptImagePipeline
                     );
                     if ($applied) {
                         $generated++;
+                        $batchSuccess++;
+                    } else {
+                        $batchFail++;
+                        $imageFailCount++;
                     }
 
                     continue;
                 }
 
                 if ($initialUrl === '') {
+                    $imageApiRequests++;
                     $applied = self::applyImageSlotUrl(
                         $studio,
                         $owner,
@@ -433,6 +448,10 @@ class WebsitePromptImagePipeline
                     );
                     if ($applied) {
                         $generated++;
+                        $batchSuccess++;
+                    } else {
+                        $batchFail++;
+                        $imageFailCount++;
                     }
 
                     continue;
@@ -452,8 +471,19 @@ class WebsitePromptImagePipeline
 
                 if ($applied) {
                     $content = WebsitePromptImageBudget::refreshBudgetMetadata($content);
+                    $batchSuccess++;
+                } else {
+                    $batchFail++;
+                    $imageFailCount++;
                 }
             }
+
+            $observability?->recordImageBatchFinished(
+                count($batch),
+                microtime(true) - $batchStarted,
+                $batchSuccess,
+                $batchFail,
+            );
         }
 
         $content = WebsitePromptImageBudget::refreshBudgetMetadata($content);
@@ -503,6 +533,16 @@ class WebsitePromptImagePipeline
         }
 
         $content = WebsitePromptImageBudget::refreshBudgetMetadata($content);
+
+        $observability?->recordImagesFinished([
+            'duration_ms' => (microtime(true) - $imagePhaseStarted) * 1000,
+            'slots_selected' => $totalSlots,
+            'image_requests' => $imageApiRequests,
+            'success_count' => $generated,
+            'fail_count' => max(0, $totalSlots - $generated),
+            'batch_count' => $observability?->imageBatchCount() ?? (int) ceil($totalSlots / max(1, self::PARALLEL_IMAGE_BATCH)),
+            'async_job_dispatched' => $observability?->imageAsyncJobDispatched(),
+        ]);
 
         return $content;
     }

@@ -33,6 +33,12 @@ class OnboardingSetup extends Component
         $user = auth()->user();
         abort_unless($user !== null && $onboarding->hasPortalProjectOnboardingAccess($user), 403);
 
+        if ($onboarding->isAddingAdditionalProject()) {
+            $this->redirectRoute('portal.onboarding.project', navigate: false);
+
+            return;
+        }
+
         if ($user && ! $user->isSuperAdmin() && ! $onboarding->hasChosenOnboardingPlan($user)) {
             $this->redirectRoute('portal.onboarding.plan', navigate: false);
 
@@ -92,6 +98,10 @@ class OnboardingSetup extends Component
             'monthly_budget' => $this->monthly_budget,
             'brand_tone' => $this->brand_tone,
             'selectedAgents' => $this->selectedAgents,
+            'goalsAiSuggested' => (bool) session('agency_onboarding_goals_ai_suggested', false)
+                && trim($this->goals) !== '',
+            'targetAudienceAiSuggested' => (bool) session('agency_onboarding_audience_ai_suggested', false)
+                && trim($this->target_audience) !== '',
         ]);
     }
 }

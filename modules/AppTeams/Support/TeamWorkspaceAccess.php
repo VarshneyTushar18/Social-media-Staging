@@ -203,6 +203,79 @@ class TeamWorkspaceAccess
         return self::$workspaceOwnerCache[$cacheKey] = (int) $user->id;
     }
 
+    /**
+     * @return list<string>|null
+     */
+    public static function storedEnabledAgents(?Team $team): ?array
+    {
+        if (! $team) {
+            return null;
+        }
+
+        $agents = $team->enabled_agents;
+
+        if (! is_array($agents)) {
+            return null;
+        }
+
+        return collect($agents)
+            ->filter(fn ($agent) => is_scalar($agent) && (string) $agent !== '')
+            ->map(fn ($agent) => (string) $agent)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    public static function storedEnabledAgentFeatures(?Team $team): ?array
+    {
+        if (! $team) {
+            return null;
+        }
+
+        $features = $team->enabled_agent_features;
+
+        if (! is_array($features)) {
+            return null;
+        }
+
+        return collect($features)
+            ->filter(fn ($feature) => is_scalar($feature) && (string) $feature !== '')
+            ->map(fn ($feature) => (string) $feature)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public static function teamForAgentScope(?User $user): ?Team
+    {
+        if (! $user) {
+            return null;
+        }
+
+        $team = self::activeTeam($user);
+
+        if ($team) {
+            return $team;
+        }
+
+        $teamId = self::currentTeamId($user);
+
+        if (! $teamId) {
+            return null;
+        }
+
+        return Team::query()
+            ->whereKey($teamId)
+            ->where(function ($query) use ($user) {
+                $query->where('owner_user_id', $user->id)
+                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
+            })
+            ->first();
+    }
+
     public static function enabledModules(?Team $team): array
     {
         $modules = $team?->enabled_modules;

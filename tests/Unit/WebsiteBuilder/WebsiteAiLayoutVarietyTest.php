@@ -93,6 +93,7 @@ test('isComplete accepts full layout including skin', function () {
 test('nav partial renders dark variant classes for prompt layout', function () {
     $html = View::make('appwebsitebuilder::partials.landing.nav', [
         'layout' => ['nav' => 'dark'],
+        'isPromptSite' => true,
         'useStandardNav' => false,
         'navLinks' => [['href' => '#home', 'label' => 'Home']],
         'siteName' => 'Acme',
@@ -102,7 +103,65 @@ test('nav partial renders dark variant classes for prompt layout', function () {
         'navCtaHref' => '#contact',
     ])->render();
 
-    expect($html)->toContain('lp-site-nav--dark');
+    expect($html)->toContain('lp-site-nav--dark')
+        ->and($html)->toContain('lp-nav-layout-classic');
+});
+
+test('nav centered logo splits links around brand on prompt sites', function () {
+    $html = View::make('appwebsitebuilder::partials.landing.nav', [
+        'layout' => ['nav' => 'centered-logo'],
+        'isPromptSite' => true,
+        'useStandardNav' => false,
+        'navLinks' => [
+            ['href' => '#about', 'label' => 'About'],
+            ['href' => '#services', 'label' => 'Services'],
+            ['href' => '#faq', 'label' => 'FAQ'],
+        ],
+        'siteName' => 'Studio',
+        'siteLogoUrl' => '',
+        'brand' => '#2563eb',
+        'navCta' => 'Contact',
+        'navCtaHref' => '#contact',
+    ])->render();
+
+    expect($html)->toContain('lp-nav-layout-centered-logo')
+        ->and($html)->toContain('lp-nav-centered-links-left')
+        ->and($html)->toContain('lp-nav-centered-links-right');
+});
+
+test('nav overlay uses absolute chrome when hero is shown', function () {
+    $html = View::make('appwebsitebuilder::partials.landing.nav', [
+        'layout' => ['nav' => 'overlay-hero'],
+        'isPromptSite' => true,
+        'useStandardNav' => false,
+        'showHero' => true,
+        'navLinks' => [['href' => '#home', 'label' => 'Home']],
+        'siteName' => 'Immersive',
+        'siteLogoUrl' => '',
+        'brand' => '#2563eb',
+        'navCta' => 'Start',
+        'navCtaHref' => '#contact',
+    ])->render();
+
+    expect($html)->toContain('lp-nav-layout-overlay-hero')
+        ->and($html)->toContain('lp-nav-overlay-on-hero')
+        ->and($html)->toContain('absolute inset-x-0 top-0');
+});
+
+test('nav overlay falls back to sticky bar without hero', function () {
+    $html = View::make('appwebsitebuilder::partials.landing.nav', [
+        'layout' => ['nav' => 'overlay-hero'],
+        'isPromptSite' => true,
+        'useStandardNav' => false,
+        'showHero' => false,
+        'navLinks' => [],
+        'siteName' => 'Inner',
+        'siteLogoUrl' => '',
+        'brand' => '#2563eb',
+    ])->render();
+
+    expect($html)->toContain('sticky top-0')
+        ->and($html)->not->toContain('lp-nav-overlay-on-hero');
 });
 
 test('nav partial uses standard nav only when useStandardNav is true', function () {

@@ -8,6 +8,7 @@ use Modules\AdminPlans\Models\AdminPlan;
 use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Models\AgencyProject;
 use Modules\AppPayments\Support\UserPlanTransitionService;
+use Modules\AppTeams\Support\TeamWorkspaceAccess;
 
 class AgencyOnboarding
 {
@@ -263,6 +264,8 @@ class AgencyOnboarding
             'portal.packages.*',
             'portal.invoices',
             'portal.invoices.*',
+            'portal.teams',
+            'portal.teams.*',
         ];
     }
 
@@ -715,6 +718,14 @@ class AgencyOnboarding
      */
     public function enabledAgentsForProject(User $user): array
     {
+        return $this->applyTeamAgentFilter($user, $this->projectEnabledAgents($user));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function projectEnabledAgents(User $user): array
+    {
         if ($user->isSuperAdmin()) {
             $this->ensureSuperAdminWorkspace($user);
         }
@@ -728,6 +739,31 @@ class AgencyOnboarding
         $enabled = array_values(array_filter((array) $project->enabled_agents));
 
         return $enabled !== [] ? $enabled : ['social'];
+    }
+
+    /**
+     * @param  list<string>  $projectAgents
+     * @return list<string>
+     */
+    protected function applyTeamAgentFilter(User $user, array $projectAgents): array
+    {
+        $team = TeamWorkspaceAccess::teamForAgentScope($user);
+
+        if (! $team) {
+            return $projectAgents;
+        }
+
+        $teamAgents = TeamWorkspaceAccess::storedEnabledAgents($team);
+
+        if ($teamAgents === null) {
+            return $projectAgents;
+        }
+
+        if ($teamAgents === []) {
+            return [];
+        }
+
+        return array_values(array_intersect($projectAgents, $teamAgents));
     }
 
     /**
@@ -953,6 +989,63 @@ class AgencyOnboarding
     }
 
     /**
+     * @param  list<string>|null  $selectedAgents
+     */
+    public function finalizeAdditionalProject(User $user, AgencyProject $project, ?array $selectedAgents = null): AgencyProject
+    {
+        $template = $this->latestCompletedProject($user);
+        $validKeys = array_keys(AgentCatalog::all());
+
+        if (is_array($selectedAgents) && $selectedAgents !== []) {
+            $selected = array_values(array_unique(array_intersect($selectedAgents, $validKeys)));
+        } else {
+            $selected = is_array($template?->enabled_agents) ? $template->enabled_agents : $validKeys;
+            $selected = array_values(array_unique(array_intersect($selected, $validKeys)));
+        }
+
+        if ($selected === []) {
+            $selected = $validKeys;
+        }
+
+        $max = $this->maxSelectableAgents($user);
+
+        if (count($selected) > $max) {
+            $selected = array_slice($selected, 0, $max);
+        }
+
+        if ($selected === []) {
+            $selected = array_slice($validKeys, 0, 1);
+        }
+
+        $activeAgent = in_array('social', $selected, true) ? 'social' : (string) $selected[0];
+
+        $project->forceFill([
+            'goals' => (string) ($project->goals ?: $template?->goals ?: ''),
+            'target_audience' => (string) ($project->target_audience ?: $template?->target_audience ?: ''),
+            'monthly_budget' => (string) ($template?->monthly_budget ?? '1k_5k'),
+            'brand_tone' => (string) ($template?->brand_tone ?? 'friendly'),
+            'enabled_agents' => $selected,
+            'active_agent' => $activeAgent,
+            'setup_completed_at' => now(),
+        ])->save();
+
+        $project = $project->fresh() ?? $project;
+
+        $this->setActiveProject($user, $project);
+
+        session()->forget([
+            'agency_onboarding_project_ready',
+            'agency_onboarding_project_draft',
+            'agency_onboarding_goals_ai_suggested',
+            'agency_onboarding_audience_ai_suggested',
+        ]);
+
+        $this->clearAddingAdditionalProject();
+
+        return $project;
+    }
+
+    /**
      * @return array{variant: 'full'|'additional', current: int}
      */
     public function stepperForPage(User $user, string $page): array
@@ -960,10 +1053,7 @@ class AgencyOnboarding
         if ($this->isAddingAdditionalProject()) {
             return [
                 'variant' => 'additional',
-                'current' => match ($page) {
-                    'setup' => 2,
-                    default => 1,
-                },
+                'current' => 1,
             ];
         }
 
@@ -1068,6 +1158,7 @@ class AgencyOnboarding
             'portal.onboarding.setup.store',
             'portal.onboarding.setup',
             'portal.projects.switch',
+            'portal.projects.update',
             'portal.projects.create',
             'portal.projects.create.cancel',
             'portal.packages',

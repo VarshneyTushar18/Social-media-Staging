@@ -7,6 +7,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 
 #[Layout('appagencyonboarding::layouts.portal-shell')]
 #[Title('Add a project')]
@@ -72,12 +73,24 @@ class OnboardingProject extends Component
             ? $onboarding->stepperForPage($user, 'project')
             : ['variant' => 'full', 'current' => 2];
 
+        $addingAdditionalProject = $user !== null && $onboarding->isAddingAdditionalProject();
+        $agents = AgentCatalog::all();
+        $maxAgents = $user !== null ? $onboarding->maxSelectableAgents($user) : count($agents);
+        $defaultSelectedAgents = $addingAdditionalProject
+            ? $onboarding->defaultSetupSelectedAgents()
+            : [];
+
         return view('appagencyonboarding::livewire.onboarding-project', [
             'currentStep' => $stepper['current'],
             'stepperVariant' => $stepper['variant'],
+            'hideStepper' => $addingAdditionalProject,
+            'addingAdditionalProject' => $addingAdditionalProject,
             'projectStepBackUrl' => $user !== null ? $onboarding->projectStepBackUrl($user) : route('portal.onboarding.plan'),
             'industries' => $industries,
             'planName' => $user?->plan?->name ?? __('No plan'),
+            'agents' => $agents,
+            'maxAgents' => $maxAgents,
+            'defaultSelectedAgents' => $defaultSelectedAgents,
         ]);
     }
 }

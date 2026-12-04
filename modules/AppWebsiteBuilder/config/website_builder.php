@@ -49,6 +49,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Design diversity (AI design_intent, compositions, AI-first layout)
+    |--------------------------------------------------------------------------
+    |
+    | When true, new v2 sites get design_diversity = true, expanded shell JSON,
+    | stored design_intent / compositions / design_fingerprint, and layout
+    | resolution that prefers valid AI values over prompt-inferred hashes.
+    |
+    */
+    'design_diversity' => filter_var(env('WEBSITE_BUILDER_DESIGN_DIVERSITY', false), FILTER_VALIDATE_BOOLEAN),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Generation observability (structured timing logs)
+    |--------------------------------------------------------------------------
+    */
+    'generation_observability' => filter_var(env('WEBSITE_BUILDER_GENERATION_OBSERVABILITY', true), FILTER_VALIDATE_BOOLEAN),
+
+    /*
+    |--------------------------------------------------------------------------
     | Allowed content languages for new phase 5 sites
     |--------------------------------------------------------------------------
     |

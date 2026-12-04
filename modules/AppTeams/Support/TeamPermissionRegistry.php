@@ -136,6 +136,17 @@ class TeamPermissionRegistry
         return static::$permissions[$permissionKey]['module'] ?? null;
     }
 
+    public static function moduleHasPermissions(string $moduleKey): bool
+    {
+        foreach (static::$permissions as $permission) {
+            if ((string) ($permission['module'] ?? '') === $moduleKey) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     protected static function permissionAvailable(array $permission, ?array $enabledModules = null): bool
     {
         $moduleKey = $permission['module'] ?? null;
