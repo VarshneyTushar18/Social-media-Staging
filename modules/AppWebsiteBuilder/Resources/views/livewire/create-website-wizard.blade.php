@@ -11,7 +11,7 @@
         :title="match (true) {
             $step === 1 => __('How do you want to create your website?'),
             $step === 2 && $buildPath === 'template' => __('What type of website do you want to create?'),
-            $step === 3 && $buildPath === 'template' => __('Choose a template'),
+            $step === 3 && $buildPath === 'template' => __('Pick a template'),
             $step === $aiStepSiteName && $buildPath === 'ai' => __('Site name'),
             $step === $aiStepLogo && $buildPath === 'ai' => __('Site logo'),
             $step === $aiStepDescribe && $buildPath === 'ai' => __('Describe your site'),
@@ -21,7 +21,7 @@
         :description="match (true) {
             $step === 1 => __('Start with AI and your own prompt, or pick a designer template.'),
             $step === 2 && $buildPath === 'template' => __('Enter your business or site type. We will tailor templates to match.'),
-            $step === 3 && $buildPath === 'template' => __('Pick a layout. We will fill it with copy for your business type.'),
+            $step === 3 && $buildPath === 'template' => __('Pick a layout. You can change colors, text and images in the editor.'),
             $step === $aiStepSiteName && $buildPath === 'ai' => __('This name appears in the header, footer, and browser tab.'),
             $step === $aiStepLogo && $buildPath === 'ai' => __('Generate a logo with AI or upload your own. You can skip and add one later.'),
             $step === $aiStepDescribe && $buildPath === 'ai' => __('Tell AI about your business. Use AI prompt to expand a short idea.'),
@@ -31,112 +31,14 @@
     />
 
     @if ($step === 3 && $buildPath === 'template')
-        <div class="relative w-full min-w-0">
-            <div class="mb-3 flex flex-wrap items-center justify-end gap-3">
-                <button
-                    type="button"
-                    wire:click="backToTypeStep"
-                    class="text-sm font-medium transition hover:opacity-80"
-                    style="color: var(--theme-muted-text-color);"
-                    @disabled($isCreatingFromTemplate)
-                >
-                    <i class="fa-solid fa-arrow-left mr-1 text-xs"></i>
-                    {{ __('Back to website type') }}
-                </button>
-            </div>
-
-            <x-ui.card padding="none" class="w-full p-4 sm:p-5 lg:p-6">
-                @include('appwebsitebuilder::partials.create-website-progress', ['step' => $step, 'buildPath' => $buildPath])
-
-                @if ($siteType !== '')
-                    <div class="mt-2 space-y-1">
-                        <p class="text-sm" style="color: var(--theme-muted-text-color);">
-                            {{ __('Creating:') }}
-                            <span class="font-semibold" style="color: var(--theme-header-text-color);">{{ $siteType }}</span>
-                        </p>
-                        @if ($templates !== [])
-                            <p class="text-xs" style="color: var(--theme-muted-text-color);">
-                                {{ __('Templates below are chosen for this website type.') }}
-                            </p>
-                        @endif
-                    </div>
-                @endif
-
-                @error('generate')
-                    <x-ui.alert class="mt-4" variant="danger" :description="$message" inline />
-                @enderror
-
-                @if ($isCreatingFromTemplate)
-                    <x-ui.alert
-                        class="mt-4"
-                        variant="info"
-                        :description="__('Building your website from the template…')"
-                        inline
-                    />
-                @endif
-
-                @if ($templates === [])
-                    <x-ui.alert
-                        class="mt-6"
-                        variant="warning"
-                        :description="__('Templates not available. Pick an example below.')"
-                        inline
-                    />
-                @else
-                <div
-                    class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-                    wire:key="wizard-template-grid-{{ md5($siteType) }}"
-                    x-data
-                    x-init="$nextTick(() => requestAnimationFrame(() => window.TemplateCardPreview?.scheduleBoot?.(true)))"
-                >
-                    @foreach ($templates as $template)
-                        @php
-                            $cardEmbedUrl = route('portal.agents.website.templates.card-preview', [
-                                'templateId' => $template['id'],
-                                'card' => 1,
-                                'type' => $siteType,
-                            ]);
-                        @endphp
-                        <article
-                            wire:key="wizard-template-{{ $template['id'] }}"
-                            class="flex h-full flex-col overflow-hidden rounded-[var(--theme-card-radius,0.875rem)] border shadow-sm transition hover:-translate-y-px hover:shadow-md"
-                            style="border-color: var(--theme-border-color); background: var(--theme-surface-overlay);"
-                        >
-                            <div
-                                class="relative h-[min(70vh,720px)] w-full shrink-0 overflow-hidden border-b sm:h-[min(62vh,680px)] lg:h-[min(58vh,640px)]"
-                                style="border-color: var(--theme-border-color); background: rgba(var(--theme-border-color-rgb), 0.08);"
-                                data-tc-fit="page"
-                            >
-                                @include('appwebsitebuilder::partials.template-card-embed-preview', [
-                                    'embedUrl' => $cardEmbedUrl,
-                                    'priority' => true,
-                                    'class' => 'absolute inset-0 h-full w-full',
-                                ])
-                            </div>
-                            <div class="flex flex-1 flex-col gap-2.5 p-3.5 sm:p-4">
-                                <p class="font-semibold" style="color: var(--theme-header-text-color);">{{ $template['name'] }}</p>
-                                <p class="text-sm leading-relaxed" style="color: var(--theme-muted-text-color);">{{ $template['description'] }}</p>
-                                @php
-                                    $selectTemplateTarget = 'selectTemplate('.json_encode($template['id']).')';
-                                @endphp
-                                <x-ui.button
-                                    type="button"
-                                    class="mt-auto w-full justify-center sm:w-fit"
-                                    wire:click="selectTemplate({{ json_encode($template['id']) }})"
-                                    wire:loading.attr="disabled"
-                                    wire:target="{{ $selectTemplateTarget }}"
-                                    :disabled="$isCreatingFromTemplate && $creatingTemplateId !== $template['id']"
-                                >
-                                    <span wire:loading.remove wire:target="{{ $selectTemplateTarget }}">{{ __('Use this template') }}</span>
-                                    <span wire:loading wire:target="{{ $selectTemplateTarget }}">{{ __('Creating…') }}</span>
-                                </x-ui.button>
-                            </div>
-                        </article>
-                    @endforeach
-                </div>
-                @endif
-            </x-ui.card>
-        </div>
+        @include('appwebsitebuilder::partials.create-website-template-step', [
+            'templates' => $templates,
+            'siteType' => $siteType,
+            'step' => $step,
+            'buildPath' => $buildPath,
+            'isCreatingFromTemplate' => $isCreatingFromTemplate,
+            'creatingTemplateId' => $creatingTemplateId,
+        ])
     @else
         <div class="mx-auto w-full max-w-3xl">
             <x-ui.card padding="none" class="wizard-main-card p-4 sm:p-5 lg:p-6">
@@ -217,46 +119,28 @@
                         </x-ui.button>
                     </div>
                 @elseif ($step === 2 && $buildPath === 'template')
-                    <form
-                        wire:submit="continueFromType"
-                        class="mt-4 space-y-4"
-                        wire:loading.class="pointer-events-none"
-                        wire:target="continueFromType"
-                    >
-                        <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-                            <div class="min-w-0 flex-1">
-                                <x-ui.input
-                                    wire:model="siteType"
-                                    wire:loading.attr="readonly"
-                                    wire:target="continueFromType"
-                                    :label="__('Website type')"
-                                    placeholder="{{ __('e.g. E-commerce Store') }}"
-                                    autocomplete="off"
-                                />
-                            </div>
-                            <x-ui.button
-                                type="submit"
-                                class="h-11 shrink-0 justify-center px-8 sm:min-w-[8.5rem]"
-                                wire:loading.attr="disabled"
-                                wire:target="continueFromType"
-                            >
-                                <span wire:loading.remove wire:target="continueFromType">{{ __('Continue') }}</span>
-                                <span wire:loading wire:target="continueFromType">{{ __('Checking…') }}</span>
-                            </x-ui.button>
-                        </div>
+                    <div class="mt-4 space-y-4">
+                        <x-ui.input
+                            wire:model.live.debounce.300ms="siteType"
+                            :label="__('Website type')"
+                            placeholder="{{ __('e.g. E-commerce Store') }}"
+                            autocomplete="off"
+                        />
                         @error('siteType')
                             <x-ui.alert variant="warning" :description="$message" inline />
                         @enderror
 
                         <div>
                             <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Examples') }}</p>
-                            <p class="mt-1 text-xs" style="color: var(--theme-muted-text-color);">{{ __('Pick one to fill the field above.') }}</p>
+                            <p class="mt-1 text-xs" style="color: var(--theme-muted-text-color);">{{ __('Pick one to continue to templates.') }}</p>
                             <ul class="mt-3 flex flex-wrap gap-2">
                                 @foreach ($examples as $example)
                                     <li>
                                         <button
                                             type="button"
-                                            wire:click="$set('siteType', {{ json_encode($example) }})"
+                                            wire:click="selectSiteTypeExample({{ json_encode($example) }})"
+                                            wire:loading.attr="disabled"
+                                            wire:target="selectSiteTypeExample"
                                             class="rounded-full border px-3.5 py-1.5 text-sm font-medium transition hover:-translate-y-px hover:shadow-sm"
                                             style="border-color: var(--theme-border-color); background-color: var(--theme-button-soft-bg); color: var(--theme-button-soft-text);"
                                         >
@@ -266,7 +150,7 @@
                                 @endforeach
                             </ul>
                         </div>
-                    </form>
+                    </div>
 
                     <div class="mt-4 flex justify-start border-t pt-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
                         <button

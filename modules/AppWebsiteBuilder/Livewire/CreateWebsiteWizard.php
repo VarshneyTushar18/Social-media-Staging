@@ -643,14 +643,16 @@ class CreateWebsiteWizard extends Component
 
         $this->step = 3;
         $this->resetErrorBag('generate');
+        $this->bootTemplateCardPreviews();
+    }
 
-        $this->js(<<<'JS'
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    window.TemplateCardPreview?.scheduleBoot?.(true);
-                });
-            });
-        JS);
+    public function selectSiteTypeExample(string $example): void
+    {
+        abort_unless($this->buildPath === 'template', 403);
+
+        $this->siteType = trim($example);
+        $this->resetErrorBag('siteType');
+        $this->syncTemplateWizardStep();
     }
 
     public function backToTypeStep(): void
@@ -662,6 +664,40 @@ class CreateWebsiteWizard extends Component
     public function updatedSiteType(): void
     {
         $this->resetErrorBag('siteType');
+        $this->syncTemplateWizardStep();
+    }
+
+    protected function syncTemplateWizardStep(): void
+    {
+        if ($this->buildPath !== 'template') {
+            return;
+        }
+
+        $type = trim($this->siteType);
+
+        if ($type !== ''
+            && WebsiteTemplates::supportsTemplateCatalog($type)
+            && WebsiteTemplates::catalogFor($type) !== []) {
+            $this->step = 3;
+            $this->bootTemplateCardPreviews();
+
+            return;
+        }
+
+        if ($this->step === 3 && ($type === '' || ! WebsiteTemplates::supportsTemplateCatalog($type))) {
+            $this->step = 2;
+        }
+    }
+
+    protected function bootTemplateCardPreviews(): void
+    {
+        $this->js(<<<'JS'
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    window.TemplateCardPreview?.scheduleBoot?.(true);
+                });
+            });
+        JS);
     }
 
     public function updatedUserPrompt(): void
@@ -846,7 +882,7 @@ class CreateWebsiteWizard extends Component
             'aiStepPages' => self::AI_STEP_PAGES,
         ])->layout(theme_view('layouts.app', 'app'), [
             'shellArea' => 'user',
-            'hideSidebar' => $this->step === 3 && $this->buildPath === 'template',
+            'hideSidebar' => $this->buildPath === 'template' && $this->step === 3,
             'title' => __('Add new website'),
         ]);
     }
