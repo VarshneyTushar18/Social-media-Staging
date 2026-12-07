@@ -1,7 +1,6 @@
 @props([
     'team',
     'canDelete' => false,
-    'defaultDeleteBlocked' => false,
 ])
 
 @php
@@ -10,16 +9,7 @@
     $closeEvent = 'workspace-team-delete-close-'.$teamId;
 @endphp
 
-@if ($defaultDeleteBlocked)
-    <button
-        type="button"
-        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] transition hover:bg-white/10 dark:hover:bg-slate-950/10"
-        title="{{ __('Delete team') }}"
-        x-on:click.stop="window.dispatchEvent(new CustomEvent('app-toast', { detail: { type: 'error', message: @js(__('You can\'t delete this team.')) } }))"
-    >
-        <i class="fa-solid fa-trash-can text-[12px] opacity-80"></i>
-    </button>
-@elseif ($canDelete && \Illuminate\Support\Facades\Route::has('portal.teams.owned.destroy'))
+@if ($canDelete && \Illuminate\Support\Facades\Route::has('portal.teams.owned.destroy'))
     <button
         type="button"
         class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] transition hover:bg-white/10 dark:hover:bg-slate-950/10"

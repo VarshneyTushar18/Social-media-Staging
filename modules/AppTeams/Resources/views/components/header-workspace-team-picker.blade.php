@@ -5,11 +5,9 @@
 ])
 
 @php
-    use Modules\AppTeams\Support\OwnedTeamService;
     use Modules\AppTeams\Support\TeamWorkspaceAccess;
 
     $teamsList = $teams ?? collect();
-    $ownedTeamService = app(OwnedTeamService::class);
     $current = $currentTeam;
     $user = auth()->user();
     $otherTeams = $current
@@ -17,10 +15,6 @@
         : $teamsList;
     $canEditCurrent = $current && $user && TeamWorkspaceAccess::userCanManageTeamSettings($user, $current);
     $canDeleteCurrent = $current && $user && TeamWorkspaceAccess::userCanDeleteTeam($user, $current);
-    $defaultDeleteBlocked = $current
-        && $user
-        && (int) $current->owner_user_id === (int) $user->id
-        && $ownedTeamService->isDefaultOwnedTeam($current);
 @endphp
 
 @if ($current)
@@ -75,7 +69,6 @@
                 'team' => $current,
                 'canEdit' => $canEditCurrent,
                 'canDelete' => $canDeleteCurrent,
-                'defaultDeleteBlocked' => $defaultDeleteBlocked,
             ])
 
             @foreach ($otherTeams as $workspaceTeam)

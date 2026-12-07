@@ -2,7 +2,6 @@
     'team',
     'canEdit' => false,
     'canDelete' => false,
-    'defaultDeleteBlocked' => false,
 ])
 
 @php
@@ -40,7 +39,6 @@
         @include('appteams::components.team-picker-delete-button', [
             'team' => $team,
             'canDelete' => $canDelete,
-            'defaultDeleteBlocked' => $defaultDeleteBlocked,
         ])
     </div>
 
