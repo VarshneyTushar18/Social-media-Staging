@@ -368,6 +368,16 @@ class StackPostsPlanSeeder extends Seeder
             || $this->truthy($permissions['max_automation_api_keys'] ?? 0)
             || $this->truthy($permissions['max_automation_webhooks'] ?? 0);
 
+        if (! array_key_exists('max_owned_teams', $permissions) && $this->truthy($permissions['teams'] ?? false)) {
+            if ($this->truthy($permissions['agency_workspace'] ?? false) || (int) ($permissions['max_team_members'] ?? 0) >= 15) {
+                $permissions['max_owned_teams'] = -1;
+            } elseif ((int) ($permissions['max_team_members'] ?? 0) >= 5) {
+                $permissions['max_owned_teams'] = 3;
+            } else {
+                $permissions['max_owned_teams'] = 1;
+            }
+        }
+
         return $permissions;
     }
 

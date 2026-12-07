@@ -1,7 +1,9 @@
 @php
+    use Modules\AppTeams\Support\OwnedTeamService;
     use Modules\AppTeams\Support\TeamWorkspaceAccess;
 
     $teamsList = $accessibleTeams ?? collect();
+    $ownedTeamService = app(OwnedTeamService::class);
     $directoryUser = $user ?? auth()->user();
     $workspaceAdmin = (bool) ($isWorkspaceAdmin ?? $directoryUser?->isSuperAdmin());
 @endphp
@@ -35,6 +37,9 @@
                             $owner = $directoryTeam->owner;
                             $canManageSettings = TeamWorkspaceAccess::userCanManageTeamSettings($directoryUser, $directoryTeam);
                             $canDelete = TeamWorkspaceAccess::userCanDeleteTeam($directoryUser, $directoryTeam);
+                            $isDefaultOwnedTeam = $ownedTeamService->isDefaultOwnedTeam($directoryTeam);
+                            $isTeamOwner = (int) $directoryTeam->owner_user_id === (int) $directoryUser->id;
+                            $showDeleteAction = $canDelete || ($isTeamOwner && $isDefaultOwnedTeam);
                             $teamSubtitle = filled($directoryTeam->description)
                                 ? $directoryTeam->description
                                 : ($owner?->name
@@ -96,7 +101,7 @@
                                                 {{ __('Edit') }}
                                             </x-ui.dropdown-menu-item>
                                         @endif
-                                        @if ($canDelete)
+                                        @if ($showDeleteAction)
                                             <x-ui.dropdown-menu-divider />
                                             <x-ui.dropdown-menu-item
                                                 icon="fa-solid fa-trash-can"

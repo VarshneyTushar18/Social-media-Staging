@@ -94,6 +94,24 @@ class TeamAgentModuleCatalog
             ->all();
     }
 
+    /**
+     * All plan-allowed agents for the team overview (includes coming-soon areas).
+     *
+     * @return array<string, array{label: string, color: string, modules: list<array{key: string, label: string, type: string}>}>
+     */
+    public static function agentsForTeamOverview(?User $user): array
+    {
+        if (! $user || ! class_exists(AgencyOnboarding::class)) {
+            return array_intersect_key(self::agents(), array_flip(['social']));
+        }
+
+        $allowed = app(AgencyOnboarding::class)->agentsAllowedByPlan($user);
+
+        return collect(self::agents())
+            ->filter(fn (array $agent, string $key) => in_array($key, $allowed, true))
+            ->all();
+    }
+
     public static function featureStorageKey(string $agentKey, string $moduleKey): string
     {
         return $agentKey.'.'.$moduleKey;

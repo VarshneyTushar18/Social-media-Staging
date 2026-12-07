@@ -92,6 +92,10 @@ class TeamCapabilityPresenter
         $assignedRegistryKeys = [];
 
         foreach (TeamAgentModuleCatalog::agentsForUser($planUser) as $agentKey => $agentDefinition) {
+            if (TeamAgentModuleCatalog::isAgentUnderDevelopment($agentKey)) {
+                continue;
+            }
+
             if (! in_array($agentKey, $enabledAgents, true)) {
                 continue;
             }

@@ -5,17 +5,33 @@
             <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Filter by agent to review what is waiting.') }}</p>
         </div>
         <div class="flex flex-wrap gap-2 px-5 pt-4">
-            @foreach ($approvalAgentFilters as $filterKey => $filterLabel)
-                <button
-                    type="button"
-                    wire:click="$set('approval_agent_filter', '{{ $filterKey }}')"
-                    class="rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
-                    style="{{ $approval_agent_filter === $filterKey
-                        ? 'border-color: rgba(59,130,246,0.35); background-color: rgba(59,130,246,0.14); color: var(--theme-header-text-color);'
-                        : 'border-color: rgba(var(--theme-border-color-rgb), 0.55); color: var(--theme-muted-text-color);' }}"
-                >
-                    {{ $filterLabel }}
-                </button>
+            @foreach ($approvalAgentFilters as $filterKey => $filter)
+                @php
+                    $filterLabel = is_array($filter) ? (string) ($filter['label'] ?? '') : (string) $filter;
+                    $filterComingSoon = is_array($filter) && (bool) ($filter['coming_soon'] ?? false);
+                    $filterActive = $approval_agent_filter === $filterKey;
+                @endphp
+                @if ($filterComingSoon)
+                    <span
+                        class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold opacity-70"
+                        style="border-color: rgba(var(--theme-border-color-rgb), 0.45); color: var(--theme-muted-text-color);"
+                        title="{{ __('Coming soon') }}"
+                    >
+                        {{ $filterLabel }}
+                        <span class="text-[10px] font-bold uppercase tracking-[0.12em]">{{ __('Soon') }}</span>
+                    </span>
+                @else
+                    <button
+                        type="button"
+                        wire:click="$set('approval_agent_filter', '{{ $filterKey }}')"
+                        class="rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
+                        style="{{ $filterActive
+                            ? 'border-color: rgba(59,130,246,0.35); background-color: rgba(59,130,246,0.14); color: var(--theme-header-text-color);'
+                            : 'border-color: rgba(var(--theme-border-color-rgb), 0.55); color: var(--theme-muted-text-color);' }}"
+                    >
+                        {{ $filterLabel }}
+                    </button>
+                @endif
             @endforeach
         </div>
         <div class="divide-y px-2 py-2" style="divide-color: rgba(var(--theme-border-color-rgb), 0.68);">

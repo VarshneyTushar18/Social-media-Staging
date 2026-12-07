@@ -207,6 +207,10 @@ class TeamWorkspaceAccess
             return false;
         }
 
+        if (app(OwnedTeamService::class)->isDefaultOwnedTeam($team)) {
+            return false;
+        }
+
         if ($user->isSuperAdmin()) {
             return true;
         }

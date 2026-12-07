@@ -45,7 +45,7 @@
                     @if ($team)
                         {{ __('Managing :team — roles, invites, approvals, and collaboration for this workspace.', ['team' => $team->name]) }}
                     @else
-                        {{ __('Redeem an invite code to join a team workspace, or create your own team if your plan allows it.') }}
+                        {{ __('Create your own team if your plan allows it, or ask an owner to add you from their team.') }}
                     @endif
                 </p>
             </div>
@@ -184,7 +184,7 @@
     @include('appteams::partials.teams-directory')
 
     @if (! $team)
-        <section class="grid gap-4 {{ ($canCreateOwnedTeam ?? false) ? 'xl:grid-cols-2' : 'xl:grid-cols-[28rem_minmax(0,1fr)]' }}">
+        <section class="grid gap-4 {{ ($canCreateOwnedTeam ?? false) ? 'xl:grid-cols-[28rem]' : 'xl:grid-cols-1' }}">
             @if ($canCreateOwnedTeam ?? false)
                 <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
                     <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
@@ -196,27 +196,15 @@
                         <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="createTeam">{{ __('Create team') }}</x-ui.button>
                     </form>
                 </div>
-            @endif
-
-            <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
-                <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                    <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Redeem invite code') }}</p>
-                </div>
-                <form wire:submit="redeemInvite" class="space-y-4 px-5 py-5">
-                    <x-ui.input wire:model="invite_code" name="invite_code" :label="__('Invite code')" :error="$errors->first('invite_code')" :placeholder="__('Enter 8-character code')" />
-                    <x-ui.button type="submit">{{ __('Join team') }}</x-ui.button>
-                </form>
-            </div>
-
-            @unless ($canCreateOwnedTeam ?? false)
-                <div class="rounded-[1.25rem] border px-6 py-8 xl:col-span-1" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
+            @else
+                <div class="rounded-[1.25rem] border px-6 py-8" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
                     <x-ui.empty
                         icon="fa-solid fa-user-group"
                         :title="__('No Team Assigned Yet')"
-                        :description="__('Your account is not attached to a workspace yet. Ask the team owner for an invite email or a join code, then redeem it here.')"
+                        :description="__('Your account is not attached to a workspace yet. Ask a team owner to invite you by email from their team.')"
                     />
                 </div>
-            @endunless
+            @endif
         </section>
     @else
         @php($isMemberLayout = ! in_array((string) $currentUserTeamRole, ['owner', 'admin'], true))
@@ -243,7 +231,7 @@
         <div
             wire:key="teams-owner-tabs-{{ (int) ($team?->id ?? 0) }}"
             x-data="{
-                teamsTab: $wire.entangle('teams_tab').live,
+                teamsTab: $wire.$entangle('teams_tab'),
                 chatEnabled: @js((bool) ($chatEnabled ?? false)),
                 teamId: @js((int) ($team?->id ?? 0)),
                 unreadChatCount: 0,
@@ -314,6 +302,12 @@
                     tab = this.normalizeTeamsTab(tab);
                     this.syncTeamsTabUrl(tab);
                     this.teamsTab = tab;
+
+                    if (tab === 'chat') {
+                        $wire.set('teams_tab', tab);
+                    } else {
+                        window.__appShellCurrent?.suppressLoadingFor?.(1500);
+                    }
 
                     if (tab === 'chat') {
                         this.unreadChatCount = 0;

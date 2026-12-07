@@ -27,6 +27,22 @@ class OwnedTeamService
         return $this->create($user, $user->name."'s Team", __('Default team for :name', ['name' => $user->name]));
     }
 
+    public function isDefaultOwnedTeam(Team $team): bool
+    {
+        $ownerId = (int) $team->owner_user_id;
+
+        if ($ownerId <= 0) {
+            return false;
+        }
+
+        $defaultTeamId = Team::query()
+            ->where('owner_user_id', $ownerId)
+            ->orderBy('id')
+            ->value('id');
+
+        return $defaultTeamId !== null && (int) $team->id === (int) $defaultTeamId;
+    }
+
     public function create(User $user, string $name, ?string $description = null): Team
     {
         $enabledAgents = TeamAgentModuleCatalog::defaultEnabledAgentsForUser($user);
@@ -61,7 +77,30 @@ class OwnedTeamService
             return -1;
         }
 
-        return (int) ($user->planLimit('max_owned_teams', 1) ?? 1);
+        $permissions = is_array($user->plan?->permissions) ? $user->plan->permissions : [];
+
+        if (array_key_exists('max_owned_teams', $permissions)) {
+            return (int) $permissions['max_owned_teams'];
+        }
+
+        if (! $user->hasPlanFeature('teams')) {
+            return 0;
+        }
+
+        // Legacy plans saved before max_owned_teams was persisted on the record.
+        if (! empty($permissions['agency_workspace'])) {
+            return -1;
+        }
+
+        $teamMemberCap = (int) ($permissions['max_team_members'] ?? 0);
+        if ($teamMemberCap >= 15) {
+            return -1;
+        }
+        if ($teamMemberCap >= 5) {
+            return 3;
+        }
+
+        return 1;
     }
 
     public function teamsFeatureEnabled(User $user): bool

@@ -1,4 +1,6 @@
 @php
+    use Modules\AppTeams\Support\TeamAgentModuleCatalog;
+
     $chatModuleEnabled = in_array('chat', $enabled_modules, true);
 @endphp
 
@@ -10,12 +12,13 @@
     <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
             <div class="border-b px-5 py-4 sm:px-6" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
                 <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Enabled agents') }}</p>
-                <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Turn agent areas on for this team. Capabilities apply team-wide for everyone on the team.') }}</p>
+                <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Agents are enabled when you add them to a project. Team capabilities below apply team-wide for everyone on the team.') }}</p>
             </div>
             <div class="grid gap-3 px-5 py-5 sm:grid-cols-2">
                 @foreach ($teamAgentCatalog as $agentKey => $agentDefinition)
                     @php
-                        $agentOn = in_array($agentKey, $enabled_agents, true);
+                        $agentComingSoon = TeamAgentModuleCatalog::isAgentUnderDevelopment($agentKey);
+                        $agentOn = ! $agentComingSoon && in_array($agentKey, $enabled_agents, true);
                         $agentColor = $agentDefinition['color'] ?? '#2563eb';
                         $agentShort = match ($agentKey) {
                             'social' => 'SM',
@@ -26,7 +29,7 @@
                         };
                     @endphp
                     <div
-                        class="flex items-center justify-between gap-3 rounded-[1.15rem] border px-4 py-4 transition"
+                        class="flex items-center justify-between gap-3 rounded-[1.15rem] border px-4 py-4 transition {{ $agentComingSoon ? 'opacity-75' : '' }}"
                         style="border-color: {{ $agentOn ? 'rgba(var(--theme-accent-rgb), 0.42)' : 'rgba(var(--theme-border-color-rgb), 0.65)' }}; background: {{ $agentOn ? 'rgba(var(--theme-accent-rgb), 0.07)' : 'color-mix(in srgb, var(--theme-surface-base) 90%, transparent)' }};"
                         wire:key="team-agent-card-{{ $agentKey }}"
                     >
@@ -40,12 +43,21 @@
                             <div class="min-w-0">
                                 <p class="truncate text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ $agentDefinition['label'] }}</p>
                                 <p class="mt-0.5 text-xs font-medium" style="color: var(--theme-muted-text-color);">
-                                    {{ $agentOn ? __('Active') : __('Off') }}
+                                    @if ($agentComingSoon)
+                                        {{ __('Coming soon') }}
+                                    @else
+                                        {{ $agentOn ? __('Active') : __('Off') }}
+                                    @endif
                                 </p>
                             </div>
                         </div>
-                        @if ($canManageTeam)
-                            <x-ui.checkbox wire:model.live="enabled_agents" :value="$agentKey" minimal data-no-loading />
+                        @if ($agentComingSoon)
+                            <span
+                                class="inline-flex shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em]"
+                                style="border-color: rgba(var(--theme-border-color-rgb), 0.75); color: var(--theme-muted-text-color);"
+                            >
+                                {{ __('Soon') }}
+                            </span>
                         @else
                             <span
                                 class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border"
