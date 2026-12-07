@@ -157,6 +157,16 @@ class Workspace extends Component
     {
         if (! in_array($value, ['overview', 'members', 'chat', 'approvals'], true)) {
             $this->teams_tab = 'overview';
+
+            return;
+        }
+
+        if ($value === 'chat') {
+            $team = $this->currentTeamModel($this->accessibleTeams($this->user()->id));
+
+            if ($team && ! TeamWorkspaceAccess::teamHasModule($team, 'chat')) {
+                $this->teams_tab = 'overview';
+            }
         }
     }
 
@@ -868,15 +878,12 @@ class Workspace extends Component
         $accessibleTeams = $this->accessibleTeams($user->id);
         $team = $this->currentTeamModel($accessibleTeams);
         $activeTab = $this->teams_tab ?: 'overview';
-        $pendingInvites = collect();
         $reviews = collect();
         $comments = collect();
         $conversations = collect();
         $activeConversation = null;
         $pendingReviewCount = 0;
         $conversationCount = 0;
-        $pendingInviteCount = 0;
-
         if ($team) {
             $team->load([
                 'owner',
@@ -895,26 +902,6 @@ class Workspace extends Component
             $conversationCount = TeamConversation::query()
                 ->where('team_id', $team->id)
                 ->count();
-
-            $pendingInviteCount = TeamInvitation::query()
-                ->where('team_id', $team->id)
-                ->where('status', 'pending')
-                ->count();
-
-            if ($activeTab === 'overview') {
-                $pendingInvites = TeamInvitation::query()
-                    ->where('team_id', $team->id)
-                    ->where('status', 'pending')
-                    ->latest()
-                    ->get()
-                    ->map(function (TeamInvitation $invite) {
-                        $joinUrl = route('portal.teams.join', ['inviteCode' => $invite->invite_code]);
-                        $invite->setAttribute('join_url', $joinUrl);
-                        $invite->setAttribute('join_qr_svg', $this->makeQrCodeSvg($joinUrl));
-
-                        return $invite;
-                    });
-            }
 
             if ($activeTab === 'approvals') {
                 $reviews = TeamPostReview::query()
@@ -1009,13 +996,11 @@ class Workspace extends Component
             'user' => $user,
             'accessibleTeams' => $accessibleTeams,
             'conversationTopicOptions' => $activeTab === 'chat' ? $this->conversationTopicOptions() : [],
-            'pendingInvites' => $pendingInvites,
             'reviews' => $reviews,
             'comments' => $comments,
             'conversations' => $conversations,
             'activeConversation' => $activeConversation,
             'pendingReviewCount' => $pendingReviewCount,
-            'pendingInviteCount' => $pendingInviteCount,
             'conversationCount' => $conversationCount,
             'canManageTeam' => $this->canManageTeam($team, $user->id),
             'canManageMembers' => $this->canManageMembers($team, $user->id),

@@ -46,9 +46,7 @@ class WebsiteTeamAccess
             return false;
         }
 
-        $contextUser = self::workspaceUser($user) ?? $user;
-
-        return in_array('website', app(AgencyOnboarding::class)->enabledAgentsForProject($contextUser), true);
+        return in_array('website', app(AgencyOnboarding::class)->enabledAgentsForProject($user), true);
     }
 
     public static function ensureWebsiteWorkspaceIsReady(?User $user = null): void
@@ -91,6 +89,12 @@ class WebsiteTeamAccess
         $team = TeamWorkspaceAccess::activeTeam($user);
 
         if (! $team) {
+            return true;
+        }
+
+        // Project-enabled website is enough for owners and direct accounts; team
+        // agent toggles only gate provisioned members (same as portal agent list).
+        if ($user !== null && ! $user->isTeamProvisionedMember()) {
             return true;
         }
 

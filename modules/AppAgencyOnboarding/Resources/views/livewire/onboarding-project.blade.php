@@ -268,10 +268,6 @@
                             style="color: var(--theme-danger-color);"
                         ></p>
 
-                        <template x-for="key in selected" :key="key">
-                            <input type="hidden" name="selected_agents[]" :value="key">
-                        </template>
-
                         <div class="grid gap-4 sm:grid-cols-2">
                             @foreach ($agents as $key => $agent)
                                 <button

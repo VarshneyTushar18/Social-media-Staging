@@ -903,15 +903,15 @@ class AgencyOnboarding
      */
     protected function applyTeamAgentFilter(User $user, array $projectAgents): array
     {
-        $team = TeamWorkspaceAccess::teamForAgentScope($user);
-
-        if (! $team) {
+        // Per-project agent selection applies to owners and self-serve users; only
+        // team-provisioned members are limited by the team agent toggles.
+        if (! $user->isTeamProvisionedMember()) {
             return $projectAgents;
         }
 
-        // Agency owners use per-project agent selection in the portal; team agent
-        // toggles only restrict invited / provisioned members.
-        if (! $user->isTeamProvisionedMember() && (int) $team->owner_user_id === (int) $user->id) {
+        $team = TeamWorkspaceAccess::teamForAgentScope($user);
+
+        if (! $team) {
             return $projectAgents;
         }
 

@@ -125,7 +125,7 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'active_when' => ['portal.agents.website.*'],
             'icon' => 'fa-solid fa-globe',
             'order' => 40,
-            'visible' => fn (): bool => WebsiteTeamAccess::canAccessAnyFeature(auth()->user()),
+            'visible' => fn (): bool => $this->projectHasWebsiteAgent(),
             'children' => $this->websiteChildren(),
         ]);
 

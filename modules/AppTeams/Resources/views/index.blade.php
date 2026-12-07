@@ -1,7 +1,6 @@
 @php
     $team = $teamModel;
     $memberCount = $team?->members?->count() ?? 0;
-    $inviteCount = (int) ($pendingInviteCount ?? $pendingInvites->count());
     $reviewCount = (int) ($pendingReviewCount ?? $reviews->where('status', 'pending')->count());
     $conversationCount = (int) ($conversationCount ?? $conversations->count());
     $conversationStreamPayload = [
@@ -222,17 +221,11 @@
     @else
         @php($isMemberLayout = ! in_array((string) $currentUserTeamRole, ['owner', 'admin'], true))
         @if (! $isMemberLayout)
-        <div class="grid gap-4 sm:grid-cols-2 {{ ($canManageInvites || ($publishingEnabled && $canApprovePosts) || $chatEnabled) ? 'xl:grid-cols-4' : 'xl:grid-cols-2' }}">
+        <div class="grid gap-4 sm:grid-cols-2 {{ (($publishingEnabled && $canApprovePosts) || $chatEnabled) ? 'xl:grid-cols-3' : 'xl:grid-cols-2' }}">
             <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 96%, transparent);">
                 <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Members') }}</p>
                 <p class="mt-2 text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ number_format($memberCount) }}</p>
             </div>
-            @if ($canManageInvites)
-                <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(59,130,246,0.05);">
-                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Pending invites') }}</p>
-                    <p class="mt-2 text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ number_format($inviteCount) }}</p>
-                </div>
-            @endif
             @if ($publishingEnabled && $canApprovePosts)
                 <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(245,158,11,0.05);">
                     <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Awaiting approval') }}</p>
@@ -248,16 +241,28 @@
         </div>
 
         <div
+            wire:key="teams-owner-tabs-{{ (int) ($team?->id ?? 0) }}"
             x-data="{
-                teamsTab: @js($teams_tab ?? 'overview'),
+                teamsTab: $wire.entangle('teams_tab').live,
+                chatEnabled: @js((bool) ($chatEnabled ?? false)),
                 teamId: @js((int) ($team?->id ?? 0)),
                 unreadChatCount: 0,
                 conversationMessageCounts: {},
-                availableTabs: ['overview', 'members', 'chat', 'approvals'],
+                normalizeTeamsTab(tab) {
+                    const allowed = this.chatEnabled
+                        ? ['overview', 'members', 'chat', 'approvals']
+                        : ['overview', 'members', 'approvals'];
+
+                    if (! allowed.includes(tab)) {
+                        return 'overview';
+                    }
+
+                    return tab;
+                },
                 init() {
-                    const urlTab = new URL(window.location.href).searchParams.get('teams_tab');
-                    if (this.availableTabs.includes(urlTab)) {
-                        this.teamsTab = urlTab;
+                    const normalized = this.normalizeTeamsTab(this.teamsTab);
+                    if (normalized !== this.teamsTab) {
+                        this.teamsTab = normalized;
                     }
 
                     window.addEventListener('team-chat-snapshot', (event) => {
@@ -294,17 +299,7 @@
                         }
                     });
                 },
-                setTeamsTab(tab) {
-                    if (! this.availableTabs.includes(tab)) {
-                        tab = 'overview';
-                    }
-
-                    this.teamsTab = tab;
-
-                    if (tab === 'chat') {
-                        this.unreadChatCount = 0;
-                    }
-
+                syncTeamsTabUrl(tab) {
                     const url = new URL(window.location.href);
 
                     if (tab === 'overview') {
@@ -314,9 +309,14 @@
                     }
 
                     window.history.replaceState({}, '', url);
+                },
+                setTeamsTab(tab) {
+                    tab = this.normalizeTeamsTab(tab);
+                    this.syncTeamsTabUrl(tab);
+                    this.teamsTab = tab;
 
-                    if (typeof $wire !== 'undefined' && $wire.set) {
-                        $wire.set('teams_tab', tab);
+                    if (tab === 'chat') {
+                        this.unreadChatCount = 0;
                     }
                 }
             }"
@@ -337,8 +337,6 @@
         <div class="grid gap-4" style="grid-template-columns: minmax(0, 1fr);">
             <section class="space-y-4" x-show="teamsTab === 'overview'" x-cloak>
                 @include('appteams::partials.overview-tab')
-
-                @include('appteams::partials.overview-pending-invites')
             </section>
 
             <section class="space-y-4" x-show="teamsTab !== 'overview'" x-cloak>
