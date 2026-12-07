@@ -45,7 +45,30 @@ class StoreOnboardingProjectController extends Controller
 
         $validated['industry'] = $validated['industry'] !== '' ? $validated['industry'] : 'ecommerce';
 
-        $addingAdditionalProject = $onboarding->isAddingAdditionalProject();
+        if ($request->routeIs('portal.projects.store')) {
+            abort_unless($onboarding->isAddingAdditionalProject(), 403);
+            $addingAdditionalProject = true;
+        } else {
+            abort_if($onboarding->isAddingAdditionalProject(), 404);
+            $addingAdditionalProject = false;
+        }
+
+        $selectedAgents = null;
+
+        if ($addingAdditionalProject) {
+            $agentPayload = $request->validate(
+                [
+                    'selected_agents' => ['required', 'array', 'min:1'],
+                    'selected_agents.*' => ['string', 'in:social,seo,email,website'],
+                ],
+                [
+                    'selected_agents.required' => __('Choose at least one agent.'),
+                    'selected_agents.min' => __('Choose at least one agent.'),
+                ],
+            );
+
+            $selectedAgents = array_values(array_unique($agentPayload['selected_agents']));
+        }
 
         $project = $onboarding->persistProjectFromOnboarding($user, $validated);
 
@@ -73,19 +96,6 @@ class StoreOnboardingProjectController extends Controller
         }
 
         if ($addingAdditionalProject) {
-            $agentPayload = $request->validate(
-                [
-                    'selected_agents' => ['required', 'array', 'min:1'],
-                    'selected_agents.*' => ['string', 'in:social,seo,email,website'],
-                ],
-                [
-                    'selected_agents.required' => __('Choose at least one agent.'),
-                    'selected_agents.min' => __('Choose at least one agent.'),
-                ],
-            );
-
-            $selectedAgents = array_values(array_unique($agentPayload['selected_agents']));
-
             $project = $onboarding->finalizeAdditionalProject($user, $project, $selectedAgents);
             $request->session()->save();
 

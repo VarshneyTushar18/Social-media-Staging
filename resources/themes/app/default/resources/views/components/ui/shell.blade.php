@@ -51,7 +51,12 @@
     $headerItemsPrimaryNav = header_items($shellArea, 'primary-nav');
     $headerItemsCenter = header_items($shellArea, 'center');
     $headerItemsEnd = header_items($shellArea, 'end');
-    $onAgencyOnboarding = request()->routeIs('portal.onboarding', 'portal.onboarding.*');
+    $onAgencyOnboarding = request()->routeIs(
+        'portal.onboarding',
+        'portal.onboarding.*',
+        'portal.projects.create',
+        'portal.projects.create.cancel',
+    );
     $dashboardSwitch = $shellArea === 'user'
         ? ((! $onAgencyOnboarding && auth()->user()?->canAccessAdmin())
             ? ['label' => 'Admin Dashboard', 'route' => route('dashboard')]
@@ -72,8 +77,11 @@
     $isImpersonating = filled($impersonatorId);
     $headerWorkspaceTeams = collect();
     $headerCurrentWorkspaceTeam = null;
+    $headerCanCreateTeam = false;
 
     if ($shellArea === 'user' && auth()->check()) {
+        $headerCanCreateTeam = app(\Modules\AppTeams\Support\OwnedTeamService::class)->canCreateMore(auth()->user());
+
         $headerWorkspaceTeams = \Modules\AdminUser\Models\Team::query()
             ->where(function ($query): void {
                 $query->where('owner_user_id', (int) auth()->id())
@@ -460,6 +468,7 @@
                             'repurposeComposer',
                             'reviewComposer',
                             'suggestComposerBestTimes',
+                            'filterCategory',
                         ];
 
                         window.Livewire.hook('request', ({ fail }) => {
@@ -886,7 +895,7 @@
                         </x-slot:start>
 
                         <x-slot:end>
-                            @if ($headerWorkspaceTeams->count() > 1 && $headerCurrentWorkspaceTeam)
+                            @if ($headerCurrentWorkspaceTeam && ($headerWorkspaceTeams->count() > 1 || $headerCanCreateTeam))
                                 <div class="relative hidden md:block" x-data="{ open: false }" x-on:keydown.escape.window="open = false">
                                     <button
                                         type="button"
@@ -946,6 +955,21 @@
                                                 @endif
                                             </a>
                                         @endforeach
+
+                                        @if ($headerCanCreateTeam)
+                                            <a
+                                                href="{{ route('portal.teams') }}?open_create_team=1"
+                                                wire:navigate
+                                                class="mt-1 flex items-center gap-2.5 rounded-[0.7rem] border border-dashed px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800/90 dark:hover:text-white"
+                                                style="border-color: rgba(var(--theme-border-color-rgb), 0.72);"
+                                                x-on:click="open = false"
+                                            >
+                                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.65rem] bg-slate-100 dark:bg-slate-800/80">
+                                                    <i class="fa-solid fa-plus text-[13px]"></i>
+                                                </span>
+                                                {{ __('Create team') }}
+                                            </a>
+                                        @endif
                                     </div>
                                 </div>
                             @endif

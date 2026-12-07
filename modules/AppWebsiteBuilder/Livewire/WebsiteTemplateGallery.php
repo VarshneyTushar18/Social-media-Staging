@@ -46,6 +46,13 @@ class WebsiteTemplateGallery extends Component
         $this->searchQuery = '';
     }
 
+    public function updatedActiveCategorySlug(): void
+    {
+        if ($this->activeCategorySlug !== '') {
+            $this->searchQuery = '';
+        }
+    }
+
     public function clearTemplateFilter(): void
     {
         $this->activeCategorySlug = '';
@@ -145,6 +152,7 @@ class WebsiteTemplateGallery extends Component
             'project' => $project,
             'exampleFilters' => WebsiteTemplates::galleryExampleSlugLabels(),
             'templates' => $templates,
+            'activeCategorySlug' => $this->activeCategorySlug,
             'awaitingCategory' => $this->activeCategorySlug === '' && trim($this->searchQuery) === '',
             'previewSite' => (object) ['name' => $type],
         ])->layout(theme_view('layouts.app', 'app'), [

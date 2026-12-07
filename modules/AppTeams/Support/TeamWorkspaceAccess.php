@@ -36,9 +36,11 @@ class TeamWorkspaceAccess
         return self::$activeTeamCache[$cacheKey] = Team::query()
             ->with('owner')
             ->whereKey($teamId)
-            ->where(function ($query) use ($user) {
-                $query->where('owner_user_id', $user->id)
-                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
+            ->when(! $user->isSuperAdmin(), function ($query) use ($user): void {
+                $query->where(function ($query) use ($user): void {
+                    $query->where('owner_user_id', $user->id)
+                        ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
+                });
             })
             ->first();
     }
@@ -59,7 +61,10 @@ class TeamWorkspaceAccess
             return (int) $team->id;
         }
 
-        $ownedTeamId = Team::query()->where('owner_user_id', $user->id)->value('id');
+        $ownedTeamId = Team::query()
+            ->where('owner_user_id', $user->id)
+            ->orderBy('id')
+            ->value('id');
 
         if ($ownedTeamId) {
             return (int) $ownedTeamId;
@@ -95,9 +100,11 @@ class TeamWorkspaceAccess
         $team = Team::query()
             ->with('owner')
             ->whereKey($teamId)
-            ->where(function ($query) use ($user) {
-                $query->where('owner_user_id', $user->id)
-                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
+            ->when(! $user->isSuperAdmin(), function ($query) use ($user): void {
+                $query->where(function ($query) use ($user): void {
+                    $query->where('owner_user_id', $user->id)
+                        ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
+                });
             })
             ->first();
 
@@ -129,6 +136,82 @@ class TeamWorkspaceAccess
             ->get()
             ->unique('id')
             ->values();
+    }
+
+    /**
+     * Teams listed on the portal Teams directory (all teams for workspace admins).
+     *
+     * @return Collection<int, Team>
+     */
+    public static function directoryTeamsForUser(?User $user): Collection
+    {
+        if (! $user) {
+            return collect();
+        }
+
+        if ($user->isSuperAdmin()) {
+            return Team::query()
+                ->with('owner')
+                ->withCount('members')
+                ->orderBy('name')
+                ->get();
+        }
+
+        return Team::query()
+            ->with('owner')
+            ->withCount('members')
+            ->where(function ($query) use ($user) {
+                $query->where('owner_user_id', $user->id)
+                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
+            })
+            ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$user->id])
+            ->orderBy('name')
+            ->get()
+            ->unique('id')
+            ->values();
+    }
+
+    public static function canAccessTeam(?User $user, ?Team $team): bool
+    {
+        if (! $user || ! $team) {
+            return false;
+        }
+
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        if ((int) $team->owner_user_id === (int) $user->id) {
+            return true;
+        }
+
+        return $team->members()->where('users.id', $user->id)->exists();
+    }
+
+    public static function userCanManageTeamSettings(?User $user, ?Team $team): bool
+    {
+        if (! $user || ! $team) {
+            return false;
+        }
+
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        return self::hasPermission($user, 'team.manage', $team);
+    }
+
+    public static function userCanDeleteTeam(?User $user, ?Team $team): bool
+    {
+        if (! $user || ! $team) {
+            return false;
+        }
+
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        return (int) $team->owner_user_id === (int) $user->id;
     }
 
     public static function firstTeamWhereUserCanApprovePosts(?User $user): ?Team

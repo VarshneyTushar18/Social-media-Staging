@@ -26,7 +26,7 @@ use Modules\AppAffiliate\Models\AffiliateWithdrawal;
 use Modules\AppCredits\Support\CreditService;
 use Modules\AdminUser\Support\AdminPermissionCatalog;
 
-#[Fillable(['name', 'username', 'email', 'email_verified_at', 'referral_code', 'referred_by_user_id', 'avatar_path', 'avatar_disk', 'locale', 'timezone', 'role_id', 'is_super_admin', 'plan_id', 'next_plan_id', 'plan_started_at', 'plan_expires_at', 'onboarding_plan_chosen_at', 'active_agency_project_id', 'password'])]
+#[Fillable(['name', 'username', 'email', 'email_verified_at', 'referral_code', 'referred_by_user_id', 'avatar_path', 'avatar_disk', 'locale', 'timezone', 'role_id', 'is_super_admin', 'team_provisioned_member', 'plan_id', 'next_plan_id', 'plan_started_at', 'plan_expires_at', 'onboarding_plan_chosen_at', 'active_agency_project_id', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, HasLocalePreference
 {
@@ -44,6 +44,7 @@ class User extends Authenticatable implements MustVerifyEmail, HasLocalePreferen
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_super_admin' => 'bool',
+            'team_provisioned_member' => 'bool',
             'plan_started_at' => 'datetime',
             'plan_expires_at' => 'datetime',
             'onboarding_plan_chosen_at' => 'datetime',
@@ -277,6 +278,11 @@ class User extends Authenticatable implements MustVerifyEmail, HasLocalePreferen
     public function isImpersonating(): bool
     {
         return session()->has('impersonator_id');
+    }
+
+    public function isTeamProvisionedMember(): bool
+    {
+        return (bool) ($this->team_provisioned_member ?? false);
     }
 
     public function hasActivePlan(): bool

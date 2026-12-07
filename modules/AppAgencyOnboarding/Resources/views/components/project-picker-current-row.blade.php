@@ -1,5 +1,6 @@
 @props([
     'project',
+    'canDelete' => false,
 ])
 
 @php
@@ -37,6 +38,11 @@
                     <i class="fa-solid fa-pen text-[12px] opacity-80"></i>
                 </button>
             @endif
+            @include('appagencyonboarding::components.project-picker-delete-button', [
+                'project' => $project,
+                'canDelete' => $canDelete,
+                'variant' => 'header-active',
+            ])
         </div>
 
         @if ($canUpdate)

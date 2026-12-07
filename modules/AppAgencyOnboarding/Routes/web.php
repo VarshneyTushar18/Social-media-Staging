@@ -5,9 +5,9 @@ use Modules\AppAgencyOnboarding\Http\Controllers\OnboardingHomeController;
 use Modules\AppAgencyOnboarding\Http\Controllers\StoreOnboardingPlanController;
 use Modules\AppAgencyOnboarding\Http\Controllers\StoreOnboardingProjectController;
 use Modules\AppAgencyOnboarding\Http\Controllers\CancelAdditionalProjectController;
-use Modules\AppAgencyOnboarding\Http\Controllers\StartAgencyProjectController;
 use Modules\AppAgencyOnboarding\Http\Controllers\PrefillOnboardingSetupRequirementsController;
 use Modules\AppAgencyOnboarding\Http\Controllers\StoreOnboardingSetupController;
+use Modules\AppAgencyOnboarding\Http\Controllers\DeleteAgencyProjectController;
 use Modules\AppAgencyOnboarding\Http\Controllers\SwitchAgencyProjectController;
 use Modules\AppAgencyOnboarding\Http\Controllers\UpdateAgencyProjectController;
 use Modules\AppAgencyOnboarding\Livewire\OnboardingPlan;
@@ -31,6 +31,8 @@ Route::middleware(['web', 'auth'])->group(function (): void {
 
     Route::post('portal/projects/switch', SwitchAgencyProjectController::class)->name('portal.projects.switch');
     Route::patch('portal/projects/update', UpdateAgencyProjectController::class)->name('portal.projects.update');
-    Route::get('portal/projects/new', StartAgencyProjectController::class)->name('portal.projects.create');
+    Route::delete('portal/projects/delete', DeleteAgencyProjectController::class)->name('portal.projects.destroy');
+    Route::post('portal/projects/new', StoreOnboardingProjectController::class)->name('portal.projects.store');
+    Route::livewire('portal/projects/new', OnboardingProject::class)->name('portal.projects.create');
     Route::get('portal/projects/new/cancel', CancelAdditionalProjectController::class)->name('portal.projects.create.cancel');
 });

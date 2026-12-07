@@ -11,6 +11,8 @@
     $canSwitch = $otherProjects->isNotEmpty() && \Illuminate\Support\Facades\Route::has('portal.projects.switch');
     $canAdd = \Illuminate\Support\Facades\Route::has('portal.projects.create');
     $canRename = \Illuminate\Support\Facades\Route::has('portal.projects.update');
+    $onboarding = app(\Modules\AppAgencyOnboarding\Support\AgencyOnboarding::class);
+    $canDeleteCurrent = auth()->check() && $onboarding->canDeleteProject(auth()->user(), $project);
 @endphp
 
 @if ($project)
@@ -66,6 +68,11 @@
                                 <i class="fa-solid fa-pen text-[10px]" style="color: var(--theme-muted-text-color);"></i>
                             </button>
                         @endif
+                        @include('appagencyonboarding::components.project-picker-delete-button', [
+                            'project' => $project,
+                            'canDelete' => $canDeleteCurrent,
+                            'variant' => 'sidebar',
+                        ])
                         <button
                             type="button"
                             class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
@@ -87,6 +94,11 @@
                                 <i class="fa-solid fa-pen text-[10px]" style="color: var(--theme-muted-text-color);"></i>
                             </button>
                         @endif
+                        @include('appagencyonboarding::components.project-picker-delete-button', [
+                            'project' => $project,
+                            'canDelete' => $canDeleteCurrent,
+                            'variant' => 'sidebar',
+                        ])
                     </div>
                 @endif
             </div>

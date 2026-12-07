@@ -12,6 +12,7 @@ class TeamInvitation extends Model
     protected $fillable = [
         'team_id',
         'invited_by_user_id',
+        'invited_user_id',
         'accepted_by_user_id',
         'email',
         'invite_code',
@@ -42,6 +43,11 @@ class TeamInvitation extends Model
     public function inviter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'invited_by_user_id');
+    }
+
+    public function invitedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'invited_user_id');
     }
 
     public function acceptedBy(): BelongsTo

@@ -11,6 +11,8 @@
     $canSwitchRoute = \Illuminate\Support\Facades\Route::has('portal.projects.switch');
     $canAdd = \Illuminate\Support\Facades\Route::has('portal.projects.create');
     $canSwitch = $canSwitchRoute && $otherProjects->isNotEmpty();
+    $onboarding = app(\Modules\AppAgencyOnboarding\Support\AgencyOnboarding::class);
+    $canDeleteCurrent = auth()->check() && $onboarding->canDeleteProject(auth()->user(), $project);
 @endphp
 
 @if ($project)
@@ -64,7 +66,10 @@
                 <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">{{ __('Switch project') }}</p>
             </div>
 
-            @include('appagencyonboarding::components.project-picker-current-row', ['project' => $project])
+            @include('appagencyonboarding::components.project-picker-current-row', [
+                'project' => $project,
+                'canDelete' => $canDeleteCurrent,
+            ])
 
             @foreach ($otherProjects as $candidate)
                 <form action="{{ route('portal.projects.switch') }}" method="post">

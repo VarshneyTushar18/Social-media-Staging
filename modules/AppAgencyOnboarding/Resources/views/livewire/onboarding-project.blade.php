@@ -71,6 +71,20 @@
             this[errorField] = '';
             return true;
         },
+        syncSelectedAgentInputs(form) {
+            if (! form) {
+                return;
+            }
+            form.querySelectorAll('[data-agent-selection-input]').forEach((node) => node.remove());
+            this.selected.forEach((key) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'selected_agents[]';
+                input.value = key;
+                input.setAttribute('data-agent-selection-input', '1');
+                form.appendChild(input);
+            });
+        },
         validateForm() {
             const nameOk = this.validateRequired('projectName', 'nameError');
             const websiteOk = this.validateRequired('projectWebsite', 'websiteError');
@@ -80,6 +94,7 @@
                 this.agentsError = @js(__('Choose at least one agent.'));
                 return false;
             }
+            this.syncSelectedAgentInputs(this.$refs.projectForm);
             @endif
             return nameOk && websiteOk && industryOk;
         },
@@ -130,7 +145,8 @@
     <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.38fr)] lg:items-start">
         <x-ui.card class="p-5 sm:p-7">
             <form
-                action="{{ route('portal.onboarding.project.store') }}"
+                x-ref="projectForm"
+                action="{{ route($isAdditionalProject ? 'portal.projects.store' : 'portal.onboarding.project.store') }}"
                 method="post"
                 class="space-y-5"
                 novalidate
@@ -151,9 +167,7 @@
                         type="text"
                         x-ref="projectName"
                         value="{{ old('name', $name) }}"
-                        @if ($isAdditionalProject)
-                            placeholder="{{ __('e.g. Bright Balustrading') }}"
-                        @endif
+                        placeholder="{{ $isAdditionalProject ? __('e.g. Client or brand name') : __('Add your project name') }}"
                         x-on:input="previewName = $event.target.value; if (($event.target.value ?? '').trim() !== '') { nameError = ''; }"
                         autocomplete="organization"
                         required
@@ -181,9 +195,7 @@
                         type="text"
                         x-ref="projectWebsite"
                         value="{{ old('website', $website) }}"
-                        @if ($isAdditionalProject)
-                            placeholder="{{ __('brightbalustrading.com') }}"
-                        @endif
+                        placeholder="{{ $isAdditionalProject ? __('e.g. yoursite.com') : __('Add your site URL') }}"
                         x-on:input="previewWebsite = $event.target.value; if (($event.target.value ?? '').trim() !== '') { websiteError = ''; }"
                         autocomplete="url"
                         required

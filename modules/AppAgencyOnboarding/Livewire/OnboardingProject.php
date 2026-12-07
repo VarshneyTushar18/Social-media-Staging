@@ -3,14 +3,10 @@
 namespace Modules\AppAgencyOnboarding\Livewire;
 
 use Illuminate\Contracts\View\View;
-use Livewire\Attributes\Layout;
-use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 
-#[Layout('appagencyonboarding::layouts.portal-shell')]
-#[Title('Add a project')]
 class OnboardingProject extends Component
 {
     public string $name = '';
@@ -31,10 +27,27 @@ class OnboardingProject extends Component
             return;
         }
 
+        $creatingAnotherProject = request()->routeIs('portal.projects.create');
+
+        if ($creatingAnotherProject) {
+            $onboarding->beginAdditionalProject($user);
+        } elseif ($onboarding->isAddingAdditionalProject()) {
+            $this->redirectRoute('portal.projects.create', navigate: true);
+
+            return;
+        }
+
         $step = $onboarding->currentStep($user);
 
         if ($step === 'done' && ! $onboarding->isAddingAdditionalProject()) {
             $this->redirectRoute('portal.agents.social.overview', navigate: false);
+
+            return;
+        }
+
+        if ($creatingAnotherProject && ! $onboarding->isComplete($user)) {
+            $onboarding->clearAddingAdditionalProject();
+            $this->redirectRoute('portal.onboarding.project', navigate: true);
 
             return;
         }
@@ -80,6 +93,10 @@ class OnboardingProject extends Component
             ? $onboarding->defaultSetupSelectedAgents()
             : [];
 
+        $pageTitle = $addingAdditionalProject
+            ? __('Add a project')
+            : __('Create your project');
+
         return view('appagencyonboarding::livewire.onboarding-project', [
             'currentStep' => $stepper['current'],
             'stepperVariant' => $stepper['variant'],
@@ -91,6 +108,8 @@ class OnboardingProject extends Component
             'agents' => $agents,
             'maxAgents' => $maxAgents,
             'defaultSelectedAgents' => $defaultSelectedAgents,
+        ])->layout('appagencyonboarding::layouts.portal-shell', [
+            'title' => $pageTitle,
         ]);
     }
 }

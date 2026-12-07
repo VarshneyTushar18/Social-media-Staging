@@ -69,6 +69,13 @@ class AppTeamsServiceProvider extends ServiceProvider
             'order' => 180,
             'fields' => [
                 [
+                    'key' => 'max_owned_teams',
+                    'label' => __('Maximum owned teams'),
+                    'type' => 'number',
+                    'default' => 1,
+                    'description' => __('How many teams this user may own (including the default signup team). Enter -1 for unlimited.'),
+                ],
+                [
                     'key' => 'max_team_members',
                     'label' => __('Maximum Team Members'),
                     'type' => 'number',
@@ -139,12 +146,33 @@ class AppTeamsServiceProvider extends ServiceProvider
             }
 
             \Pricing::addSubFeatures([
+                'sort' => 295,
+                'parent' => 'features',
+                'tab_id' => 'workspace',
+                'tab_name' => __('Workspace'),
+                'key' => 'max_owned_teams',
+                'label' => __('Owned team'),
+                'check' => true,
+                'type' => 'number',
+                'raw' => 0,
+            ]);
+
+            \Pricing::addSubFeatures([
                 'sort' => 300,
                 'parent' => 'features',
                 'tab_id' => 'workspace',
                 'tab_name' => __('Workspace'),
                 'key' => 'max_team_members',
                 'label' => __('Team member'),
+                'check' => true,
+                'type' => 'number',
+                'raw' => 0,
+            ]);
+
+            \Pricing::add([
+                'sort' => 295,
+                'key' => 'max_owned_teams',
+                'label' => __('Owned team'),
                 'check' => true,
                 'type' => 'number',
                 'raw' => 0,

@@ -3,6 +3,7 @@
 namespace Modules\AppAgencyOnboarding\Support;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Modules\AdminPlans\Models\AdminPlan;
 use Modules\AdminUser\Models\User;
@@ -100,6 +101,16 @@ class AgencyOnboarding
             return route('dashboard');
         }
 
+        if ($user->isTeamProvisionedMember()) {
+            $team = TeamWorkspaceAccess::accessibleTeamsForUser($user)->first();
+
+            if ($team) {
+                session(['portal_team_id' => (int) $team->id]);
+
+                return route('portal.teams', ['team' => $team->id]);
+            }
+        }
+
         if ($this->isComplete($user)) {
             if (\Illuminate\Support\Facades\Route::has('portal.dashboard')) {
                 return route('portal.dashboard');
@@ -125,6 +136,16 @@ class AgencyOnboarding
      */
     public function portalHomeRedirectPath(User $user): string
     {
+        if ($user->isTeamProvisionedMember()) {
+            $team = TeamWorkspaceAccess::accessibleTeamsForUser($user)->first();
+
+            if ($team) {
+                session(['portal_team_id' => (int) $team->id]);
+
+                return route('portal.teams', ['team' => $team->id]);
+            }
+        }
+
         if (! $this->isComplete($user)) {
             return route('portal.onboarding');
         }
@@ -156,6 +177,10 @@ class AgencyOnboarding
 
     public function isComplete(User $user): bool
     {
+        if ($user->isTeamProvisionedMember()) {
+            return TeamWorkspaceAccess::accessibleTeamsForUser($user)->isNotEmpty();
+        }
+
         if ($user->isSuperAdmin()) {
             $this->ensureSuperAdminWorkspace($user);
 
@@ -323,7 +348,7 @@ class AgencyOnboarding
     public function isActivelyOnboardingProject(User $user, AgencyProject $project): bool
     {
         if ($this->isAddingAdditionalProject()) {
-            return true;
+            return false;
         }
 
         if (! session('agency_onboarding_project_ready', false)) {
@@ -461,7 +486,10 @@ class AgencyOnboarding
             ])->save();
 
             $project = $project->fresh() ?? $project;
-            $this->setActiveProject($user, $project);
+
+            if (! $this->isAddingAdditionalProject()) {
+                $this->setActiveProject($user, $project);
+            }
 
             return $project;
         } catch (\Throwable $exception) {
@@ -672,6 +700,81 @@ class AgencyOnboarding
         }
     }
 
+    public function canDeleteProject(User $user, AgencyProject $project): bool
+    {
+        if ((int) $project->owner_user_id !== (int) $user->id) {
+            return false;
+        }
+
+        if (! Schema::hasTable('agency_projects')) {
+            return false;
+        }
+
+        $otherCompleteProjects = AgencyProject::query()
+            ->where('owner_user_id', $user->id)
+            ->whereKeyNot($project->id)
+            ->whereNotNull('setup_completed_at')
+            ->count();
+
+        return $otherCompleteProjects >= 1;
+    }
+
+    /**
+     * @return AgencyProject|null Next active project after delete, when one was assigned.
+     */
+    public function deleteProject(User $user, AgencyProject $project): ?AgencyProject
+    {
+        abort_unless($this->canDeleteProject($user, $project), 403);
+
+        $projectId = (int) $project->id;
+        $wasActive = Schema::hasColumn('users', 'active_agency_project_id')
+            && (int) $user->active_agency_project_id === $projectId;
+
+        $nextActive = null;
+
+        DB::transaction(function () use ($user, $project, $projectId, $wasActive, &$nextActive): void {
+            if (Schema::hasTable('website_sites') && Schema::hasColumn('website_sites', 'agency_project_id')) {
+                DB::table('website_sites')
+                    ->where('agency_project_id', $projectId)
+                    ->update(['agency_project_id' => null]);
+            }
+
+            if (Schema::hasTable('website_audit_runs') && Schema::hasColumn('website_audit_runs', 'agency_project_id')) {
+                DB::table('website_audit_runs')
+                    ->where('agency_project_id', $projectId)
+                    ->update(['agency_project_id' => null]);
+            }
+
+            $project->delete();
+
+            if ((int) session('agency_onboarding_active_project_id', 0) === $projectId) {
+                session()->forget([
+                    'agency_onboarding_project_ready',
+                    'agency_onboarding_project_draft',
+                    'agency_onboarding_active_project_id',
+                ]);
+            }
+
+            if ($wasActive) {
+                $nextActive = AgencyProject::query()
+                    ->where('owner_user_id', $user->id)
+                    ->whereNotNull('setup_completed_at')
+                    ->latest('id')
+                    ->first();
+
+                $user = $user->fresh() ?? $user;
+
+                if ($nextActive) {
+                    $this->setActiveProject($user, $nextActive);
+                } elseif (Schema::hasColumn('users', 'active_agency_project_id')) {
+                    $user->forceFill(['active_agency_project_id' => null])->save();
+                }
+            }
+        });
+
+        return $nextActive;
+    }
+
     public function maxSelectableAgents(User $user): int
     {
         $catalogCount = count(AgentCatalog::all());
@@ -724,21 +827,74 @@ class AgencyOnboarding
     /**
      * @return list<string>
      */
+    public function storedEnabledAgentsForProject(?AgencyProject $project): array
+    {
+        if ($project === null) {
+            return ['social'];
+        }
+
+        $validKeys = array_keys(AgentCatalog::all());
+        $enabled = array_values(array_unique(array_intersect(
+            array_values(array_filter((array) $project->enabled_agents)),
+            $validKeys,
+        )));
+
+        return $enabled !== [] ? $enabled : ['social'];
+    }
+
+    /**
+     * @return list<string>
+     */
     public function projectEnabledAgents(User $user): array
     {
         if ($user->isSuperAdmin()) {
             $this->ensureSuperAdminWorkspace($user);
         }
 
-        $project = $this->activeProject($user);
+        $workspaceUser = $this->workspaceAgentContextUser($user);
+
+        $project = $this->activeProject($workspaceUser);
 
         if ($project === null) {
             return $this->defaultSetupSelectedAgents();
         }
 
-        $enabled = array_values(array_filter((array) $project->enabled_agents));
+        return $this->storedEnabledAgentsForProject($project);
+    }
 
-        return $enabled !== [] ? $enabled : ['social'];
+    public function portalUrlAllowedForProject(AgencyProject $project, string $url): bool
+    {
+        $enabled = $this->storedEnabledAgentsForProject($project);
+        $path = (string) parse_url($url, PHP_URL_PATH);
+
+        if ($path === '') {
+            return true;
+        }
+
+        $agent = null;
+
+        if (preg_match('#/portal/agents/([a-z]+)#', $path, $matches) === 1) {
+            $agent = $matches[1];
+        } elseif (str_contains($path, '/portal/publishing') || str_contains($path, '/portal/channels')) {
+            $agent = 'social';
+        }
+
+        if ($agent === null) {
+            return true;
+        }
+
+        return in_array($agent, $enabled, true);
+    }
+
+    public function redirectUrlAfterProjectSwitch(User $user, AgencyProject $project, string $previousUrl): string
+    {
+        $previous = trim($previousUrl);
+
+        if ($previous === '' || ! $this->portalUrlAllowedForProject($project, $previous)) {
+            return $this->portalHomeRedirectPath($user->fresh() ?? $user);
+        }
+
+        return $previous;
     }
 
     /**
@@ -750,6 +906,12 @@ class AgencyOnboarding
         $team = TeamWorkspaceAccess::teamForAgentScope($user);
 
         if (! $team) {
+            return $projectAgents;
+        }
+
+        // Agency owners use per-project agent selection in the portal; team agent
+        // toggles only restrict invited / provisioned members.
+        if (! $user->isTeamProvisionedMember() && (int) $team->owner_user_id === (int) $user->id) {
             return $projectAgents;
         }
 
@@ -1160,6 +1322,7 @@ class AgencyOnboarding
             'portal.projects.switch',
             'portal.projects.update',
             'portal.projects.create',
+            'portal.projects.store',
             'portal.projects.create.cancel',
             'portal.packages',
             'payment.*',
@@ -1201,5 +1364,20 @@ class AgencyOnboarding
         }
 
         return false;
+    }
+
+    protected function workspaceAgentContextUser(User $user): User
+    {
+        if (! $user->isTeamProvisionedMember()) {
+            return $user;
+        }
+
+        $team = TeamWorkspaceAccess::accessibleTeamsForUser($user)->first();
+
+        if ($team?->owner) {
+            return $team->owner;
+        }
+
+        return $user;
     }
 }
