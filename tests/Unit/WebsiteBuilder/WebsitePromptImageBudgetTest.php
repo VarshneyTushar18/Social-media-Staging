@@ -11,9 +11,6 @@ use Modules\AppWebsiteBuilder\Support\WebsiteWizardPagePlan;
 beforeEach(function (): void {
     $store = Mockery::mock(OptionStore::class);
     $store->shouldReceive('get')
-        ->with(WebsitePromptImageBudget::OPTION_KEY, (string) WebsitePromptImageBudget::DEFAULT_LIMIT)
-        ->andReturn((string) WebsitePromptImageBudget::DEFAULT_LIMIT);
-    $store->shouldReceive('get')
         ->with('ai_image_status', '1')
         ->andReturn('1')
         ->byDefault();
@@ -117,18 +114,8 @@ function budgetStructurePlanFromStructuredSections(): array
     ];
 }
 
-test('admin default image budget is six when option is absent', function (): void {
-    expect(WebsitePromptImageBudget::adminConfiguredLimit())->toBe(6);
-});
-
-test('administrator can configure image budget via option store', function (): void {
-    $store = Mockery::mock(OptionStore::class);
-    $store->shouldReceive('get')
-        ->with(WebsitePromptImageBudget::OPTION_KEY, (string) WebsitePromptImageBudget::DEFAULT_LIMIT)
-        ->andReturn('8');
-    app()->instance(OptionStore::class, $store);
-
-    expect(WebsitePromptImageBudget::adminConfiguredLimit())->toBe(8);
+test('structure image budget is fixed at default limit in code', function (): void {
+    expect(WebsitePromptImageBudget::adminConfiguredLimit())->toBe(WebsitePromptImageBudget::DEFAULT_LIMIT);
 });
 
 test('ai-generated logo counts toward structure budget selection', function (): void {
@@ -161,20 +148,6 @@ test('six image budget never selects more than six slots', function (): void {
     expect($budget['configured_limit'])->toBe(6);
     expect(count($budget['excluded_slot_ids'] ?? []))->toBeGreaterThan(0);
     expect($budget['excluded_slot_ids'][0]['reason'] ?? '')->toBe(WebsitePromptImageBudget::REASON_BUDGET_EXHAUSTED);
-});
-
-test('eight image budget permits up to eight selections', function (): void {
-    $store = Mockery::mock(OptionStore::class);
-    $store->shouldReceive('get')
-        ->with(WebsitePromptImageBudget::OPTION_KEY, (string) WebsitePromptImageBudget::DEFAULT_LIMIT)
-        ->andReturn('8');
-    app()->instance(OptionStore::class, $store);
-
-    $content = structureBudgetTestContent();
-    $content = WebsitePromptImageBudget::prepareGenerationPlan($content);
-
-    expect(count($content['ai_image_budget']['selected_slot_ids'] ?? []))->toBe(8);
-    expect($content['ai_image_budget']['configured_limit'])->toBe(8);
 });
 
 test('priority selection is deterministic for identical content', function (): void {

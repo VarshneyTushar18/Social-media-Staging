@@ -3,13 +3,10 @@
 namespace Modules\AppAgencyOnboarding\Livewire;
 
 use Illuminate\Contracts\View\View;
-use Livewire\Attributes\Layout;
-use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 
-#[Layout('appagencyonboarding::layouts.portal-shell')]
-#[Title('Add a project')]
 class OnboardingProject extends Component
 {
     public string $name = '';
@@ -30,10 +27,27 @@ class OnboardingProject extends Component
             return;
         }
 
+        $creatingAnotherProject = request()->routeIs('portal.projects.create');
+
+        if ($creatingAnotherProject) {
+            $onboarding->beginAdditionalProject($user);
+        } elseif ($onboarding->isAddingAdditionalProject()) {
+            $this->redirectRoute('portal.projects.create', navigate: true);
+
+            return;
+        }
+
         $step = $onboarding->currentStep($user);
 
         if ($step === 'done' && ! $onboarding->isAddingAdditionalProject()) {
             $this->redirectRoute('portal.agents.social.overview', navigate: false);
+
+            return;
+        }
+
+        if ($creatingAnotherProject && ! $onboarding->isComplete($user)) {
+            $onboarding->clearAddingAdditionalProject();
+            $this->redirectRoute('portal.onboarding.project', navigate: true);
 
             return;
         }
@@ -72,12 +86,30 @@ class OnboardingProject extends Component
             ? $onboarding->stepperForPage($user, 'project')
             : ['variant' => 'full', 'current' => 2];
 
+        $addingAdditionalProject = $user !== null && $onboarding->isAddingAdditionalProject();
+        $agents = AgentCatalog::all();
+        $maxAgents = $user !== null ? $onboarding->maxSelectableAgents($user) : count($agents);
+        $defaultSelectedAgents = $addingAdditionalProject
+            ? $onboarding->defaultSetupSelectedAgents()
+            : [];
+
+        $pageTitle = $addingAdditionalProject
+            ? __('Add a project')
+            : __('Create your project');
+
         return view('appagencyonboarding::livewire.onboarding-project', [
             'currentStep' => $stepper['current'],
             'stepperVariant' => $stepper['variant'],
+            'hideStepper' => $addingAdditionalProject,
+            'addingAdditionalProject' => $addingAdditionalProject,
             'projectStepBackUrl' => $user !== null ? $onboarding->projectStepBackUrl($user) : route('portal.onboarding.plan'),
             'industries' => $industries,
             'planName' => $user?->plan?->name ?? __('No plan'),
+            'agents' => $agents,
+            'maxAgents' => $maxAgents,
+            'defaultSelectedAgents' => $defaultSelectedAgents,
+        ])->layout('appagencyonboarding::layouts.portal-shell', [
+            'title' => $pageTitle,
         ]);
     }
 }

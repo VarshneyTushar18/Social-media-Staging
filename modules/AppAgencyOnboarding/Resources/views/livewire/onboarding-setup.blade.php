@@ -9,6 +9,9 @@
         $selectedList = $allAgentKeys;
     }
     $selectedCount = count($selectedList);
+    $setupPrefillStorageKey = 'onboarding-setup-prefill:'.($project?->getKey() ?? session('agency_onboarding_active_project_id', 'draft'));
+    $shouldAutoPrefillRequirements = trim((string) old('goals', $goals)) === ''
+        && trim((string) old('target_audience', $target_audience)) === '';
 @endphp
 
 <div
@@ -93,33 +96,203 @@
         </x-ui.card>
     @endif
 
-    <form action="{{ route('portal.onboarding.setup.store') }}" method="post" class="space-y-5">
+    <form
+        action="{{ route('portal.onboarding.setup.store') }}"
+        method="post"
+        class="space-y-5"
+        novalidate
+        x-data="{
+            prefillLoading: false,
+            prefillStorageKey: @js($setupPrefillStorageKey),
+            prefillUrl: @js(route('portal.onboarding.setup.prefill')),
+            csrfToken: @js(csrf_token()),
+            shouldAutoPrefill: @js($shouldAutoPrefillRequirements),
+            goalsError: @js($errors->first('goals')),
+            audienceError: @js($errors->first('target_audience')),
+            budgetError: @js($errors->first('monthly_budget')),
+            toneError: @js($errors->first('brand_tone')),
+            requiredMessage: @js(__('This field is required.')),
+            goalsAiSuggested: @js($goalsAiSuggested),
+            audienceAiSuggested: @js($targetAudienceAiSuggested),
+            goalsEditedByUser: @js($goalsAiSuggested && old('goals') !== null),
+            audienceEditedByUser: @js($targetAudienceAiSuggested && old('target_audience') !== null),
+            goalsFieldEmphasized: @js($goalsAiSuggested && old('goals') !== null),
+            audienceFieldEmphasized: @js($targetAudienceAiSuggested && old('target_audience') !== null),
+            aiSuggestedLabel: @js(__('AI suggested')),
+            aiSuggestedEditedLabel: @js(__('Edited by you')),
+            aiSuggestionBadgeLabel(edited) {
+                return edited ? this.aiSuggestedEditedLabel : this.aiSuggestedLabel;
+            },
+            aiSuggestionBadgeStyle(edited) {
+                if (edited) {
+                    return {
+                        backgroundColor: 'rgba(var(--theme-border-color-rgb, 148, 163, 184), 0.28)',
+                        color: 'var(--theme-muted-text-color)',
+                    };
+                }
+
+                return {
+                    backgroundColor: 'rgba(var(--theme-accent-rgb), 0.14)',
+                    color: 'var(--theme-accent)',
+                };
+            },
+            goalsBorderColor: @js($errors->has('goals') ? 'rgba(var(--theme-danger-color-rgb, 239, 68, 68), 0.55)' : 'var(--theme-border-color)'),
+            audienceBorderColor: @js($errors->has('target_audience') ? 'rgba(var(--theme-danger-color-rgb, 239, 68, 68), 0.55)' : 'var(--theme-border-color)'),
+            aiFieldTextColor(isSuggested, emphasized) {
+                return isSuggested && ! emphasized ? 'var(--theme-muted-text-color)' : 'var(--theme-input-text)';
+            },
+            applyPrefill(data) {
+                if (data?.goals && this.$refs.setupGoals) {
+                    this.$refs.setupGoals.value = data.goals;
+                    this.goalsError = '';
+                    this.goalsAiSuggested = true;
+                    this.goalsEditedByUser = false;
+                    this.goalsFieldEmphasized = false;
+                }
+                if (data?.target_audience && this.$refs.setupAudience) {
+                    this.$refs.setupAudience.value = data.target_audience;
+                    this.audienceError = '';
+                    this.audienceAiSuggested = true;
+                    this.audienceEditedByUser = false;
+                    this.audienceFieldEmphasized = false;
+                }
+            },
+            async prefillRequirements() {
+                if (this.prefillLoading) {
+                    return;
+                }
+                const goalsVal = (this.$refs.setupGoals?.value ?? '').trim();
+                const audienceVal = (this.$refs.setupAudience?.value ?? '').trim();
+                if (goalsVal !== '' || audienceVal !== '') {
+                    return;
+                }
+                if (sessionStorage.getItem(this.prefillStorageKey) === '1') {
+                    return;
+                }
+                this.prefillLoading = true;
+                try {
+                    const response = await fetch(this.prefillUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': this.csrfToken,
+                        },
+                        body: '{}',
+                        credentials: 'same-origin',
+                    });
+                    const payload = await response.json();
+                    if (response.ok && payload?.ok) {
+                        this.applyPrefill(payload);
+                        sessionStorage.setItem(this.prefillStorageKey, '1');
+                    }
+                } catch (error) {
+                    return;
+                } finally {
+                    this.prefillLoading = false;
+                }
+            },
+            validateRequired(refName, errorField) {
+                const value = (this.$refs[refName]?.value ?? '').trim();
+                if (value === '') {
+                    this[errorField] = this.requiredMessage;
+                    this.$refs[refName]?.focus();
+                    return false;
+                }
+                this[errorField] = '';
+                return true;
+            },
+            validateForm() {
+                const goalsOk = this.validateRequired('setupGoals', 'goalsError');
+                const audienceOk = this.validateRequired('setupAudience', 'audienceError');
+                const budgetOk = this.validateRequired('setupBudget', 'budgetError');
+                const toneOk = this.validateRequired('setupTone', 'toneError');
+                return goalsOk && audienceOk && budgetOk && toneOk;
+            },
+        }"
+        x-init="if (shouldAutoPrefill) { $nextTick(() => prefillRequirements()); }"
+        x-on:submit="if (! validateForm()) { $event.preventDefault(); }"
+    >
         @csrf
 
         <x-ui.card class="p-5 sm:p-7">
             <p class="text-base font-semibold" style="color: var(--theme-header-text-color);">1. {{ __('Requirements') }}</p>
             <div class="mt-5 space-y-5">
                 <div class="space-y-2.5">
-                    <x-ui.label for="setup-goals">{{ __('Goals for this project') }}</x-ui.label>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <x-ui.label for="setup-goals" class="mb-0">{{ __('Goals for this project') }}</x-ui.label>
+                        <span
+                            x-show="goalsAiSuggested"
+                            x-cloak
+                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide transition-colors duration-200"
+                            x-bind:style="aiSuggestionBadgeStyle(goalsEditedByUser)"
+                        >
+                            <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+                            <span x-text="aiSuggestionBadgeLabel(goalsEditedByUser)"></span>
+                        </span>
+                    </div>
                     <textarea
                         id="setup-goals"
                         name="goals"
                         rows="3"
-                        class="w-full border px-4 py-3 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
-                        style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text);"
+                        x-ref="setupGoals"
+                        x-on:input="if (($event.target.value ?? '').trim() !== '') { goalsError = ''; } if (goalsAiSuggested) { goalsEditedByUser = true; goalsFieldEmphasized = true; }"
+                        x-on:focus="if (goalsAiSuggested) { goalsFieldEmphasized = true; }"
+                        @if ($errors->has('goals')) aria-invalid="true" @endif
+                        class="w-full border px-4 py-3 text-sm font-normal shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
+                        x-bind:style="{
+                            borderRadius: 'var(--theme-input-radius, 0.75rem)',
+                            borderColor: goalsBorderColor,
+                            backgroundColor: 'var(--theme-input-surface)',
+                            color: aiFieldTextColor(goalsAiSuggested, goalsFieldEmphasized),
+                        }"
                     >{{ old('goals', $goals) }}</textarea>
+                    <p
+                        x-show="goalsError"
+                        x-cloak
+                        x-text="goalsError"
+                        class="text-sm font-medium"
+                        style="color: var(--theme-danger-color);"
+                    ></p>
                 </div>
 
                 <div class="space-y-2.5">
-                    <x-ui.label for="setup-audience">{{ __('Target audience') }}</x-ui.label>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <x-ui.label for="setup-audience" class="mb-0">{{ __('Target audience') }}</x-ui.label>
+                        <span
+                            x-show="audienceAiSuggested"
+                            x-cloak
+                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide transition-colors duration-200"
+                            x-bind:style="aiSuggestionBadgeStyle(audienceEditedByUser)"
+                        >
+                            <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+                            <span x-text="aiSuggestionBadgeLabel(audienceEditedByUser)"></span>
+                        </span>
+                    </div>
                     <input
                         id="setup-audience"
                         name="target_audience"
                         type="text"
+                        x-ref="setupAudience"
                         value="{{ old('target_audience', $target_audience) }}"
-                        class="flex h-11 w-full border px-4 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
-                        style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text);"
+                        x-on:input="if (($event.target.value ?? '').trim() !== '') { audienceError = ''; } if (audienceAiSuggested) { audienceEditedByUser = true; audienceFieldEmphasized = true; }"
+                        x-on:focus="if (audienceAiSuggested) { audienceFieldEmphasized = true; }"
+                        @if ($errors->has('target_audience')) aria-invalid="true" @endif
+                        class="flex h-11 w-full border px-4 text-sm font-normal shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
+                        x-bind:style="{
+                            borderRadius: 'var(--theme-input-radius, 0.75rem)',
+                            borderColor: audienceBorderColor,
+                            backgroundColor: 'var(--theme-input-surface)',
+                            color: aiFieldTextColor(audienceAiSuggested, audienceFieldEmphasized),
+                        }"
                     />
+                    <p
+                        x-show="audienceError"
+                        x-cloak
+                        x-text="audienceError"
+                        class="text-sm font-medium"
+                        style="color: var(--theme-danger-color);"
+                    ></p>
                 </div>
 
                 <div class="grid gap-5 sm:grid-cols-2">
@@ -129,8 +302,10 @@
                             <select
                                 id="setup-budget"
                                 name="monthly_budget"
+                                x-ref="setupBudget"
+                                x-on:change="if (($event.target.value ?? '').trim() !== '') { budgetError = ''; }"
                                 class="flex h-11 w-full appearance-none border px-4 pr-14 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
-                                style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text);"
+                                style="border-radius: var(--theme-input-radius, 0.75rem); border-color: @if ($errors->has('monthly_budget')) rgba(var(--theme-danger-color-rgb, 239, 68, 68), 0.55) @else var(--theme-border-color) @endif; background-color: var(--theme-input-surface); color: var(--theme-input-text);"
                             >
                                 @foreach ($budgetOptions as $value => $label)
                                     <option value="{{ $value }}" @selected(old('monthly_budget', $monthly_budget) === $value)>{{ $label }}</option>
@@ -140,6 +315,13 @@
                                 <i class="fa-solid fa-chevron-down text-xs"></i>
                             </span>
                         </div>
+                        <p
+                            x-show="budgetError"
+                            x-cloak
+                            x-text="budgetError"
+                            class="text-sm font-medium"
+                            style="color: var(--theme-danger-color);"
+                        ></p>
                     </div>
                     <div class="space-y-2.5">
                         <x-ui.label for="setup-tone">{{ __('Brand tone') }}</x-ui.label>
@@ -147,8 +329,10 @@
                             <select
                                 id="setup-tone"
                                 name="brand_tone"
+                                x-ref="setupTone"
+                                x-on:change="if (($event.target.value ?? '').trim() !== '') { toneError = ''; }"
                                 class="flex h-11 w-full appearance-none border px-4 pr-14 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
-                                style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text);"
+                                style="border-radius: var(--theme-input-radius, 0.75rem); border-color: @if ($errors->has('brand_tone')) rgba(var(--theme-danger-color-rgb, 239, 68, 68), 0.55) @else var(--theme-border-color) @endif; background-color: var(--theme-input-surface); color: var(--theme-input-text);"
                             >
                                 @foreach ($toneOptions as $value => $label)
                                     <option value="{{ $value }}" @selected(old('brand_tone', $brand_tone) === $value)>{{ $label }}</option>
@@ -158,6 +342,13 @@
                                 <i class="fa-solid fa-chevron-down text-xs"></i>
                             </span>
                         </div>
+                        <p
+                            x-show="toneError"
+                            x-cloak
+                            x-text="toneError"
+                            class="text-sm font-medium"
+                            style="color: var(--theme-danger-color);"
+                        ></p>
                     </div>
                 </div>
             </div>
@@ -213,9 +404,8 @@
 
         <div class="flex flex-col-reverse gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
             <x-ui.button
-                type="button"
                 variant="outline"
-                x-on:click.stop="window.location.href = @js(route('portal.onboarding.project'))"
+                href="{{ route('portal.onboarding.project') }}"
             >
                 <i class="fa-solid fa-arrow-left text-xs"></i>
                 {{ __('Back') }}

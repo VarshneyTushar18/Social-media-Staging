@@ -2,13 +2,12 @@
 
 namespace Modules\AppWebsiteBuilder\Support;
 
-use Modules\AdminSettings\Support\OptionStore;
-
 /**
- * Administrator-controlled AI image budgets for structure-driven prompt websites.
+ * Code-defined AI image budget for structure-driven prompt websites.
  */
 final class WebsitePromptImageBudget
 {
+    /** @deprecated No longer exposed in admin; kept for legacy option rows only. */
     public const OPTION_KEY = 'website_builder_prompt_ai_image_budget';
 
     public const DEFAULT_LIMIT = 6;
@@ -46,9 +45,7 @@ final class WebsitePromptImageBudget
 
     public static function adminConfiguredLimit(): int
     {
-        $raw = (int) app(OptionStore::class)->get(self::OPTION_KEY, (string) self::DEFAULT_LIMIT);
-
-        return in_array($raw, self::ALLOWED_LIMITS, true) ? $raw : self::DEFAULT_LIMIT;
+        return self::DEFAULT_LIMIT;
     }
 
     /**

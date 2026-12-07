@@ -34,12 +34,7 @@ class SwitchAgencyProjectController
         $user = $user->fresh();
 
         $previous = (string) url()->previous();
-        $previousPath = (string) parse_url($previous, PHP_URL_PATH);
 
-        if ($previous !== '' && str_contains($previousPath, '/portal')) {
-            return redirect()->to($previous);
-        }
-
-        return redirect()->to($onboarding->portalHomeRedirectPath($user));
+        return redirect()->to($onboarding->redirectUrlAfterProjectSwitch($user, $project, $previous));
     }
 }

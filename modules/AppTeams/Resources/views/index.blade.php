@@ -1,9 +1,8 @@
 @php
     $team = $teamModel;
     $memberCount = $team?->members?->count() ?? 0;
-    $inviteCount = $pendingInvites->count();
-    $reviewCount = $reviews->where('status', 'pending')->count();
-    $conversationCount = $conversations->count();
+    $reviewCount = (int) ($pendingReviewCount ?? $reviews->where('status', 'pending')->count());
+    $conversationCount = (int) ($conversationCount ?? $conversations->count());
     $conversationStreamPayload = [
         'teamId' => (int) ($team?->id ?? 0),
         'activeConversationId' => (int) ($activeConversation?->id ?? 0),
@@ -41,23 +40,58 @@
                     <span class="inline-flex h-2 w-2 rounded-full" style="background-color: var(--theme-accent);"></span>
                     {{ __('Team workspace') }}
                 </div>
-                <h1 class="mt-4 text-[1.9rem] font-semibold tracking-[-0.05em] sm:text-[2.2rem]" style="color: var(--theme-header-text-color);">{{ $team?->name ?: __('Join a team') }}</h1>
+                <h1 class="mt-4 text-[1.9rem] font-semibold tracking-[-0.05em] sm:text-[2.2rem]" style="color: var(--theme-header-text-color);">{{ __('Teams') }}</h1>
                 <p class="mt-3 max-w-2xl text-sm leading-7 sm:text-[0.98rem]" style="color: var(--theme-muted-text-color);">
-                    {{ $team
-                        ? __('Manage roles, invites, post approvals, and collaboration for your publishing team from one workspace.')
-                        : __('Redeem an invite code to join your team workspace and collaborate on approvals, discussion, and scheduled posts.') }}
+                    @if ($team)
+                        {{ __('Managing :team — roles, invites, approvals, and collaboration for this workspace.', ['team' => $team->name]) }}
+                    @else
+                        {{ __('Create your own team if your plan allows it, or ask an owner to add you from their team.') }}
+                    @endif
                 </p>
             </div>
 
-            @if ($team && $canManageInvites)
-                <div class="flex w-full flex-col gap-3 xl:max-w-sm xl:items-end">
+            <div class="flex w-full flex-col items-stretch gap-3 xl:max-w-xl xl:items-end">
+                <div class="flex flex-wrap gap-2 xl:justify-end">
+                    @if ($canCreateOwnedTeam ?? false)
+                        <x-ui.modal
+                            width="md"
+                            open-event="team-create-modal-open"
+                            close-event="team-create-modal-close"
+                            :initially-open="request()->boolean('open_create_team')"
+                            :title="__('Create team')"
+                            :description="($maxOwnedTeams ?? -1) >= 0
+                                ? __('You are using :used of :max owned teams on your plan.', ['used' => number_format((int) ($ownedTeamCount ?? 0)), 'max' => number_format((int) $maxOwnedTeams)])
+                                : __('Add another team workspace you own. Members and invites are managed per team.')"
+                        >
+                            <x-slot:trigger>
+                                <x-ui.button type="button" variant="outline">
+                                    <i class="fa-solid fa-plus"></i>
+                                    {{ __('Create team') }}
+                                </x-ui.button>
+                            </x-slot:trigger>
+
+                            <form id="team-create-modal-form" wire:submit="createTeam" class="space-y-4">
+                                <x-ui.input wire:model.defer="new_team_name" name="new_team_name" :label="__('Team name')" :error="$errors->first('new_team_name')" :placeholder="__('e.g. Acme Marketing')" />
+                                <x-ui.textarea wire:model.defer="new_team_description" name="new_team_description" :label="__('Description')" rows="3" :error="$errors->first('new_team_description')" />
+                            </form>
+
+                            <x-slot:footer>
+                                <div class="flex justify-end gap-2">
+                                    <x-ui.button type="button" variant="outline" x-on:click="$dispatch('team-create-modal-close')">{{ __('Cancel') }}</x-ui.button>
+                                    <x-ui.button type="submit" form="team-create-modal-form" wire:loading.attr="disabled" wire:target="createTeam">{{ __('Create team') }}</x-ui.button>
+                                </div>
+                            </x-slot:footer>
+                        </x-ui.modal>
+                    @endif
+
+                    @if ($team && $canManageInvites)
                     <x-ui.modal
                         width="lg"
                         open-event="team-invite-modal-open"
                         close-event="team-invite-modal-close"
-                        :initially-open="$errors->hasAny(['email', 'message', 'expires_at', 'invite_permissions', 'inviteManagedAccounts'])"
+                        :initially-open="$errors->hasAny(['invite_member_name', 'invite_member_username', 'email', 'invite_password', 'invite_password_confirmation', 'message', 'invite_permissions', 'inviteManagedAccounts'])"
                         :title="__('Invite member')"
-                        :description="__('Create a workspace invite by email or generate a code-based invitation with an expiry date.')"
+                        :description="__('Create a member account, set their access, and send login details by email. They join this team only — no personal workspace is created.')"
                         body-class="overflow-visible max-h-none px-6 py-6"
                     >
                         <x-slot:trigger>
@@ -67,18 +101,42 @@
                         </x-slot:trigger>
 
                         <form id="team-invite-modal-form" wire:submit="createInvite" class="space-y-5">
-                            <x-ui.input wire:model="email" name="email" :label="__('Email address')" :placeholder="__('member@company.com')" :error="$errors->first('email')" />
+                            <div class="grid gap-4 md:grid-cols-2">
+                                <x-ui.input wire:model="invite_member_name" name="invite_member_name" :label="__('Full name')" :error="$errors->first('invite_member_name')" />
+                                <x-ui.input wire:model="invite_member_username" name="invite_member_username" :label="__('Username')" :error="$errors->first('invite_member_username')" />
+                            </div>
+                            <x-ui.input wire:model="email" name="email" type="email" :label="__('Email address')" :placeholder="__('member@company.com')" :error="$errors->first('email')" />
+                            <div class="grid gap-4 md:grid-cols-2">
+                                <x-ui.input wire:model="invite_password" name="invite_password" type="password" :label="__('Password')" :error="$errors->first('invite_password')" autocomplete="new-password" />
+                                <x-ui.input wire:model="invite_password_confirmation" name="invite_password_confirmation" type="password" :label="__('Confirm password')" :error="$errors->first('invite_password_confirmation')" autocomplete="new-password" />
+                            </div>
 
                             <x-ui.textarea wire:model="message" name="message" :label="__('Invite message')" :error="$errors->first('message')" rows="3">{{ $message }}</x-ui.textarea>
 
                             <x-ui.field :label="__('Permissions')" :help="__('Choose what this invited member will be allowed to access after joining.')">
-                                <div class="grid gap-3 md:grid-cols-2">
-                                    @foreach ($teamPermissionLabels as $permissionKey => $permissionLabel)
-                                        <x-ui.checkbox
-                                            wire:model="invite_permissions"
-                                            :value="$permissionKey"
-                                            :label="$permissionLabel"
-                                        />
+                                <div class="space-y-5">
+                                    @foreach ($teamPermissionGroups as $permissionGroup)
+                                        <div class="space-y-3">
+                                            <p class="text-xs font-semibold uppercase tracking-[0.16em]" style="color: var(--theme-muted-text-color);">
+                                                {{ $permissionGroup['label'] }}
+                                            </p>
+                                            @if (\Modules\AppTeams\Support\TeamAgentModuleCatalog::isAgentUnderDevelopment((string) ($permissionGroup['key'] ?? '')))
+                                                <div class="rounded-xl border px-4 py-5 text-sm leading-6" style="border-color: rgba(var(--theme-border-color-rgb), 0.55); color: var(--theme-muted-text-color);">
+                                                    <span class="font-semibold" style="color: var(--theme-header-text-color);">{{ __('Under development — Coming soon') }}</span>
+                                                    <span class="mt-1 block">{{ __('Permissions for this area cannot be assigned yet.') }}</span>
+                                                </div>
+                                            @else
+                                                <div class="grid gap-3 md:grid-cols-2">
+                                                    @foreach ($permissionGroup['items'] as $permissionKey => $permissionLabel)
+                                                        <x-ui.checkbox
+                                                            wire:model="invite_permissions"
+                                                            :value="$permissionKey"
+                                                            :label="$permissionLabel"
+                                                        />
+                                                    @endforeach
+                                                </div>
+                                            @endif
+                                        </div>
                                     @endforeach
                                 </div>
                                 @if ($errors->first('invite_permissions'))
@@ -104,18 +162,18 @@
                                 </x-ui.field>
                             @endif
 
-                            <x-ui.date-picker wire:model="expires_at" name="expires_at" :label="__('Expires on')" :value="$expires_at" :error="$errors->first('expires_at')" />
                         </form>
 
                         <x-slot:footer>
                             <div class="flex items-center justify-end gap-3">
                                 <x-ui.button type="button" variant="outline" x-on:click="$dispatch('team-invite-modal-close')">{{ __('Cancel') }}</x-ui.button>
-                                <x-ui.button type="submit" form="team-invite-modal-form">{{ __('Create invite') }}</x-ui.button>
+                                <x-ui.button type="submit" form="team-invite-modal-form">{{ __('Create member & send email') }}</x-ui.button>
                             </div>
                         </x-slot:footer>
                     </x-ui.modal>
+                    @endif
                 </div>
-            @endif
+            </div>
         </div>
     </section>
 
@@ -123,40 +181,39 @@
         <x-ui.alert inline variant="danger" :description="$errorMessage" />
     @endif
 
-    @if (! $team)
-        <section class="grid gap-4 xl:grid-cols-[28rem_minmax(0,1fr)]">
-            <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
-                <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                    <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Redeem invite code') }}</p>
-                </div>
-                <form wire:submit="redeemInvite" class="space-y-4 px-5 py-5">
-                    <x-ui.input wire:model="invite_code" name="invite_code" :label="__('Invite code')" :error="$errors->first('invite_code')" :placeholder="__('Enter 8-character code')" />
-                    <x-ui.button type="submit">{{ __('Join team') }}</x-ui.button>
-                </form>
-            </div>
+    @include('appteams::partials.teams-directory')
 
-            <div class="rounded-[1.25rem] border px-6 py-8" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
-                <x-ui.empty
-                    icon="fa-solid fa-user-group"
-                    :title="__('No Team Assigned Yet')"
-                    :description="__('Your account is not attached to a workspace yet. Ask the team owner for an invite email or a join code, then redeem it here.')"
-                />
-            </div>
+    @if (! $team)
+        <section class="grid gap-4 {{ ($canCreateOwnedTeam ?? false) ? 'xl:grid-cols-[28rem]' : 'xl:grid-cols-1' }}">
+            @if ($canCreateOwnedTeam ?? false)
+                <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
+                    <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
+                        <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Create your team') }}</p>
+                    </div>
+                    <form wire:submit="createTeam" class="space-y-4 px-5 py-5">
+                        <x-ui.input wire:model.defer="new_team_name" name="new_team_name_empty" :label="__('Team name')" :error="$errors->first('new_team_name')" />
+                        <x-ui.textarea wire:model.defer="new_team_description" name="new_team_description_empty" :label="__('Description')" rows="3" :error="$errors->first('new_team_description')" />
+                        <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="createTeam">{{ __('Create team') }}</x-ui.button>
+                    </form>
+                </div>
+            @else
+                <div class="rounded-[1.25rem] border px-6 py-8" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
+                    <x-ui.empty
+                        icon="fa-solid fa-user-group"
+                        :title="__('No Team Assigned Yet')"
+                        :description="__('Your account is not attached to a workspace yet. Ask a team owner to invite you by email from their team.')"
+                    />
+                </div>
+            @endif
         </section>
     @else
         @php($isMemberLayout = ! in_array((string) $currentUserTeamRole, ['owner', 'admin'], true))
         @if (! $isMemberLayout)
-        <div class="grid gap-4 sm:grid-cols-2 {{ ($canManageInvites || ($publishingEnabled && $canApprovePosts) || $chatEnabled) ? 'xl:grid-cols-4' : 'xl:grid-cols-2' }}">
+        <div class="grid gap-4 sm:grid-cols-2 {{ (($publishingEnabled && $canApprovePosts) || $chatEnabled) ? 'xl:grid-cols-3' : 'xl:grid-cols-2' }}">
             <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 96%, transparent);">
                 <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Members') }}</p>
                 <p class="mt-2 text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ number_format($memberCount) }}</p>
             </div>
-            @if ($canManageInvites)
-                <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(59,130,246,0.05);">
-                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Pending invites') }}</p>
-                    <p class="mt-2 text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ number_format($inviteCount) }}</p>
-                </div>
-            @endif
             @if ($publishingEnabled && $canApprovePosts)
                 <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(245,158,11,0.05);">
                     <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Awaiting approval') }}</p>
@@ -172,16 +229,28 @@
         </div>
 
         <div
+            wire:key="teams-owner-tabs-{{ (int) ($team?->id ?? 0) }}"
             x-data="{
-                teamsTab: @js($teams_tab ?? 'overview'),
+                teamsTab: $wire.$entangle('teams_tab'),
+                chatEnabled: @js((bool) ($chatEnabled ?? false)),
                 teamId: @js((int) ($team?->id ?? 0)),
                 unreadChatCount: 0,
                 conversationMessageCounts: {},
-                availableTabs: ['overview', 'members', 'chat', 'approvals'],
+                normalizeTeamsTab(tab) {
+                    const allowed = this.chatEnabled
+                        ? ['overview', 'members', 'chat', 'approvals']
+                        : ['overview', 'members', 'approvals'];
+
+                    if (! allowed.includes(tab)) {
+                        return 'overview';
+                    }
+
+                    return tab;
+                },
                 init() {
-                    const urlTab = new URL(window.location.href).searchParams.get('teams_tab');
-                    if (this.availableTabs.includes(urlTab)) {
-                        this.teamsTab = urlTab;
+                    const normalized = this.normalizeTeamsTab(this.teamsTab);
+                    if (normalized !== this.teamsTab) {
+                        this.teamsTab = normalized;
                     }
 
                     window.addEventListener('team-chat-snapshot', (event) => {
@@ -218,17 +287,7 @@
                         }
                     });
                 },
-                setTeamsTab(tab) {
-                    if (! this.availableTabs.includes(tab)) {
-                        tab = 'overview';
-                    }
-
-                    this.teamsTab = tab;
-
-                    if (tab === 'chat') {
-                        this.unreadChatCount = 0;
-                    }
-
+                syncTeamsTabUrl(tab) {
                     const url = new URL(window.location.href);
 
                     if (tab === 'overview') {
@@ -238,6 +297,21 @@
                     }
 
                     window.history.replaceState({}, '', url);
+                },
+                setTeamsTab(tab) {
+                    tab = this.normalizeTeamsTab(tab);
+                    this.syncTeamsTabUrl(tab);
+                    this.teamsTab = tab;
+
+                    if (tab === 'chat') {
+                        $wire.set('teams_tab', tab);
+                    } else {
+                        window.__appShellCurrent?.suppressLoadingFor?.(1500);
+                    }
+
+                    if (tab === 'chat') {
+                        this.unreadChatCount = 0;
+                    }
                 }
             }"
             class="space-y-4"
@@ -251,517 +325,21 @@
                         <span x-cloak x-show="unreadChatCount > 0" x-text="unreadChatCount > 99 ? '99+' : unreadChatCount" class="inline-flex min-w-[1.2rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none" style="background-color: rgba(225,29,72,0.14); color: rgb(225,29,72);"></span>
                     </button>
                 @endif
-                @if ($publishingEnabled)
-                    <button type="button" x-on:click="setTeamsTab('approvals')" class="rounded-full border px-4 py-2 text-sm font-semibold transition" :style="teamsTab === 'approvals' ? 'border-color: rgba(245,158,11,0.28); background-color: rgba(245,158,11,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Approvals') }}</button>
-                @endif
+                <button type="button" x-on:click="setTeamsTab('approvals')" class="rounded-full border px-4 py-2 text-sm font-semibold transition" :style="teamsTab === 'approvals' ? 'border-color: rgba(245,158,11,0.28); background-color: rgba(245,158,11,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Approvals') }}</button>
             </div>
 
-        <div
-            class="grid gap-4 xl:grid-cols-[24rem_minmax(0,1fr)]"
-            :style="teamsTab === 'overview' ? '' : 'grid-template-columns: minmax(0,1fr);'"
-        >
+        <div class="grid gap-4" style="grid-template-columns: minmax(0, 1fr);">
             <section class="space-y-4" x-show="teamsTab === 'overview'" x-cloak>
-                <div
-                    class="rounded-[1.25rem] border"
-                    style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);"
-                >
-                    <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                        <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Team profile') }}</p>
-                    </div>
-                    @if ($canManageTeam)
-                        <form wire:submit.prevent="saveTeam" class="space-y-4 px-5 py-5" data-no-loading>
-                            <div class="space-y-2.5" data-no-loading>
-                                <x-ui.label>{{ __('Team name') }}</x-ui.label>
-                                <input
-                                    type="text"
-                                    name="team_name"
-                                    wire:model.defer="team_name"
-                                    data-no-loading
-                                    class="flex h-11 w-full border px-4 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 placeholder:font-normal placeholder:text-[var(--theme-input-placeholder)] focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
-                                    style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text);"
-                                >
-                                @if ($errors->first('team_name'))
-                                    <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('team_name') }}</p>
-                                @endif
-                            </div>
-
-                            <div class="space-y-2.5" data-no-loading>
-                                <x-ui.label>{{ __('Description') }}</x-ui.label>
-                                <textarea
-                                    name="team_description"
-                                    wire:model.defer="team_description"
-                                    rows="4"
-                                    data-no-loading
-                                    class="flex min-h-32 w-full border px-4 py-3.5 text-sm leading-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 placeholder:text-[var(--theme-input-placeholder)] focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
-                                    style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text);"
-                                ></textarea>
-                                @if ($errors->first('team_description'))
-                                    <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('team_description') }}</p>
-                                @endif
-                            </div>
-
-                            <div class="space-y-2.5" data-no-loading>
-                                <x-ui.label>{{ __('Enabled modules') }}</x-ui.label>
-                                <div class="grid gap-3 sm:grid-cols-2">
-                                    @foreach ($teamModuleLabels as $moduleKey => $moduleLabel)
-                                        @php($checkboxId = 'team-module-'.$moduleKey)
-                                        <label for="{{ $checkboxId }}" class="group inline-flex cursor-pointer items-start gap-3" data-no-loading>
-                                            <input
-                                                id="{{ $checkboxId }}"
-                                                type="checkbox"
-                                                value="{{ $moduleKey }}"
-                                                wire:model.defer="enabled_modules"
-                                                data-no-loading
-                                                class="peer sr-only"
-                                            >
-                                            <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[0.4rem] border border-slate-300 bg-white text-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-all duration-150 group-hover:border-[color:rgba(var(--theme-accent-rgb),0.45)] peer-checked:border-[color:var(--theme-accent)] peer-checked:bg-[color:var(--theme-accent)] peer-checked:text-white peer-checked:shadow-[0_0_0_3px_rgba(var(--theme-accent-rgb),0.14)] peer-checked:[&_svg]:opacity-100">
-                                                <svg viewBox="0 0 16 16" aria-hidden="true" class="h-3.5 w-3.5 opacity-0 transition-opacity duration-150" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
-                                                    <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
-                                                </svg>
-                                            </span>
-                                            <span class="min-w-0 pt-0.5">
-                                                <span class="block text-sm font-medium" style="color: var(--theme-header-text-color);">{{ $moduleLabel }}</span>
-                                            </span>
-                                        </label>
-                                    @endforeach
-                                </div>
-                                <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Choose which modules this workspace should expose to members.') }}</p>
-                                @if ($errors->first('enabled_modules'))
-                                    <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('enabled_modules') }}</p>
-                                @elseif ($errors->first('enabled_modules.*'))
-                                    <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('enabled_modules.*') }}</p>
-                                @endif
-                            </div>
-
-                            <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="saveTeam">{{ __('Save team') }}</x-ui.button>
-                        </form>
-                    @else
-                        <div class="space-y-4 px-5 py-5">
-                            <div>
-                                <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Team name') }}</p>
-                                <p class="mt-2 text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ $team->name }}</p>
-                            </div>
-                            <div>
-                                <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Description') }}</p>
-                                <p class="mt-2 text-sm leading-7" style="color: var(--theme-muted-text-color);">{{ $team->description ?: __('No team description yet.') }}</p>
-                            </div>
-                            <div>
-                                <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Enabled modules') }}</p>
-                                <div class="mt-2 flex flex-wrap gap-2">
-                                    @foreach ($enabled_modules as $moduleKey)
-                                        <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]" style="background-color: rgba(var(--theme-accent-rgb), 0.08); color: var(--theme-header-text-color);">
-                                            {{ $teamModuleLabels[$moduleKey] ?? str($moduleKey)->headline() }}
-                                        </span>
-                                    @endforeach
-                                </div>
-                            </div>
-                        </div>
-                    @endif
-                </div>
-
-                @if (($accessibleTeams ?? collect())->count() > 1)
-                    <form wire:submit="switchTeam" class="rounded-[1.25rem] border p-5" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
-                        <div class="flex items-center justify-between gap-3">
-                            <div>
-                                <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Switch team') }}</p>
-                                <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Jump between owned teams and joined workspaces from here.') }}</p>
-                            </div>
-                            <span class="rounded-full px-2.5 py-1 text-[11px] font-medium" style="background-color: rgba(59,130,246,0.09); color: var(--theme-header-text-color);">
-                                {{ number_format(($accessibleTeams ?? collect())->count()) }} {{ __('teams') }}
-                            </span>
-                        </div>
-                        <div class="mt-4">
-                            <x-ui.select wire:model="team" name="team" :label="__('Workspace')">
-                                @foreach ($accessibleTeams as $workspaceTeam)
-                                    <option value="{{ $workspaceTeam->id }}" @selected((int) ($team?->id ?? 0) === (int) $workspaceTeam->id)>
-                                        {{ $workspaceTeam->name }}
-                                    </option>
-                                @endforeach
-                            </x-ui.select>
-                        </div>
-                        <div class="mt-4 flex justify-end">
-                            <x-ui.button type="submit" variant="outline">{{ __('Open') }}</x-ui.button>
-                        </div>
-                    </form>
-                @endif
-
+                @include('appteams::partials.overview-tab')
             </section>
 
-            <section class="space-y-4">
-                <div
-                    class="rounded-[1.25rem] border"
-                    style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);"
-                    x-show="teamsTab === 'members'"
-                    x-cloak
-                >
-                    <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                        <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Members') }}</p>
-                        <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Set workspace roles for owners, admins, editors, and members.') }}</p>
-                    </div>
-                    <div class="divide-y" style="divide-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                        @foreach ($team->members as $member)
-                            <div
-                                class="space-y-4 px-5 py-5"
-                            >
-                                <div class="min-w-0">
-                                    <div>
-                                        @php($managedAccountIds = collect($memberManagedAccounts[$member->id] ?? [])->map(fn ($id) => (string) $id)->values())
-                                        @php($managedAccounts = $workspaceAccounts->filter(fn ($account) => $managedAccountIds->contains((string) $account->id))->values())
-                                        @php($managedAccountsPreview = $managedAccounts->take(3))
-                                        @php($managedAccountsRemaining = max(0, $managedAccounts->count() - $managedAccountsPreview->count()))
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <p class="truncate text-base font-semibold" style="color: var(--theme-header-text-color);">{{ $member->name }}</p>
-                                            <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em]" style="background-color: rgba(var(--theme-accent-rgb), 0.08); color: var(--theme-header-text-color);">
-                                                {{ __(str(($member->pivot->role ?? 'member'))->headline()->toString()) }}
-                                            </span>
-                                            @if ($team->owner_user_id === $member->id)
-                                                <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em]" style="background-color: rgba(16,185,129,0.10); color: var(--theme-header-text-color);">
-                                                    {{ __('Owner') }}
-                                                </span>
-                                            @endif
-                                        </div>
-                                        <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ '@'.$member->username }} | {{ $member->email }}</p>
-                                        <div class="mt-3 flex flex-wrap gap-2">
-                                            @foreach (($memberPermissions[$member->id] ?? []) as $permission)
-                                                <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]" style="background-color: rgba(var(--theme-accent-rgb), 0.08); color: var(--theme-header-text-color);">
-                                                    {{ $teamPermissionLabels[$permission] ?? str($permission)->headline() }}
-                                                </span>
-                                            @endforeach
-                                        </div>
-                                        @if (in_array('channels', $enabled_modules, true) && $workspaceAccounts->isNotEmpty())
-                                            <div class="mt-3 rounded-[0.95rem] border px-3 py-2.5" style="border-color: rgba(var(--theme-border-color-rgb), 0.52); background-color: rgba(var(--theme-border-color-rgb), 0.03);">
-                                                <div class="flex flex-wrap items-center gap-2">
-                                                    <span class="inline-flex h-7 w-7 items-center justify-center rounded-full" style="background-color: rgba(var(--theme-accent-rgb), 0.08); color: var(--theme-muted-text-color);">
-                                                        <i class="fa-solid fa-user-clock text-[12px]"></i>
-                                                    </span>
-                                                    <span class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--theme-muted-text-color);">{{ __('Managed accounts') }}</span>
-                                                    @if ($team->owner_user_id === $member->id)
-                                                        <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]" style="background-color: rgba(16,185,129,0.10); color: #047857;">
-                                                            {{ __('All accounts') }}
-                                                        </span>
-                                                    @elseif ($managedAccounts->isNotEmpty())
-                                                        @foreach ($managedAccountsPreview as $managedAccount)
-                                                            <span class="rounded-full px-2.5 py-1 text-[10px] font-medium" style="background-color: rgba(var(--theme-accent-rgb), 0.06); color: var(--theme-header-text-color);">
-                                                                {{ $managedAccount->display_name ?: (($managedAccount->username ? '@'.$managedAccount->username.' ' : '').str($managedAccount->provider_key)->headline()) }}
-                                                            </span>
-                                                        @endforeach
-                                                        @if ($managedAccountsRemaining > 0)
-                                                            <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]" style="background-color: rgba(var(--theme-border-color-rgb), 0.08); color: var(--theme-muted-text-color);">
-                                                                {{ __('+:count more', ['count' => $managedAccountsRemaining]) }}
-                                                            </span>
-                                                        @endif
-                                                    @else
-                                                        <span class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('No accounts assigned') }}</span>
-                                                    @endif
-                                                </div>
-                                            </div>
-                                        @endif
-                                    </div>
-                                </div>
-
-                                @if ($canManageMembers)
-                                    <div class="flex flex-wrap gap-3">
-                                        <x-ui.modal
-                                            width="lg"
-                                            :title="__('Permissions')"
-                                            :description="$team->owner_user_id === $member->id ? __('Owner has full workspace access.') : __('Choose what this member can manage inside the workspace.')"
-                                            body-class="overflow-visible max-h-none px-6 py-6"
-                                        >
-                                            <x-slot:trigger>
-                                                <x-ui.button type="button" size="sm" variant="outline">{{ __('Edit permissions') }}</x-ui.button>
-                                            </x-slot:trigger>
-
-                                            <form id="member-permissions-form-{{ $member->id }}" wire:submit="updateMemberPermissions({{ $member->id }})" class="space-y-4">
-                                                @if ($team->owner_user_id === $member->id)
-                                                    <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Team owner always has full permissions across this workspace.') }}</p>
-                                                @else
-                                                    <div class="grid gap-3 md:grid-cols-2">
-                                                        @foreach ($teamPermissionLabels as $permissionKey => $permissionLabel)
-                                                            <x-ui.checkbox
-                                                                wire:model="memberPermissions.{{ $member->id }}"
-                                                                :value="$permissionKey"
-                                                                :label="$permissionLabel"
-                                                            />
-                                                        @endforeach
-                                                    </div>
-                                                @endif
-                                            </form>
-
-                                            <x-slot:footer>
-                                                <div class="flex items-center justify-end gap-3">
-                                                    @if ($team->owner_user_id !== $member->id)
-                                                        <x-ui.button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            wire:click="updateMemberPermissions({{ $member->id }})"
-                                                            wire:loading.attr="disabled"
-                                                            wire:target="updateMemberPermissions({{ $member->id }})"
-                                                            data-no-loading
-                                                            x-on:click="window.__appShellCurrent?.suppressLoadingFor?.(4000)"
-                                                        >
-                                                            <span wire:loading.remove wire:target="updateMemberPermissions({{ $member->id }})">{{ __('Save permissions') }}</span>
-                                                            <span wire:loading wire:target="updateMemberPermissions({{ $member->id }})">{{ __('Saving...') }}</span>
-                                                        </x-ui.button>
-                                                    @endif
-                                                </div>
-                                            </x-slot:footer>
-                                        </x-ui.modal>
-
-                                        @if ($teamModel && in_array('channels', $enabled_modules, true) && $workspaceAccounts->isNotEmpty())
-                                            <x-ui.modal
-                                                width="lg"
-                                                :title="__('Managed accounts')"
-                                                :description="$team->owner_user_id === $member->id ? __('Owner can access all workspace accounts.') : __('Choose which channel accounts this member can access and manage.')"
-                                                body-class="overflow-visible max-h-none px-6 py-6"
-                                            >
-                                                <x-slot:trigger>
-                                                    <x-ui.button type="button" size="sm" variant="outline">{{ __('Manage accounts') }}</x-ui.button>
-                                                </x-slot:trigger>
-
-                                                <form id="member-accounts-form-{{ $member->id }}" wire:submit="updateMemberManagedAccounts({{ $member->id }})" class="space-y-4">
-                                                    @if ($team->owner_user_id === $member->id)
-                                                        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Team owner always has access to all workspace accounts.') }}</p>
-                                                    @else
-                                                        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Select the channel accounts this member is allowed to view and manage. If no account is assigned, they will not be able to manage any channels.') }}</p>
-                                                        <div class="grid gap-3 md:grid-cols-2">
-                                                            @foreach ($workspaceAccounts as $workspaceAccount)
-                                                                <x-ui.checkbox
-                                                                    wire:model.live="memberManagedAccounts.{{ $member->id }}"
-                                                                    data-no-loading
-                                                                    :value="$workspaceAccount->id"
-                                                                    :label="$workspaceAccount->display_name ?: (($workspaceAccount->username ? '@'.$workspaceAccount->username.' ' : '').str($workspaceAccount->provider_key)->headline())"
-                                                                />
-                                                            @endforeach
-                                                        </div>
-                                                    @endif
-                                                </form>
-
-                                                <x-slot:footer>
-                                                    <div class="flex items-center justify-end gap-3">
-                                                    @if ($team->owner_user_id !== $member->id)
-                                                        <x-ui.button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            wire:click="updateMemberManagedAccounts({{ $member->id }})"
-                                                            wire:loading.attr="disabled"
-                                                            wire:target="updateMemberManagedAccounts({{ $member->id }})"
-                                                            data-no-loading
-                                                            x-on:click="window.__appShellCurrent?.suppressLoadingFor?.(4000)"
-                                                        >
-                                                            <span wire:loading.remove wire:target="updateMemberManagedAccounts({{ $member->id }})">{{ __('Save account access') }}</span>
-                                                            <span wire:loading wire:target="updateMemberManagedAccounts({{ $member->id }})">{{ __('Saving...') }}</span>
-                                                        </x-ui.button>
-                                                    @endif
-                                                    </div>
-                                                </x-slot:footer>
-                                            </x-ui.modal>
-                                        @endif
-
-                                        @if ($team->owner_user_id !== $member->id)
-                                            <x-ui.button type="button" size="sm" variant="danger" wire:click="removeMember({{ $member->id }})">{{ __('Remove') }}</x-ui.button>
-                                        @endif
-                                    </div>
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
+            <section class="space-y-4" x-show="teamsTab !== 'overview'" x-cloak>
+                <div x-show="teamsTab === 'members'" x-cloak>
+                    @include('appteams::partials.members-tab')
                 </div>
 
-                @if ($canManageInvites)
-                    <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);" x-show="teamsTab === 'overview'" x-cloak>
-                        <div class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                            <div>
-                                <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Pending invites') }}</p>
-                                <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Share code-based invites, track expiry dates, and remove access before they are redeemed.') }}</p>
-                            </div>
-                            <span class="rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]" style="background-color: rgba(59,130,246,0.10); color: var(--theme-header-text-color);">
-                                {{ number_format($pendingInvites->count()) }} {{ __('active') }}
-                            </span>
-                        </div>
-                        <div class="space-y-4 px-5 py-5">
-                            @forelse ($pendingInvites as $invite)
-                                <div
-                                    class="overflow-hidden rounded-[1.15rem] border"
-                                    style="border-color: rgba(var(--theme-border-color-rgb), 0.6); background:
-                                        radial-gradient(circle at top right, rgba(59,130,246,0.09), transparent 28%),
-                                        color-mix(in srgb, var(--theme-surface-base) 86%, transparent);"
-                                >
-                                    <div
-                                        x-data="{
-                                            codeCopied: false,
-                                            linkCopied: false,
-                                            async copyCode() {
-                                                await navigator.clipboard.writeText('{{ $invite->invite_code }}');
-                                                this.codeCopied = true;
-                                                setTimeout(() => this.codeCopied = false, 1500);
-                                            },
-                                            async copyLink() {
-                                                await navigator.clipboard.writeText('{{ $invite->join_url }}');
-                                                this.linkCopied = true;
-                                                setTimeout(() => this.linkCopied = false, 1500);
-                                            }
-                                        }"
-                                        class="grid gap-5 p-5 xl:grid-cols-[minmax(0,1.35fr)_20rem]"
-                                    >
-                                        <div class="min-w-0 space-y-4">
-                                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                                <div class="min-w-0">
-                                                    <div class="flex flex-wrap items-center gap-2">
-                                                        <p class="truncate text-base font-semibold" style="color: var(--theme-header-text-color);">{{ $invite->email ?: __('Invite by code only') }}</p>
-                                                        <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em]" style="background-color: rgba(59,130,246,0.10); color: var(--theme-header-text-color);">
-                                                            {{ __(str($invite->role)->headline()->toString()) }}
-                                                        </span>
-                                                    </div>
-                                                    <p class="mt-2 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Use this code or link to join the workspace.') }}</p>
-                                                </div>
-                                                <x-ui.button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    wire:click="deleteInvite({{ $invite->id }})"
-                                                    wire:confirm="{{ __('Delete this invite?') }}"
-                                                >
-                                                    {{ __('Delete') }}
-                                                </x-ui.button>
-                                            </div>
-
-                                            <div class="grid gap-3 sm:grid-cols-3">
-                                                <div class="rounded-[1rem] border px-4 py-3" style="border-color: rgba(var(--theme-border-color-rgb), 0.5); background-color: color-mix(in srgb, var(--theme-surface-base) 92%, transparent);">
-                                                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Invite code') }}</p>
-                                                    <p class="mt-2 text-sm font-semibold tracking-[0.12em]" style="color: var(--theme-header-text-color);">{{ $invite->invite_code }}</p>
-                                                </div>
-                                                <div class="rounded-[1rem] border px-4 py-3" style="border-color: rgba(var(--theme-border-color-rgb), 0.5); background-color: color-mix(in srgb, var(--theme-surface-base) 92%, transparent);">
-                                                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Expires') }}</p>
-                                                    <p class="mt-2 text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ $invite->expires_at?->format('M j, Y') ?: '-' }}</p>
-                                                </div>
-                                                <div class="rounded-[1rem] border px-4 py-3" style="border-color: rgba(var(--theme-border-color-rgb), 0.5); background-color: color-mix(in srgb, var(--theme-surface-base) 92%, transparent);">
-                                                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Invited by') }}</p>
-                                                    <p class="mt-2 text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ $invite->inviter?->name ?: __('System') }}</p>
-                                                </div>
-                                            </div>
-
-                                            <div class="rounded-[1rem] border p-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.5); background-color: color-mix(in srgb, var(--theme-surface-base) 90%, transparent);">
-                                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Join link') }}</p>
-                                                    <div class="flex flex-wrap items-center gap-2">
-                                                        <button
-                                                            type="button"
-                                                            class="inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold transition"
-                                                            style="border-color: rgba(var(--theme-border-color-rgb), 0.55); color: var(--theme-header-text-color);"
-                                                            x-on:click="copyCode"
-                                                        >
-                                                            <span x-show="!codeCopied">{{ __('Copy code') }}</span>
-                                                            <span x-show="codeCopied" style="color: var(--theme-accent);">{{ __('Copied code') }}</span>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            class="inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold transition"
-                                                            style="border-color: rgba(var(--theme-border-color-rgb), 0.55); color: var(--theme-header-text-color);"
-                                                            x-on:click="copyLink"
-                                                        >
-                                                            <span x-show="!linkCopied">{{ __('Copy link') }}</span>
-                                                            <span x-show="linkCopied" style="color: var(--theme-accent);">{{ __('Copied link') }}</span>
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                                <div class="mt-3 rounded-[0.9rem] border px-3 py-3 text-xs leading-6 break-all" style="border-color: rgba(var(--theme-border-color-rgb), 0.48); color: var(--theme-header-text-color); background-color: color-mix(in srgb, var(--theme-surface-overlay) 94%, transparent);">
-                                                    {{ $invite->join_url }}
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="space-y-4">
-                                            <div class="rounded-[1rem] border p-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.5); background-color: color-mix(in srgb, var(--theme-surface-base) 90%, transparent);">
-                                                <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('QR join') }}</p>
-                                                <div class="mt-3 flex justify-center rounded-[0.9rem] p-4" style="background-color: #ffffff;">
-                                                    {!! $invite->join_qr_svg !!}
-                                                </div>
-                                            </div>
-
-                                            <div class="rounded-[1rem] border px-4 py-4 text-sm leading-7" style="border-color: rgba(var(--theme-border-color-rgb), 0.5); color: var(--theme-muted-text-color); background-color: color-mix(in srgb, var(--theme-surface-base) 92%, transparent);">
-                                                {{ __('Members can join by entering the code, opening the link, or scanning the QR code.') }}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            @empty
-                                <div class="py-4">
-                                    <x-ui.empty icon="fa-solid fa-ticket" :title="__('No Pending Invites')" :description="__('Create invite links or codes for new members here.')"/>
-                                </div>
-                            @endforelse
-                        </div>
-                    </div>
-                @endif
-
-                <div class="grid gap-4 xl:grid-cols-2" x-show="teamsTab === 'approvals'" x-cloak>
-                    @if ($publishingEnabled)
-                    <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
-                        <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                            <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Approval queue') }}</p>
-                        </div>
-                        <div class="divide-y" style="divide-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                            @forelse ($reviews as $review)
-                                <div class="px-5 py-4">
-                                    <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ $review->post?->data['title'] ?? __('Untitled post') }}</p>
-                                    <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Status: :status | Submitted by :user', ['status' => __(str($review->status)->headline()->toString()), 'user' => $review->submitter?->name ?: __('Unknown')]) }}</p>
-                                    @if ($review->decision_note)
-                                        <p class="mt-2 text-sm leading-6" style="color: var(--theme-muted-text-color);">{{ $review->decision_note }}</p>
-                                    @endif
-                                    @if ($canApprovePosts && $review->status === 'pending')
-                                        <div class="mt-3">
-                                            <x-ui.textarea wire:model="reviewNotes.{{ $review->id }}" name="review_note_{{ $review->id }}" :label="__('Decision note')" :error="$errors->first('reviewNotes.'.$review->id)" rows="2">{{ $reviewNotes[$review->id] ?? '' }}</x-ui.textarea>
-                                        </div>
-                                        <div class="mt-3 flex items-center gap-2">
-                                            <x-ui.button type="button" size="sm" wire:click="approveReview({{ $review->id }})" wire:loading.attr="disabled" wire:target="approveReview({{ $review->id }})">
-                                                <span wire:loading.remove wire:target="approveReview({{ $review->id }})">{{ __('Approve') }}</span>
-                                                <span wire:loading wire:target="approveReview({{ $review->id }})">{{ __('Approving…') }}</span>
-                                            </x-ui.button>
-                                            <x-ui.button type="button" size="sm" variant="danger" wire:click="rejectReview({{ $review->id }})" wire:loading.attr="disabled" wire:target="rejectReview({{ $review->id }})">
-                                                <span wire:loading.remove wire:target="rejectReview({{ $review->id }})">{{ __('Reject') }}</span>
-                                                <span wire:loading wire:target="rejectReview({{ $review->id }})">{{ __('Rejecting…') }}</span>
-                                            </x-ui.button>
-                                        </div>
-                                    @endif
-                                </div>
-                            @empty
-                                <div class="px-5 py-8">
-                                    <x-ui.empty icon="fa-solid fa-certificate" :title="__('No approval items yet')" :description="__('Publishing approvals will appear here once member-created posts are routed for review.')"/>
-                                </div>
-                            @endforelse
-                        </div>
-                    </div>
-                    @endif
-
-                    <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
-                        <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                            <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Team discussion') }}</p>
-                        </div>
-                        <div class="divide-y" style="divide-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                            @forelse ($comments as $comment)
-                                <div class="px-5 py-4">
-                                    <div class="flex flex-wrap items-start justify-between gap-3">
-                                        <div class="min-w-0">
-                                            <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ $comment->author_name ?: __('Unknown') }}</p>
-                                            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ $comment->title }}</p>
-                                        </div>
-                                        @if (!empty($comment->created_at))
-                                            <span class="shrink-0 text-xs" style="color: var(--theme-muted-text-color);">{{ $comment->created_at->diffForHumans() }}</span>
-                                        @endif
-                                    </div>
-                                    @if (!empty($comment->meta))
-                                        <p class="mt-2 text-[11px] font-semibold uppercase tracking-[0.14em]" style="color: var(--theme-muted-text-color);">{{ $comment->meta }}</p>
-                                    @endif
-                                    <p class="mt-2 text-sm leading-6" style="color: var(--theme-muted-text-color);">{{ $comment->message }}</p>
-                                </div>
-                            @empty
-                                <div class="px-5 py-8">
-                                    <x-ui.empty icon="fa-solid fa-comments" :title="__('No discussion yet')" :description="__('Post comments and approval conversations will appear here once the team starts collaborating.')"/>
-                                </div>
-                            @endforelse
-                        </div>
-                    </div>
+                <div x-show="teamsTab === 'approvals'" x-cloak>
+                    @include('appteams::partials.approvals-tab')
                 </div>
 
                 @if ($chatEnabled)
@@ -1063,16 +641,7 @@
                             <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Description') }}</p>
                             <p class="mt-2 text-sm leading-7" style="color: var(--theme-muted-text-color);">{{ $team->description ?: __('No team description yet.') }}</p>
                         </div>
-                        <div>
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Enabled modules') }}</p>
-                            <div class="mt-2 flex flex-wrap gap-2">
-                                @foreach ($enabled_modules as $moduleKey)
-                                    <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]" style="background-color: rgba(var(--theme-accent-rgb), 0.08); color: var(--theme-header-text-color);">
-                                        {{ $teamModuleLabels[$moduleKey] ?? str($moduleKey)->headline() }}
-                                    </span>
-                                @endforeach
-                            </div>
-                        </div>
+                        @include('appteams::partials.team-capabilities', ['teamCapabilityGroups' => $teamCapabilityGroups ?? []])
                     </div>
                 </div>
 

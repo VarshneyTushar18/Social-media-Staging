@@ -5,13 +5,28 @@
 @php
     $project = $context['project'] ?? null;
     $projects = collect($context['projects'] ?? []);
+    $otherProjects = $project
+        ? $projects->filter(fn ($candidate) => (int) $candidate->id !== (int) $project->id)->values()
+        : $projects;
     $canSwitchRoute = \Illuminate\Support\Facades\Route::has('portal.projects.switch');
     $canAdd = \Illuminate\Support\Facades\Route::has('portal.projects.create');
-    $canSwitch = $canSwitchRoute && $projects->count() > 1;
+    $canSwitch = $canSwitchRoute && $otherProjects->isNotEmpty();
+    $onboarding = app(\Modules\AppAgencyOnboarding\Support\AgencyOnboarding::class);
+    $canDeleteCurrent = auth()->check() && $onboarding->canDeleteProject(auth()->user(), $project);
 @endphp
 
 @if ($project)
-    <div class="relative shrink-0" x-data="{ open: false }" x-on:keydown.escape.window="open = false">
+    <div
+        class="relative shrink-0"
+        x-data="{
+            open: false,
+            projectId: @js((int) $project->id),
+            projectName: @js($project->name),
+            projectLetter: @js($project->initialLetter()),
+        }"
+        x-on:keydown.escape.window="open = false"
+        @agency-project-renamed.window="if ($event.detail?.id === projectId) { projectName = $event.detail.name; projectLetter = $event.detail.initial_letter; }"
+    >
         <button
             type="button"
             class="flex h-11 w-[12.25rem] min-w-0 items-center gap-2.5 rounded-[0.75rem] border border-slate-200/90 px-3 shadow-[0_12px_24px_-20px_rgba(15,23,42,0.28)] transition hover:border-slate-300 hover:bg-slate-50 sm:w-[14.5rem] dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-900"
@@ -24,10 +39,11 @@
             <span
                 class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.65rem] text-[11px] font-bold text-white"
                 style="background: var(--theme-accent);"
-            >{{ $project->initialLetter() }}</span>
+                x-text="projectLetter"
+            ></span>
             <span class="min-w-0 flex-1 text-left">
                 <span class="block text-[10px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Project') }}</span>
-                <span class="block truncate text-sm font-semibold" style="color: var(--theme-header-text-color);" title="{{ $project->name }}">{{ $project->name }}</span>
+                <span class="block truncate text-sm font-semibold" style="color: var(--theme-header-text-color);" x-bind:title="projectName" x-text="projectName"></span>
             </span>
             <i class="fa-solid fa-chevron-down shrink-0 text-[12px] transition-transform duration-150" style="color: var(--theme-muted-text-color);" x-bind:class="open ? '-rotate-180' : ''"></i>
         </button>
@@ -47,39 +63,22 @@
             role="listbox"
         >
             <div class="px-3 pb-2 pt-1">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">{{ __('Your projects') }}</p>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">{{ __('Switch project') }}</p>
             </div>
 
-            @foreach ($projects as $candidate)
-                @php
-                    $isCurrent = (int) $candidate->id === (int) $project->id;
-                    $rowClass = $isCurrent
-                        ? 'bg-slate-950 text-white shadow-[0_12px_24px_-18px_rgba(15,23,42,0.4)] dark:bg-white dark:text-slate-950'
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800/90 dark:hover:text-white';
-                @endphp
+            @include('appagencyonboarding::components.project-picker-current-row', [
+                'project' => $project,
+                'canDelete' => $canDeleteCurrent,
+            ])
 
-                @if ($canSwitch && ! $isCurrent)
-                    <form action="{{ route('portal.projects.switch') }}" method="post">
-                        @csrf
-                        <input type="hidden" name="project_id" value="{{ $candidate->id }}">
-                        <button
-                            type="submit"
-                            class="{{ $rowClass }} mb-0.5 flex w-full items-center justify-between rounded-[0.7rem] px-3 py-2.5 text-left text-sm font-medium transition last:mb-0"
-                            x-on:click="open = false"
-                        >
-                            <span class="flex min-w-0 items-center gap-2.5">
-                                <span
-                                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.65rem] text-[10px] font-bold text-white"
-                                    style="background: var(--theme-accent);"
-                                >{{ $candidate->initialLetter() }}</span>
-                                <span class="min-w-0 truncate">{{ $candidate->name }}</span>
-                            </span>
-                        </button>
-                    </form>
-                @else
-                    <div
-                        class="{{ $rowClass }} mb-0.5 flex w-full items-center rounded-[0.7rem] px-3 py-2.5 text-sm font-medium last:mb-0"
-                        @if ($isCurrent) aria-current="true" @endif
+            @foreach ($otherProjects as $candidate)
+                <form action="{{ route('portal.projects.switch') }}" method="post">
+                    @csrf
+                    <input type="hidden" name="project_id" value="{{ $candidate->id }}">
+                    <button
+                        type="submit"
+                        class="mb-0.5 flex w-full items-center justify-between rounded-[0.7rem] px-3 py-2.5 text-left text-sm font-medium text-slate-600 transition last:mb-0 hover:bg-slate-50 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800/90 dark:hover:text-white"
+                        x-on:click="open = false"
                     >
                         <span class="flex min-w-0 items-center gap-2.5">
                             <span
@@ -88,8 +87,8 @@
                             >{{ $candidate->initialLetter() }}</span>
                             <span class="min-w-0 truncate">{{ $candidate->name }}</span>
                         </span>
-                    </div>
-                @endif
+                    </button>
+                </form>
             @endforeach
 
             @if ($canAdd)

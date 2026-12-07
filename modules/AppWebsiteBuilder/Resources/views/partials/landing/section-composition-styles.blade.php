@@ -26,4 +26,12 @@
     .lp-landing.lp-theme-prompt .lp-highlights-layout-stat-row .lp-highlight-stat-value {
         color: var(--lp-brand);
     }
+
+    .lp-landing.lp-theme-prompt .lp-services-layout-zigzag-rows .lp-service-zigzag-row {
+        border-color: color-mix(in srgb, var(--lp-brand) 10%, #e2e8f0);
+    }
+
+    .lp-landing.lp-theme-prompt .lp-services-layout-editorial-rows .lp-service-editorial-row {
+        border-color: color-mix(in srgb, var(--lp-brand) 12%, #e2e8f0);
+    }
 </style>

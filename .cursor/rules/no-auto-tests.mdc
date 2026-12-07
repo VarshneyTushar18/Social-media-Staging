@@ -1,0 +1,8 @@
+---
+description: Do not add PHPUnit/Pest tests unless the user explicitly asks
+alwaysApply: true
+---
+
+When implementing or fixing features in this project, do not create or update feature tests, unit tests, or other automated tests unless the user explicitly requests tests.
+
+Focus on application code and manual verification only.

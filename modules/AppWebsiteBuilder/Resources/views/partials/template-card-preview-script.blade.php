@@ -274,7 +274,7 @@
             document.addEventListener('livewire:navigated', () => scheduleBoot(true));
 
             document.addEventListener('livewire:init', () => {
-                Livewire.hook('morph.updated', () => scheduleBoot(true));
+                Livewire.hook('morph.updated', () => scheduleBoot(false));
             });
         })();
     </script>

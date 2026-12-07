@@ -216,6 +216,7 @@ class StackPostsPlanSeeder extends Seeder
             'ai_publishing_user_schedule_time' => false,
             'support' => true,
             'teams' => true,
+            'max_owned_teams' => 1,
             'max_team_members' => 2,
             'affiliate' => false,
             'rss_schedules' => false,
@@ -264,6 +265,7 @@ class StackPostsPlanSeeder extends Seeder
             'ai_publishing_user_schedule_time' => true,
             'support' => true,
             'teams' => true,
+            'max_owned_teams' => 3,
             'max_team_members' => 5,
             'affiliate' => true,
             'rss_schedules' => true,
@@ -312,6 +314,7 @@ class StackPostsPlanSeeder extends Seeder
             'ai_publishing_user_schedule_time' => true,
             'support' => true,
             'teams' => true,
+            'max_owned_teams' => -1,
             'max_team_members' => 15,
             'affiliate' => true,
             'rss_schedules' => true,
@@ -364,6 +367,16 @@ class StackPostsPlanSeeder extends Seeder
         $permissions['automation'] = $this->truthy($permissions['automation'] ?? false)
             || $this->truthy($permissions['max_automation_api_keys'] ?? 0)
             || $this->truthy($permissions['max_automation_webhooks'] ?? 0);
+
+        if (! array_key_exists('max_owned_teams', $permissions) && $this->truthy($permissions['teams'] ?? false)) {
+            if ($this->truthy($permissions['agency_workspace'] ?? false) || (int) ($permissions['max_team_members'] ?? 0) >= 15) {
+                $permissions['max_owned_teams'] = -1;
+            } elseif ((int) ($permissions['max_team_members'] ?? 0) >= 5) {
+                $permissions['max_owned_teams'] = 3;
+            } else {
+                $permissions['max_owned_teams'] = 1;
+            }
+        }
 
         return $permissions;
     }

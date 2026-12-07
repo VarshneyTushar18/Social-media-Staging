@@ -15,18 +15,37 @@ class StoreOnboardingSetupController extends Controller
 
         abort_unless($user !== null && $onboarding->hasPortalProjectOnboardingAccess($user), 403);
 
+        $request->merge([
+            'goals' => trim((string) $request->input('goals', '')),
+            'target_audience' => trim((string) $request->input('target_audience', '')),
+            'monthly_budget' => trim((string) $request->input('monthly_budget', '')),
+            'brand_tone' => trim((string) $request->input('brand_tone', '')),
+        ]);
+
+        $requiredMessage = __('This field is required.');
+
         $validated = $request->validate(
             [
-                'goals' => ['nullable', 'string', 'max:5000'],
-                'target_audience' => ['nullable', 'string', 'max:500'],
+                'goals' => ['required', 'string', 'max:5000'],
+                'target_audience' => ['required', 'string', 'max:500'],
                 'monthly_budget' => ['required', 'string', 'max:120'],
                 'brand_tone' => ['required', 'string', 'max:120'],
                 'selected_agents' => ['required', 'array', 'min:1'],
                 'selected_agents.*' => ['string', 'in:social,seo,email,website'],
             ],
             [
+                'goals.required' => $requiredMessage,
+                'target_audience.required' => $requiredMessage,
+                'monthly_budget.required' => $requiredMessage,
+                'brand_tone.required' => $requiredMessage,
                 'selected_agents.required' => __('Choose at least one agent.'),
                 'selected_agents.min' => __('Choose at least one agent.'),
+            ],
+            [
+                'goals' => __('goals'),
+                'target_audience' => __('target audience'),
+                'monthly_budget' => __('monthly budget'),
+                'brand_tone' => __('brand tone'),
             ],
         );
 
@@ -48,6 +67,10 @@ class StoreOnboardingSetupController extends Controller
                 ->withErrors(['selected_agents' => __('Could not launch. Try again or finish creating your project first.')]);
         }
 
+        $request->session()->forget([
+            'agency_onboarding_goals_ai_suggested',
+            'agency_onboarding_audience_ai_suggested',
+        ]);
         $request->session()->save();
 
         return redirect()->route(

@@ -36,7 +36,7 @@ class TeamWorkspaceAccess
         return self::$activeTeamCache[$cacheKey] = Team::query()
             ->with('owner')
             ->whereKey($teamId)
-            ->where(function ($query) use ($user) {
+            ->where(function ($query) use ($user): void {
                 $query->where('owner_user_id', $user->id)
                     ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
             })
@@ -59,7 +59,10 @@ class TeamWorkspaceAccess
             return (int) $team->id;
         }
 
-        $ownedTeamId = Team::query()->where('owner_user_id', $user->id)->value('id');
+        $ownedTeamId = Team::query()
+            ->where('owner_user_id', $user->id)
+            ->orderBy('id')
+            ->value('id');
 
         if ($ownedTeamId) {
             return (int) $ownedTeamId;
@@ -95,7 +98,7 @@ class TeamWorkspaceAccess
         $team = Team::query()
             ->with('owner')
             ->whereKey($teamId)
-            ->where(function ($query) use ($user) {
+            ->where(function ($query) use ($user): void {
                 $query->where('owner_user_id', $user->id)
                     ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
             })
@@ -129,6 +132,66 @@ class TeamWorkspaceAccess
             ->get()
             ->unique('id')
             ->values();
+    }
+
+    /**
+     * Teams listed on the portal Teams directory (owned + member teams only).
+     *
+     * @return Collection<int, Team>
+     */
+    public static function directoryTeamsForUser(?User $user): Collection
+    {
+        if (! $user) {
+            return collect();
+        }
+
+        return Team::query()
+            ->with('owner')
+            ->withCount('members')
+            ->where(function ($query) use ($user) {
+                $query->where('owner_user_id', $user->id)
+                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
+            })
+            ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$user->id])
+            ->orderBy('name')
+            ->get()
+            ->unique('id')
+            ->values();
+    }
+
+    public static function canAccessTeam(?User $user, ?Team $team): bool
+    {
+        if (! $user || ! $team) {
+            return false;
+        }
+
+        if ((int) $team->owner_user_id === (int) $user->id) {
+            return true;
+        }
+
+        return $team->members()->where('users.id', $user->id)->exists();
+    }
+
+    public static function userCanManageTeamSettings(?User $user, ?Team $team): bool
+    {
+        if (! $user || ! $team) {
+            return false;
+        }
+
+        return self::hasPermission($user, 'team.manage', $team);
+    }
+
+    public static function userCanDeleteTeam(?User $user, ?Team $team): bool
+    {
+        if (! $user || ! $team) {
+            return false;
+        }
+
+        if (app(OwnedTeamService::class)->isDefaultOwnedTeam($team)) {
+            return false;
+        }
+
+        return (int) $team->owner_user_id === (int) $user->id;
     }
 
     public static function firstTeamWhereUserCanApprovePosts(?User $user): ?Team
@@ -201,6 +264,79 @@ class TeamWorkspaceAccess
         }
 
         return self::$workspaceOwnerCache[$cacheKey] = (int) $user->id;
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    public static function storedEnabledAgents(?Team $team): ?array
+    {
+        if (! $team) {
+            return null;
+        }
+
+        $agents = $team->enabled_agents;
+
+        if (! is_array($agents)) {
+            return null;
+        }
+
+        return collect($agents)
+            ->filter(fn ($agent) => is_scalar($agent) && (string) $agent !== '')
+            ->map(fn ($agent) => (string) $agent)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    public static function storedEnabledAgentFeatures(?Team $team): ?array
+    {
+        if (! $team) {
+            return null;
+        }
+
+        $features = $team->enabled_agent_features;
+
+        if (! is_array($features)) {
+            return null;
+        }
+
+        return collect($features)
+            ->filter(fn ($feature) => is_scalar($feature) && (string) $feature !== '')
+            ->map(fn ($feature) => (string) $feature)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public static function teamForAgentScope(?User $user): ?Team
+    {
+        if (! $user) {
+            return null;
+        }
+
+        $team = self::activeTeam($user);
+
+        if ($team) {
+            return $team;
+        }
+
+        $teamId = self::currentTeamId($user);
+
+        if (! $teamId) {
+            return null;
+        }
+
+        return Team::query()
+            ->whereKey($teamId)
+            ->where(function ($query) use ($user) {
+                $query->where('owner_user_id', $user->id)
+                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
+            })
+            ->first();
     }
 
     public static function enabledModules(?Team $team): array

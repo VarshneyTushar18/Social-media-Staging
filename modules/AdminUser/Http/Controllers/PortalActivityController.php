@@ -13,7 +13,7 @@ class PortalActivityController extends Controller
         return view('adminuser::portal.activity', [
             'logs' => AuditLog::query()
                 ->with('causer')
-                ->where('causer_user_id', auth()->id())
+                ->portalAccountActivity((int) auth()->id())
                 ->latest()
                 ->limit(50)
                 ->get(),

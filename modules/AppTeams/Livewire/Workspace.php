@@ -2,6 +2,7 @@
 
 namespace Modules\AppTeams\Livewire;
 
+use App\Concerns\PasswordValidationRules;
 use BaconQrCode\Renderer\Color\Rgb;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -14,6 +15,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Modules\AdminUser\Concerns\ProfileValidationRules;
 use Modules\AdminUser\Models\Team;
 use Modules\AdminUser\Models\User;
 use Modules\AppChannels\Models\SocialAccount;
@@ -22,6 +24,11 @@ use Modules\AppTeams\Models\TeamInvitation;
 use Modules\AppTeams\Models\TeamMessage;
 use Modules\AppTeams\Models\TeamPostComment;
 use Modules\AppTeams\Models\TeamPostReview;
+use Modules\AppTeams\Support\OwnedTeamService;
+use Modules\AppTeams\Support\TeamMemberProvisioner;
+use Modules\AppTeams\Support\TeamCapabilityPresenter;
+use Modules\AppTeams\Support\TeamAgentModuleCatalog;
+use Modules\AppTeams\Support\TeamMemberAccessPresenter;
 use Modules\AppTeams\Support\TeamPermissionRegistry;
 use Modules\AppTeams\Support\TeamWorkspaceAccess;
 use Modules\AppPublishing\Models\PublishingPost;
@@ -30,19 +37,42 @@ use Modules\AppPublishing\Jobs\PublishScheduledPostJob;
 #[Title('Teams')]
 class Workspace extends Component
 {
+    use PasswordValidationRules, ProfileValidationRules;
+
     public string $team = '';
 
     public string $conversation = '';
 
     public string $teams_tab = 'overview';
 
-    public string $invite_code = '';
 
     public string $team_name = '';
 
     public string $team_description = '';
 
+    public string $new_team_name = '';
+
+    public string $new_team_description = '';
+
+    public int $directory_edit_team_id = 0;
+
+    public int $directory_members_team_id = 0;
+
+    public int $directory_delete_team_id = 0;
+
+    public string $directory_team_name = '';
+
+    public string $directory_team_description = '';
+
     public string $email = '';
+
+    public string $invite_member_name = '';
+
+    public string $invite_member_username = '';
+
+    public string $invite_password = '';
+
+    public string $invite_password_confirmation = '';
 
     public string $role = 'member';
 
@@ -52,6 +82,12 @@ class Workspace extends Component
 
     /** @var array<int, string> */
     public array $enabled_modules = [];
+
+    /** @var array<int, string> */
+    public array $enabled_agents = [];
+
+    /** @var array<int, string> */
+    public array $enabled_agent_features = [];
 
     /** @var array<int, string> */
     public array $invite_permissions = [];
@@ -84,19 +120,20 @@ class Workspace extends Component
 
     public ?string $errorMessage = null;
 
+    public string $approval_agent_filter = 'all';
+
     protected function queryString(): array
     {
         return [
             'team' => ['except' => ''],
             'conversation' => ['except' => ''],
             'teams_tab' => ['except' => 'overview'],
+            'approval_agent_filter' => ['except' => 'all'],
         ];
     }
 
     public function mount(?string $inviteCode = null): void
     {
-        $this->invite_code = strtoupper((string) request()->query('invite', ''));
-
         if ($inviteCode) {
             $this->acceptInvite($this->user(), $inviteCode);
 
@@ -117,16 +154,24 @@ class Workspace extends Component
     {
         if (! in_array($value, ['overview', 'members', 'chat', 'approvals'], true)) {
             $this->teams_tab = 'overview';
+
+            return;
+        }
+
+        if ($value === 'chat') {
+            $team = $this->currentTeamModel($this->accessibleTeams($this->user()->id));
+
+            if ($team && ! TeamWorkspaceAccess::teamHasModule($team, 'chat')) {
+                $this->teams_tab = 'overview';
+            }
         }
     }
 
-    public function switchTeam(): mixed
+    public function updatedApprovalAgentFilter(string $value): void
     {
-        $this->syncTeamState();
-
-        return $this->redirectRoute('portal.teams', [
-            'team' => $this->team,
-        ], navigate: true);
+        if ($value !== 'all' && TeamAgentModuleCatalog::isAgentUnderDevelopment($value)) {
+            $this->approval_agent_filter = 'all';
+        }
     }
 
     public function openConversation(int $conversationId): void
@@ -139,43 +184,265 @@ class Workspace extends Component
         // Livewire polling re-renders the active chat thread so new messages appear automatically.
     }
 
-    public function redeemInvite(): mixed
-    {
-        abort_unless($this->teamsEnabled(), 404);
-
-        $validated = $this->validate([
-            'invite_code' => ['required', 'string', 'size:8'],
-        ]);
-
-        return $this->acceptInvite($this->user(), $validated['invite_code']);
-    }
-
     public function saveTeam(): void
     {
         $team = $this->currentTeamOrFail();
         abort_unless($this->canManageTeam($team, $this->user()->id), 403);
 
-        $availableModules = array_keys($this->availableTeamModules());
+        $user = $this->user();
 
         $validated = $this->validate([
-            'team_name' => ['required', 'string', 'max:255'],
-            'team_description' => ['nullable', 'string', 'max:2000'],
             'enabled_modules' => ['nullable', 'array'],
+            'enabled_agent_features' => ['nullable', 'array'],
+        ]);
+
+        $enabledAgents = TeamWorkspaceAccess::storedEnabledAgents($team) ?? $this->enabled_agents;
+        $allowedAgents = array_keys(TeamAgentModuleCatalog::agentsForUser($user));
+        $enabledAgents = collect($enabledAgents)
+            ->filter(fn ($agent) => is_scalar($agent) && in_array((string) $agent, $allowedAgents, true))
+            ->map(fn ($agent) => (string) $agent)
+            ->unique()
+            ->values()
+            ->all();
+
+        $chatModuleEnabled = collect((array) ($validated['enabled_modules'] ?? []))
+            ->contains(fn ($module) => is_scalar($module) && (string) $module === 'chat');
+
+        $moduleAccess = TeamAgentModuleCatalog::moduleAccessForEnabledAgents($user, $enabledAgents);
+        $enabledModules = $moduleAccess['registry'];
+        $enabledFeatures = $moduleAccess['features'];
+
+        if ($chatModuleEnabled) {
+            $enabledModules[] = 'chat';
+            $enabledModules = array_values(array_unique($enabledModules));
+        }
+
+        $team->update([
+            'enabled_agents' => $enabledAgents,
+            'enabled_modules' => $enabledModules,
+            'enabled_agent_features' => $enabledFeatures,
+        ]);
+
+        $team = $team->fresh();
+        $this->syncAgentWorkspaceState($team);
+        $this->notifySuccess(__('Team updated successfully.'));
+    }
+
+    public function openDirectoryMembers(int $teamId): void
+    {
+        abort_unless($this->teamsEnabled(), 404);
+
+        $team = $this->directoryTeamOrFail($teamId);
+        $this->directory_members_team_id = (int) $team->id;
+        $this->dispatch('team-directory-members-open');
+    }
+
+    public function removeDirectoryMember(int $userId): void
+    {
+        abort_unless($this->teamsEnabled(), 404);
+
+        $team = $this->directoryTeamOrFail($this->directory_members_team_id);
+        abort_unless($this->canManageMembers($team, $this->user()->id), 403);
+
+        if ((int) $team->owner_user_id === $userId) {
+            $this->notifyError(__('The team owner cannot be removed. Transfer ownership first.'));
+
+            return;
+        }
+
+        $team->members()->detach($userId);
+        $this->notifySuccess(__('Member removed successfully.'));
+    }
+
+    public function openDirectoryInvite(): void
+    {
+        abort_unless($this->teamsEnabled(), 404);
+
+        $team = $this->directoryTeamOrFail($this->directory_members_team_id);
+        abort_unless($this->canManageInvites($team, $this->user()->id), 403);
+
+        $this->team = (string) $team->id;
+        session(['portal_team_id' => $team->id]);
+        $this->syncTeamState($team, $this->accessibleTeams($this->user()->id));
+        $this->dispatch('team-directory-members-close');
+        $this->dispatch('team-invite-modal-open');
+    }
+
+    public function openDirectoryEdit(int $teamId): void
+    {
+        abort_unless($this->teamsEnabled(), 404);
+
+        $team = $this->directoryTeamOrFail($teamId);
+        abort_unless(TeamWorkspaceAccess::userCanManageTeamSettings($this->user(), $team), 403);
+
+        $this->directory_edit_team_id = (int) $team->id;
+        $this->directory_team_name = $team->name;
+        $this->directory_team_description = (string) ($team->description ?? '');
+        $this->dispatch('team-directory-edit-open');
+    }
+
+    public function saveDirectoryTeam(): void
+    {
+        abort_unless($this->teamsEnabled(), 404);
+
+        $team = $this->directoryTeamOrFail($this->directory_edit_team_id);
+        abort_unless(TeamWorkspaceAccess::userCanManageTeamSettings($this->user(), $team), 403);
+
+        $validated = $this->validate([
+            'directory_team_name' => ['required', 'string', 'max:255'],
+            'directory_team_description' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $team->update([
-            'name' => trim($validated['team_name']),
-            'description' => trim((string) ($validated['team_description'] ?? '')) ?: null,
-            'enabled_modules' => collect((array) ($validated['enabled_modules'] ?? []))
-                ->filter(fn ($module) => is_scalar($module) && in_array((string) $module, $availableModules, true))
-                ->map(fn ($module) => (string) $module)
-                ->unique()
-                ->values()
-                ->all(),
+            'name' => trim($validated['directory_team_name']),
+            'description' => trim((string) ($validated['directory_team_description'] ?? '')) ?: null,
         ]);
 
-        $this->enabled_modules = TeamWorkspaceAccess::enabledModules($team->fresh());
+        $activeTeamId = (int) ($this->team !== '' ? $this->team : session('portal_team_id', 0));
+        if ($activeTeamId === (int) $team->id) {
+            $team = $team->fresh();
+            $this->team_name = $team->name;
+            $this->team_description = (string) ($team->description ?? '');
+        }
+
         $this->notifySuccess(__('Team updated successfully.'));
+        $this->dispatch('team-directory-edit-close');
+    }
+
+    public function createTeam(): mixed
+    {
+        abort_unless($this->teamsEnabled(), 404);
+
+        $user = $this->user();
+        $ownedTeams = app(OwnedTeamService::class);
+
+        if (! $ownedTeams->canCreateMore($user)) {
+            $this->notifyError(__('Your plan does not allow creating more teams. Upgrade your plan to add teams.'));
+
+            return null;
+        }
+
+        $validated = $this->validate([
+            'new_team_name' => ['required', 'string', 'max:255'],
+            'new_team_description' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $team = $ownedTeams->create(
+            $user,
+            trim($validated['new_team_name']),
+            trim((string) ($validated['new_team_description'] ?? '')) ?: null,
+        );
+
+        $this->reset('new_team_name', 'new_team_description');
+        $this->team = (string) $team->id;
+        session(['portal_team_id' => $team->id]);
+        $this->syncTeamState($team, $this->accessibleTeams($user->id));
+        $this->notifySuccess(__('Team created successfully.'));
+        $this->dispatch('team-create-modal-close');
+
+        return $this->redirectRoute('portal.teams', ['team' => $team->id], navigate: true);
+    }
+
+    public function openDirectoryDelete(int $teamId): void
+    {
+        abort_unless($this->teamsEnabled(), 404);
+
+        $team = $this->directoryTeamOrFail($teamId);
+
+        if (app(OwnedTeamService::class)->isDefaultOwnedTeam($team)) {
+            $this->notifyError(__('You can\'t delete this team.'));
+
+            return;
+        }
+
+        abort_unless(TeamWorkspaceAccess::userCanDeleteTeam($this->user(), $team), 403);
+
+        $this->directory_delete_team_id = (int) $team->id;
+        $this->dispatch('team-directory-delete-open');
+    }
+
+    public function cancelDirectoryDelete(): void
+    {
+        $this->directory_delete_team_id = 0;
+    }
+
+    public function confirmDirectoryDeleteTeam(): mixed
+    {
+        abort_unless($this->teamsEnabled(), 404);
+
+        $teamId = $this->directory_delete_team_id;
+        abort_if($teamId <= 0, 404);
+
+        $this->directory_delete_team_id = 0;
+        $this->dispatch('team-directory-delete-close');
+
+        return $this->deleteTeam($teamId);
+    }
+
+    public function deleteTeam(int $teamId): mixed
+    {
+        abort_unless($this->teamsEnabled(), 404);
+
+        $user = $this->user();
+        $team = Team::query()->findOrFail($teamId);
+
+        if (app(OwnedTeamService::class)->isDefaultOwnedTeam($team)) {
+            $this->notifyError(__('You can\'t delete this team.'));
+
+            return null;
+        }
+
+        abort_unless(TeamWorkspaceAccess::userCanDeleteTeam($user, $team), 403);
+
+        $deletedTeamId = (int) $team->id;
+        app(OwnedTeamService::class)->delete($team);
+
+        if ((int) session('portal_team_id', 0) === $deletedTeamId) {
+            session()->forget('portal_team_id');
+        }
+
+        if ($this->directory_edit_team_id === $deletedTeamId) {
+            $this->directory_edit_team_id = 0;
+            $this->reset('directory_team_name', 'directory_team_description');
+            $this->dispatch('team-directory-edit-close');
+        }
+
+        if ($this->directory_members_team_id === $deletedTeamId) {
+            $this->directory_members_team_id = 0;
+            $this->dispatch('team-directory-members-close');
+        }
+
+        if ($this->directory_delete_team_id === $deletedTeamId) {
+            $this->directory_delete_team_id = 0;
+            $this->dispatch('team-directory-delete-close');
+        }
+
+        $this->team = '';
+        $this->conversation = '';
+        $this->initializeWorkspace();
+        $this->notifySuccess(__('Team deleted successfully.'));
+
+        return $this->redirectRoute('portal.teams', navigate: true);
+    }
+
+    public function updatedEnabledAgents(): void
+    {
+        $this->syncEnabledAgentModules();
+    }
+
+    protected function syncEnabledAgentModules(): void
+    {
+        $user = $this->user();
+        $chatEnabled = in_array('chat', $this->enabled_modules, true);
+        $moduleAccess = TeamAgentModuleCatalog::moduleAccessForEnabledAgents($user, $this->enabled_agents);
+
+        $this->enabled_modules = $moduleAccess['registry'];
+        $this->enabled_agent_features = $moduleAccess['features'];
+
+        if ($chatEnabled) {
+            $this->enabled_modules[] = 'chat';
+            $this->enabled_modules = array_values(array_unique($this->enabled_modules));
+        }
     }
 
     public function createInvite(): void
@@ -190,13 +457,20 @@ class Workspace extends Component
         }
 
         $validated = $this->validate([
-            'email' => ['nullable', 'email', 'max:255'],
+            'invite_member_name' => $this->nameRules(),
+            'invite_member_username' => $this->usernameRules(),
+            'email' => $this->emailRules(),
+            'invite_password' => $this->passwordRules(),
             'message' => ['nullable', 'string', 'max:1000'],
-            'expires_at' => ['nullable', 'date'],
             'invite_permissions' => ['nullable', 'array'],
             'invite_permissions.*' => ['string', Rule::in(array_keys($this->availableTeamPermissions($team)))],
             'inviteManagedAccounts' => ['nullable', 'array'],
             'inviteManagedAccounts.*' => ['string', Rule::in(array_map('strval', $this->availableManagedAccountIds($team)))],
+        ], [], [
+            'invite_member_name' => __('Name'),
+            'invite_member_username' => __('Username'),
+            'email' => __('Email address'),
+            'invite_password' => __('Password'),
         ]);
 
         $inviteRole = 'member';
@@ -210,33 +484,51 @@ class Workspace extends Component
             $invitePermissions = $this->defaultPermissionsForRole($inviteRole, $team);
         }
 
-        $inviteManagedAccounts = collect((array) ($validated['inviteManagedAccounts'] ?? []))
-            ->map(fn ($id) => (int) $id)
-            ->filter(fn ($id) => $id > 0)
-            ->unique()
-            ->values()
-            ->all();
+        $invitePermissions = $this->filterPermissionsForEnabledModules($invitePermissions, $team);
 
-        TeamInvitation::query()->create([
-            'team_id' => $team->id,
-            'invited_by_user_id' => $this->user()->id,
-            'email' => $validated['email'] ?: null,
-            'invite_code' => strtoupper(Str::random(8)),
-            'role' => $inviteRole,
-            'permissions' => $invitePermissions,
-            'status' => 'pending',
-            'message' => trim((string) ($validated['message'] ?? '')),
-            'expires_at' => ! empty($validated['expires_at']) ? $validated['expires_at'] : now()->addDays(7),
-            'metadata' => [
-                'delivery' => filled($validated['email'] ?? null) ? 'email' : 'code',
-                'managed_account_ids' => $inviteManagedAccounts,
-            ],
-        ]);
+        $inviteManagedAccounts = $this->filterManagedAccountIdsForTeam(
+            collect((array) ($validated['inviteManagedAccounts'] ?? []))
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn ($id) => $id > 0)
+                ->unique()
+                ->values()
+                ->all(),
+            $team,
+        );
 
-        $this->reset('email', 'message', 'expires_at', 'inviteManagedAccounts');
+        $plainPassword = (string) $validated['invite_password'];
+
+        try {
+            app(TeamMemberProvisioner::class)->provision(
+                $team,
+                $this->user(),
+                (string) $validated['invite_member_name'],
+                (string) $validated['invite_member_username'],
+                (string) $validated['email'],
+                $plainPassword,
+                $invitePermissions,
+                $inviteManagedAccounts,
+                trim((string) ($validated['message'] ?? '')),
+            );
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->notifyError(__('Could not create the member or send the invitation email. Check your mail settings and try again.'));
+
+            return;
+        }
+
+        $this->reset(
+            'email',
+            'invite_member_name',
+            'invite_member_username',
+            'invite_password',
+            'invite_password_confirmation',
+            'message',
+            'inviteManagedAccounts',
+        );
         $this->invite_permissions = $this->defaultPermissionsForRole($inviteRole, $team);
         $this->role = 'member';
-        $this->notifySuccess(__('Invite created successfully.'));
+        $this->notifySuccess(__('Member created and invitation email sent.'));
         $this->dispatch('team-invite-modal-close');
     }
 
@@ -262,6 +554,30 @@ class Workspace extends Component
         $this->notifySuccess(__('Invite deleted successfully.'));
     }
 
+    public function setMemberPermissionGroup(int $userId, string $groupKey, bool $enabled): void
+    {
+        $team = $this->currentTeamOrFail();
+        abort_unless($this->canManageMembers($team, $this->user()->id), 403);
+
+        if ((int) $team->owner_user_id === $userId) {
+            return;
+        }
+
+        $group = collect($this->assignableTeamPermissionGroups($team))
+            ->first(fn (array $group): bool => (string) ($group['key'] ?? '') === $groupKey);
+
+        $keys = array_keys((array) ($group['items'] ?? []));
+        $current = array_values(array_unique((array) ($this->memberPermissions[$userId] ?? [])));
+
+        if ($enabled) {
+            $this->memberPermissions[$userId] = array_values(array_unique(array_merge($current, $keys)));
+
+            return;
+        }
+
+        $this->memberPermissions[$userId] = array_values(array_diff($current, $keys));
+    }
+
     public function updateMemberPermissions(int $userId): void
     {
         $team = $this->currentTeamOrFail();
@@ -279,17 +595,21 @@ class Workspace extends Component
             "memberPermissions.$userId.*" => ['string', Rule::in(array_keys($this->availableTeamPermissions($team)))],
         ]);
 
-        $permissions = collect((array) ($validated['memberPermissions'][$userId] ?? []))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        $permissions = $this->normalizeStoredTeamPermissions(
+            collect((array) ($validated['memberPermissions'][$userId] ?? []))
+                ->filter()
+                ->map(fn ($permission) => (string) $permission)
+                ->unique()
+                ->values()
+                ->all()
+        );
 
         $team->members()->updateExistingPivot($userId, [
             'permissions' => $this->encodePermissions($permissions),
         ]);
 
         $this->memberPermissions[$userId] = $permissions;
+        $this->dispatch('member-permissions-close-'.$userId);
         $this->notifySuccess(__('Member permissions updated successfully.'));
     }
 
@@ -563,12 +883,13 @@ class Workspace extends Component
         $user = $this->user();
         $accessibleTeams = $this->accessibleTeams($user->id);
         $team = $this->currentTeamModel($accessibleTeams);
-        $pendingInvites = collect();
+        $activeTab = $this->teams_tab ?: 'overview';
         $reviews = collect();
         $comments = collect();
         $conversations = collect();
         $activeConversation = null;
-
+        $pendingReviewCount = 0;
+        $conversationCount = 0;
         if ($team) {
             $team->load([
                 'owner',
@@ -579,18 +900,14 @@ class Workspace extends Component
                 $this->syncTeamState($team, $accessibleTeams);
             }
 
-            $pendingInvites = TeamInvitation::query()
+            $pendingReviewCount = TeamPostReview::query()
                 ->where('team_id', $team->id)
                 ->where('status', 'pending')
-                ->latest()
-                ->get()
-                ->map(function (TeamInvitation $invite) {
-                    $joinUrl = route('portal.teams.join', ['inviteCode' => $invite->invite_code]);
-                    $invite->setAttribute('join_url', $joinUrl);
-                    $invite->setAttribute('join_qr_svg', $this->makeQrCodeSvg($joinUrl));
+                ->count();
 
-                    return $invite;
-                });
+            $conversationCount = TeamConversation::query()
+                ->where('team_id', $team->id)
+                ->count();
 
             $reviews = TeamPostReview::query()
                 ->where('team_id', $team->id)
@@ -643,46 +960,68 @@ class Workspace extends Component
                 ->take(8)
                 ->values();
 
-            $conversations = TeamConversation::query()
-                ->where('team_id', $team->id)
-                ->latest('last_message_at')
-                ->withCount('messages')
-                ->get();
+            if ($activeTab === 'chat') {
+                $conversations = TeamConversation::query()
+                    ->where('team_id', $team->id)
+                    ->latest('last_message_at')
+                    ->withCount('messages')
+                    ->get();
 
-            $activeConversation = $this->activeConversationModel($team);
+                $activeConversation = $this->activeConversationModel($team);
 
-            if ($activeConversation) {
-                $activeConversation->load([
-                    'participants' => fn ($query) => $query->orderBy('name'),
-                    'messages' => fn ($query) => $query->with('author')->latest()->limit(40),
-                ]);
+                if ($activeConversation) {
+                    $activeConversation->load([
+                        'participants' => fn ($query) => $query->orderBy('name'),
+                        'messages' => fn ($query) => $query->with('author')->latest()->limit(40),
+                    ]);
 
-                $activeConversation->setRelation(
-                    'messages',
-                    $activeConversation->messages->sortBy('created_at')->values()
-                );
+                    $activeConversation->setRelation(
+                        'messages',
+                        $activeConversation->messages->sortBy('created_at')->values()
+                    );
+                }
             }
         }
+
+        $teamPermissionLabels = $this->availableTeamPermissions($team);
+        $canManageInvitesForTeam = $this->canManageInvites($team, $user->id);
+        // Invite modal lives in the page header on every tab; keep catalog loaded whenever invites can be sent.
+        $needsPermissionCatalog = $team !== null && (
+            in_array($activeTab, ['overview', 'members'], true)
+            || $canManageInvitesForTeam
+        );
+        $ownedTeamService = app(OwnedTeamService::class);
+        $ownedTeamCount = $ownedTeamService->ownedTeamCount($user);
+        $maxOwnedTeams = $ownedTeamService->maxOwnedTeams($user);
+        $canCreateOwnedTeam = $ownedTeamService->canCreateMore($user);
 
         return view('appteams::index', [
             'teamModel' => $team,
             'user' => $user,
             'accessibleTeams' => $accessibleTeams,
-            'conversationTopicOptions' => $this->conversationTopicOptions(),
-            'pendingInvites' => $pendingInvites,
+            'conversationTopicOptions' => $activeTab === 'chat' ? $this->conversationTopicOptions() : [],
             'reviews' => $reviews,
             'comments' => $comments,
             'conversations' => $conversations,
             'activeConversation' => $activeConversation,
+            'pendingReviewCount' => $pendingReviewCount,
+            'conversationCount' => $conversationCount,
             'canManageTeam' => $this->canManageTeam($team, $user->id),
             'canManageMembers' => $this->canManageMembers($team, $user->id),
-            'canManageInvites' => $this->canManageInvites($team, $user->id),
+            'canManageInvites' => $canManageInvitesForTeam,
             'canManageChat' => $this->canManageChat($team, $user->id),
             'canApprovePosts' => $this->canApprovePosts($team, $user->id),
             'canUseChat' => $this->canUseChat($team, $user->id),
-            'teamPermissionLabels' => $this->availableTeamPermissions($team),
+            'teamPermissionLabels' => $teamPermissionLabels,
+            'teamPermissionGroups' => $needsPermissionCatalog ? $this->assignableTeamPermissionGroups($team) : [],
+            'assignablePermissionCount' => count($teamPermissionLabels),
             'teamModuleLabels' => $this->availableTeamModules(),
-            'workspaceAccounts' => $team && TeamWorkspaceAccess::teamHasModule($team, 'channels')
+            'teamAgentCatalog' => $team
+                ? TeamAgentModuleCatalog::agentsForTeamOverview($team->owner ?? $user)
+                : [],
+            'approvalQueueItems' => $team ? $this->approvalQueueItems($team) : collect(),
+            'approvalAgentFilters' => $team ? $this->approvalAgentFilterOptions($user, $team) : [],
+            'workspaceAccounts' => $team && $needsPermissionCatalog && TeamWorkspaceAccess::teamHasModule($team, 'channels')
                 ? SocialAccount::query()
                     ->where('created_by_user_id', (int) $team->owner_user_id)
                     ->orderBy('display_name')
@@ -691,6 +1030,27 @@ class Workspace extends Component
             'publishingEnabled' => TeamWorkspaceAccess::teamHasModule($team, 'publishing'),
             'chatEnabled' => TeamWorkspaceAccess::teamHasModule($team, 'chat'),
             'currentUserTeamRole' => $team ? $this->currentUserRole($team, $user->id) : null,
+            'canCreateOwnedTeam' => $canCreateOwnedTeam,
+            'ownedTeamCount' => $ownedTeamCount,
+            'maxOwnedTeams' => $maxOwnedTeams,
+            'teamCapabilityGroups' => $team
+                ? TeamCapabilityPresenter::fromAgentSelection(
+                    $team->owner ?? $user,
+                    $this->enabled_agents,
+                    in_array('chat', $this->enabled_modules, true),
+                )
+                : [],
+            'isWorkspaceAdmin' => false,
+            'directoryMembersTeam' => $this->directoryMembersTeamModel(),
+            'directoryCanManageMembers' => ($directoryMembersTeam = $this->directoryMembersTeamModel())
+                ? $this->canManageMembers($directoryMembersTeam, $user->id)
+                : false,
+            'directoryCanManageInvites' => $directoryMembersTeam
+                ? $this->canManageInvites($directoryMembersTeam, $user->id)
+                : false,
+            'directoryDeleteTeam' => $this->directory_delete_team_id > 0
+                ? Team::query()->find($this->directory_delete_team_id)
+                : null,
         ])->layout(theme_view('layouts.app', 'app'), [
             'title' => __('Teams'),
         ]);
@@ -713,6 +1073,8 @@ class Workspace extends Component
             $this->team_name = '';
             $this->team_description = '';
             $this->enabled_modules = [];
+            $this->enabled_agents = [];
+            $this->enabled_agent_features = [];
 
             return;
         }
@@ -720,7 +1082,7 @@ class Workspace extends Component
         $this->team = (string) $team->id;
         $this->team_name = (string) $team->name;
         $this->team_description = (string) ($team->description ?? '');
-        $this->enabled_modules = TeamWorkspaceAccess::enabledModules($team);
+        $this->syncAgentWorkspaceState($team);
         $this->invite_permissions = $this->defaultPermissionsForRole('member', $team);
         $this->inviteManagedAccounts = [];
         $this->syncMemberAccessState($team);
@@ -745,6 +1107,30 @@ class Workspace extends Component
         abort_if(! $team, 404);
 
         return $team;
+    }
+
+    protected function directoryTeamOrFail(int $teamId): Team
+    {
+        abort_if($teamId <= 0, 404);
+
+        $team = Team::query()->with('owner')->findOrFail($teamId);
+        abort_unless(TeamWorkspaceAccess::canAccessTeam($this->user(), $team), 403);
+
+        return $team;
+    }
+
+    protected function directoryMembersTeamModel(): ?Team
+    {
+        if ($this->directory_members_team_id <= 0) {
+            return null;
+        }
+
+        return Team::query()
+            ->with([
+                'owner',
+                'members' => fn ($query) => $query->orderBy('name'),
+            ])
+            ->find($this->directory_members_team_id);
     }
 
     protected function currentTeamModel(?Collection $accessibleTeams = null): ?Team
@@ -785,16 +1171,9 @@ class Workspace extends Component
             return collect();
         }
 
-        return Team::query()
-            ->where(function ($query) use ($userId) {
-                $query->where('owner_user_id', $userId)
-                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $userId));
-            })
-            ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$userId])
-            ->orderBy('name')
-            ->get()
-            ->unique('id')
-            ->values();
+        $user = User::query()->find($userId);
+
+        return TeamWorkspaceAccess::directoryTeamsForUser($user);
     }
 
     protected function syncMemberAccessState(Team $team): void
@@ -826,8 +1205,19 @@ class Workspace extends Component
             ->first();
 
         if (! $invitation || ($invitation->expires_at && $invitation->expires_at->isPast())) {
-            $this->addError('invite_code', __('This invite code is invalid or has expired.'));
-            $this->invite_code = $normalizedInviteCode;
+            $this->notifyError(__('This invite code is invalid or has expired.'));
+
+            return null;
+        }
+
+        if ($invitation->invited_user_id && (int) $invitation->invited_user_id !== (int) $user->id) {
+            $this->notifyError(__('This invite is linked to another account. Sign in with the invited email address.'));
+
+            return null;
+        }
+
+        if ($invitation->email && strcasecmp((string) $invitation->email, (string) $user->email) !== 0) {
+            $this->notifyError(__('This invite was sent to a different email address.'));
 
             return null;
         }
@@ -841,8 +1231,7 @@ class Workspace extends Component
         }
 
         if (! $this->canJoinTeamUnderCurrentPlan($user, $invitation->team)) {
-            $this->addError('invite_code', __('This team has reached the maximum member limit for its current plan.'));
-            $this->invite_code = $normalizedInviteCode;
+            $this->notifyError(__('This team has reached the maximum member limit for its current plan.'));
 
             return null;
         }
@@ -881,26 +1270,46 @@ class Workspace extends Component
 
     protected function canManageTeam(?Team $team, ?int $userId): bool
     {
+        if ($this->userIsWorkspaceAdmin($userId)) {
+            return $team !== null;
+        }
+
         return $this->hasTeamPermission($team, $userId, 'team.manage');
     }
 
     protected function canManageMembers(?Team $team, ?int $userId): bool
     {
+        if ($this->userIsWorkspaceAdmin($userId)) {
+            return $team !== null;
+        }
+
         return $this->hasTeamPermission($team, $userId, 'member.manage');
     }
 
     protected function canManageInvites(?Team $team, ?int $userId): bool
     {
+        if ($this->userIsWorkspaceAdmin($userId)) {
+            return $team !== null;
+        }
+
         return $this->isTeamOwner($team, $userId);
     }
 
     protected function canApprovePosts(?Team $team, ?int $userId): bool
     {
+        if ($this->userIsWorkspaceAdmin($userId)) {
+            return $team !== null;
+        }
+
         return $this->hasTeamPermission($team, $userId, 'post.approve');
     }
 
     protected function canManageChat(?Team $team, ?int $userId): bool
     {
+        if ($this->userIsWorkspaceAdmin($userId)) {
+            return $team !== null;
+        }
+
         return $this->hasTeamPermission($team, $userId, 'chat.manage');
     }
 
@@ -935,12 +1344,272 @@ class Workspace extends Component
 
     protected function availableTeamPermissions(?Team $team = null): array
     {
-        return TeamPermissionRegistry::permissionLabels(TeamWorkspaceAccess::enabledModules($team));
+        return TeamPermissionRegistry::permissionLabels(null);
+    }
+
+    /**
+     * @return list<array{key: string, label: string, items: array<string, string>}>
+     */
+    protected function assignableTeamPermissionGroups(?Team $team = null): array
+    {
+        $user = $team?->owner ?? $this->user();
+        $agentLabels = collect(TeamAgentModuleCatalog::agentsForUser($user))
+            ->mapWithKeys(fn (array $agent, string $key): array => [$key => (string) $agent['label']])
+            ->all();
+
+        $agentColors = collect(TeamAgentModuleCatalog::agents())
+            ->mapWithKeys(fn (array $agent, string $key): array => [$key => (string) ($agent['color'] ?? '#2563eb')])
+            ->all();
+
+        $groups = [
+            'workspace' => [
+                'key' => 'workspace',
+                'label' => __('Workspace'),
+                'color' => '#6366f1',
+                'items' => [],
+            ],
+        ];
+
+        foreach ($agentLabels as $agentKey => $agentLabel) {
+            $groups[$agentKey] = [
+                'key' => $agentKey,
+                'label' => $agentLabel,
+                'color' => $agentColors[$agentKey] ?? '#2563eb',
+                'items' => [],
+            ];
+        }
+
+        foreach ($this->availableTeamPermissions($team) as $permissionKey => $permissionLabel) {
+            $groupKey = $this->permissionGroupKey((string) $permissionKey);
+
+            if ($groupKey !== 'workspace' && ! array_key_exists($groupKey, $agentLabels)) {
+                continue;
+            }
+
+            if (! isset($groups[$groupKey])) {
+                $groups[$groupKey] = [
+                    'key' => $groupKey,
+                    'label' => str($groupKey)->headline()->toString(),
+                    'color' => $agentColors[$groupKey] ?? '#6366f1',
+                    'items' => [],
+                ];
+            }
+
+            $groups[$groupKey]['items'][(string) $permissionKey] = (string) $permissionLabel;
+        }
+
+        return collect($groups)
+            ->filter(fn (array $group): bool => $group['items'] !== [])
+            ->map(function (array $group): array {
+                ksort($group['items']);
+
+                return $group;
+            })
+            ->values()
+            ->all();
+    }
+
+    protected function permissionGroupKey(string $permissionKey): string
+    {
+        if (in_array($permissionKey, ['team.manage', 'member.manage', 'chat.manage', 'chat.participate'], true)) {
+            return 'workspace';
+        }
+
+        $module = TeamPermissionRegistry::permissionModule($permissionKey);
+
+        if (is_string($module) && $module !== '') {
+            $agentKey = TeamAgentModuleCatalog::registryModuleAgentKey($module);
+
+            if ($agentKey !== null) {
+                return $agentKey;
+            }
+        }
+
+        if (preg_match('/^([a-z_]+)\.[a-z0-9_]+\.access$/', $permissionKey, $matches) === 1) {
+            return $matches[1];
+        }
+
+        return 'workspace';
     }
 
     protected function availableTeamModules(): array
     {
         return TeamPermissionRegistry::moduleLabels(true);
+    }
+
+    protected function syncAgentWorkspaceState(Team $team): void
+    {
+        $user = $this->user();
+
+        $this->enabled_agents = TeamWorkspaceAccess::storedEnabledAgents($team)
+            ?? TeamAgentModuleCatalog::defaultEnabledAgentsForUser($user);
+
+        $this->enabled_modules = TeamWorkspaceAccess::enabledModules($team);
+        $registryDefaults = TeamAgentModuleCatalog::defaultRegistryModulesForUser($user);
+
+        if (! is_array($team->enabled_modules)) {
+            $this->enabled_modules = array_values(array_intersect($this->enabled_modules, $registryDefaults));
+        }
+
+        $this->enabled_agent_features = TeamWorkspaceAccess::storedEnabledAgentFeatures($team)
+            ?? TeamAgentModuleCatalog::defaultFeatureKeysForUser($user);
+
+        if (! is_array($team->enabled_agent_features)) {
+            $enabledAgents = $this->enabled_agents;
+            $this->enabled_agent_features = collect(TeamAgentModuleCatalog::defaultFeatureKeysForUser($user))
+                ->filter(function (string $featureKey) use ($enabledAgents) {
+                    $agentKey = explode('.', $featureKey, 2)[0] ?? '';
+
+                    return in_array($agentKey, $enabledAgents, true);
+                })
+                ->values()
+                ->all();
+        }
+
+        $this->enabled_agent_features = $this->normalizeEnabledAgentFeatures($this->enabled_agent_features);
+    }
+
+    /**
+     * @param  list<string>  $featureKeys
+     * @return list<string>
+     */
+    protected function normalizeEnabledAgentFeatures(array $featureKeys): array
+    {
+        $legacyMap = [
+            'website.ai_site_generator' => 'website.dashboard',
+            'website.pages' => 'website.dashboard',
+            'website.blog' => 'website.dashboard',
+            'website.forms' => 'website.dashboard',
+        ];
+
+        $allowed = collect(TeamAgentModuleCatalog::defaultFeatureKeysForUser($this->user()))
+            ->flip();
+
+        return collect($featureKeys)
+            ->map(fn (string $featureKey): string => $legacyMap[$featureKey] ?? $featureKey)
+            ->filter(fn (string $featureKey): bool => $allowed->has($featureKey))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<string, array{label: string, coming_soon: bool}>
+     */
+    protected function approvalAgentFilterOptions(?User $user = null, ?Team $team = null): array
+    {
+        $user ??= $this->user();
+        $planUser = $team?->owner ?? $user;
+
+        $options = [
+            'all' => [
+                'label' => __('All'),
+                'coming_soon' => false,
+            ],
+        ];
+
+        foreach (TeamAgentModuleCatalog::agentsForTeamOverview($planUser) as $agentKey => $agentDefinition) {
+            $options[$agentKey] = [
+                'label' => (string) $agentDefinition['label'],
+                'coming_soon' => TeamAgentModuleCatalog::isAgentUnderDevelopment($agentKey),
+            ];
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    protected function approvalQueueItems(?Team $team): \Illuminate\Support\Collection
+    {
+        if (! $team) {
+            return collect();
+        }
+
+        $reviews = TeamPostReview::query()
+            ->where('team_id', $team->id)
+            ->where('status', 'pending')
+            ->with(['post', 'submitter'])
+            ->latest('submitted_at')
+            ->get();
+
+        $accountIds = $reviews
+            ->map(fn (TeamPostReview $review) => (int) ($review->post?->account_id ?? 0))
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $accountsById = $accountIds === []
+            ? collect()
+            : SocialAccount::query()->whereIn('id', $accountIds)->get()->keyBy('id');
+
+        return $reviews
+            ->map(fn (TeamPostReview $review) => $this->mapApprovalQueueItem($review, $accountsById))
+            ->filter()
+            ->when(
+                $this->approval_agent_filter !== 'all',
+                fn (\Illuminate\Support\Collection $items) => $items
+                    ->filter(fn (array $item) => ($item['agent'] ?? '') === $this->approval_agent_filter)
+                    ->values()
+            );
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected function mapApprovalQueueItem(TeamPostReview $review, ?\Illuminate\Support\Collection $accountsById = null): ?array
+    {
+        $metadata = is_array($review->metadata) ? $review->metadata : [];
+        $agent = (string) ($metadata['agent'] ?? 'social');
+        $submitter = (string) ($review->submitter?->name ?: __('Unknown'));
+
+        if ($agent === 'social' && $review->post) {
+            $post = $review->post;
+            $postData = is_array($post->data) ? $post->data : [];
+            $titleBody = trim((string) ($postData['title'] ?? ''));
+            if ($titleBody === '') {
+                $titleBody = Str::limit(trim((string) ($postData['caption'] ?? '')), 72);
+            }
+            if ($titleBody === '') {
+                $titleBody = __('Untitled post');
+            }
+
+            $channel = $accountsById?->get((int) $post->account_id)
+                ?? SocialAccount::query()->find((int) $post->account_id);
+            $providerLabel = $channel
+                ? (string) ($channel->display_name ?: str((string) $channel->provider_key)->headline())
+                : str((string) ($post->social_network ?? 'social'))->headline();
+
+            return [
+                'id' => (int) $review->id,
+                'agent' => 'social',
+                'title' => __('Post: :title', ['title' => $titleBody]),
+                'subtitle' => $submitter.' • '.$providerLabel,
+                'can_decide' => true,
+            ];
+        }
+
+        $displayTitle = trim((string) ($metadata['title'] ?? __('Approval item')));
+
+        $subtitleParts = array_filter([
+            $submitter,
+            (string) ($metadata['context'] ?? TeamAgentModuleCatalog::agents()[$agent]['label'] ?? str($agent)->headline()),
+        ]);
+
+        return [
+            'id' => (int) $review->id,
+            'agent' => $agent,
+            'title' => match ($agent) {
+                'website' => __('Blog page: :title', ['title' => $displayTitle]),
+                'seo' => __('Meta titles update for :title', ['title' => $displayTitle]),
+                'email' => __('Campaign: :title', ['title' => $displayTitle]),
+                default => $displayTitle,
+            },
+            'subtitle' => implode(' • ', $subtitleParts),
+            'can_decide' => (bool) ($metadata['can_decide'] ?? false),
+        ];
     }
 
     protected function conversationTopicOptions(): array
@@ -989,6 +1658,11 @@ class Workspace extends Component
         return $team && $userId && (int) $team->owner_user_id === (int) $userId;
     }
 
+    protected function userIsWorkspaceAdmin(?int $userId): bool
+    {
+        return false;
+    }
+
     protected function decodePermissions(mixed $permissions, string $role = 'member', ?Team $team = null): array
     {
         $decodedPermissions = [];
@@ -1005,6 +1679,8 @@ class Workspace extends Component
             }
         }
 
+        $decodedPermissions = $this->normalizeStoredTeamPermissions($decodedPermissions);
+
         $knownPermissions = collect($decodedPermissions)
             ->filter(fn ($permission) => TeamPermissionRegistry::hasPermission((string) $permission))
             ->map(fn ($permission) => (string) $permission)
@@ -1019,14 +1695,35 @@ class Workspace extends Component
 
         if ($containsLegacyPermissions) {
             return collect(array_merge($defaultPermissions, $knownPermissions))
-                ->filter(fn ($permission) => $this->permissionEnabledForTeam((string) $permission, $team))
+                ->filter(fn ($permission) => TeamPermissionRegistry::hasPermission((string) $permission))
                 ->unique()
                 ->values()
                 ->all();
         }
 
-        return collect($knownPermissions)
-            ->filter(fn ($permission) => $this->permissionEnabledForTeam((string) $permission, $team))
+        return $this->normalizeStoredTeamPermissions(
+            collect($knownPermissions)
+                ->unique()
+                ->values()
+                ->all()
+        );
+    }
+
+  /**
+     * @param  list<string>  $permissions
+     * @return list<string>
+     */
+    protected function normalizeStoredTeamPermissions(array $permissions): array
+    {
+        $legacyMap = [
+            'website.ai_site_generator.access' => 'website.dashboard.access',
+            'website.pages.access' => 'website.dashboard.access',
+            'website.blog.access' => 'website.dashboard.access',
+            'website.forms.access' => 'website.dashboard.access',
+        ];
+
+        return collect($permissions)
+            ->map(fn (string $permission): string => $legacyMap[$permission] ?? $permission)
             ->unique()
             ->values()
             ->all();

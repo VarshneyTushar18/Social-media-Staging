@@ -4,9 +4,9 @@ namespace Modules\AppTeams\Http\Controllers;
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Modules\AdminUser\Models\Team;
+use Modules\AppTeams\Support\TeamWorkspaceAccess;
 
 class SwitchWorkspaceController
 {
@@ -16,8 +16,8 @@ class SwitchWorkspaceController
         abort_unless($user, 403);
 
         $teamId = (int) $request->integer('team');
-        $team = $this->accessibleTeams((int) $user->id)->firstWhere('id', $teamId);
-        abort_unless($team, 403);
+        $team = Team::query()->find($teamId);
+        abort_unless($team && TeamWorkspaceAccess::canAccessTeam($user, $team), 403);
 
         session(['portal_team_id' => $team->id]);
 
@@ -29,20 +29,6 @@ class SwitchWorkspaceController
         }
 
         return redirect()->route('portal.teams', ['team' => $team->id]);
-    }
-
-    protected function accessibleTeams(int $userId): Collection
-    {
-        return Team::query()
-            ->where(function ($query) use ($userId) {
-                $query->where('owner_user_id', $userId)
-                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $userId));
-            })
-            ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$userId])
-            ->orderBy('name')
-            ->get()
-            ->unique('id')
-            ->values();
     }
 
     protected function normalizeRedirectUrl(string $redirect, int $teamId, string $appBaseUrl): string

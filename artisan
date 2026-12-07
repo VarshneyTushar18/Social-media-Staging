@@ -1,4 +1,4 @@
-#!/usr/bin/env php
+image.png#!/usr/bin/env php
 <?php
 
 use Illuminate\Foundation\Application;

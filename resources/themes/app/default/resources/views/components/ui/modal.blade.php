@@ -30,6 +30,7 @@
     @endif
     @if ($closeEvent)
         x-on:{{ $closeEvent }}.window="open = false"
+        x-init="Livewire.on(@js($closeEvent), () => { open = false })"
     @endif
     {{ $attributes }}
 >

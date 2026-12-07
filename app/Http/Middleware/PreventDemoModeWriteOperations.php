@@ -88,6 +88,7 @@ class PreventDemoModeWriteOperations
         if ($request->routeIs(
             'portal.onboarding.plan.store',
             'portal.onboarding.project.store',
+            'portal.projects.store',
             'portal.onboarding.setup.store',
         )) {
             return false;

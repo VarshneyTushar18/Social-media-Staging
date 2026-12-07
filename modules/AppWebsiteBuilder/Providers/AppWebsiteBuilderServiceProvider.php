@@ -5,7 +5,9 @@ namespace Modules\AppWebsiteBuilder\Providers;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppWebsiteBuilder\Http\Middleware\EnsureWebsiteFeatureAccess;
 use Modules\AppWebsiteBuilder\Http\Middleware\ServePublishedWebsiteByCustomDomain;
+use Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteAiGenerator;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptSuggester;
 use Modules\AppWebsiteBuilder\Support\WebsiteAuditService;
@@ -40,6 +42,7 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
         /** @var Router $router */
         $router = $this->app->make(Router::class);
         $router->pushMiddlewareToGroup('web', ServePublishedWebsiteByCustomDomain::class);
+        $router->aliasMiddleware('portal.website.feature', EnsureWebsiteFeatureAccess::class);
 
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadRoutesFrom(__DIR__.'/../Routes/publish.php');
@@ -130,22 +133,22 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'label' => __('Dashboard'),
             'key' => 'website.workspace.dashboard',
             'route_name' => 'portal.agents.website.dashboard',
-            'active_when' => ['portal.agents.website.dashboard'],
+            'active_when' => ['portal.agents.website.dashboard', 'portal.agents.website.sites.*'],
             'icon' => 'fa-solid fa-chart-pie',
             'order' => 5,
             'agent_contexts' => ['website'],
-            'visible' => fn (): bool => $this->projectHasWebsiteAgent(),
+            'visible' => fn (): bool => WebsiteTeamAccess::canAccessFeature(auth()->user(), 'dashboard'),
         ]);
 
         register_user_sidebar_item('workspace', [
             'label' => __('Templates'),
             'key' => 'website.workspace.templates',
             'route_name' => 'portal.agents.website.templates',
-            'active_when' => ['portal.agents.website.templates'],
+            'active_when' => ['portal.agents.website.templates', 'portal.agents.website.templates.*'],
             'icon' => 'fa-solid fa-layer-group',
             'order' => 7,
             'agent_contexts' => ['website'],
-            'visible' => fn (): bool => $this->projectHasWebsiteAgent(),
+            'visible' => fn (): bool => WebsiteTeamAccess::canAccessFeature(auth()->user(), 'templates'),
         ]);
 
         register_user_sidebar_item('workspace', [
@@ -156,25 +159,28 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'icon' => 'fa-solid fa-link',
             'order' => 10,
             'agent_contexts' => ['website'],
-            'visible' => fn (): bool => $this->projectHasWebsiteAgent(),
+            'visible' => fn (): bool => WebsiteTeamAccess::canAccessFeature(auth()->user(), 'domains'),
         ]);
 
         register_user_sidebar_item('workspace', [
             'label' => __('Website audit'),
             'key' => 'website.workspace.audit',
             'route_name' => 'portal.agents.website.audit',
-            'active_when' => ['portal.agents.website.audit'],
+            'active_when' => ['portal.agents.website.audit', 'portal.agents.website.audit.*'],
             'icon' => 'fa-solid fa-magnifying-glass-chart',
             'order' => 12,
             'agent_contexts' => ['website'],
-            'visible' => fn (): bool => $this->projectHasWebsiteAgent(),
+            'visible' => fn (): bool => WebsiteTeamAccess::canAccessFeature(auth()->user(), 'audit'),
         ]);
 
     }
 
     protected function registerWebsiteOverviewDashboardItems(): void
     {
-        $visible = fn ($user): bool => WebsiteOverviewMetrics::userHasWebsiteAgent($user);
+        $visible = fn ($user): bool => WebsiteTeamAccess::canAccessFeature($user, 'dashboard');
+        $templatesVisible = fn ($user): bool => WebsiteTeamAccess::canAccessFeature($user, 'templates');
+        $domainsVisible = fn ($user): bool => WebsiteTeamAccess::canAccessFeature($user, 'domains');
+        $auditVisible = fn ($user): bool => WebsiteTeamAccess::canAccessFeature($user, 'audit');
 
         register_user_dashboard_item('app-website-builder.sites-summary', [
             'title' => __('Sites'),
@@ -195,7 +201,7 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'surfaces' => ['website-overview'],
             'route_name' => 'portal.agents.website.templates',
             'data' => fn ($user): array => WebsiteOverviewMetrics::templatesSummary(),
-            'visible' => $visible,
+            'visible' => $templatesVisible,
         ]);
 
         register_user_dashboard_item('app-website-builder.domains-summary', [
@@ -206,7 +212,7 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'surfaces' => ['website-overview'],
             'route_name' => 'portal.agents.website.domains',
             'data' => fn ($user): array => WebsiteOverviewMetrics::domainsSummary($user),
-            'visible' => $visible,
+            'visible' => $domainsVisible,
         ]);
 
         register_user_dashboard_item('app-website-builder.audit-summary', [
@@ -217,7 +223,7 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'surfaces' => ['website-overview'],
             'route_name' => 'portal.agents.website.audit',
             'data' => fn ($user): array => WebsiteOverviewMetrics::auditSummary($user),
-            'visible' => $visible,
+            'visible' => $auditVisible,
         ]);
     }
 
@@ -240,7 +246,8 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
         $onboarding = app(AgencyOnboarding::class);
 
         return array_map(function (array $item) use ($onboarding): array {
-            $item['visible'] = fn (): bool => $onboarding->currentAgentContext() === 'website';
+            $item['visible'] = fn (): bool => $onboarding->currentAgentContext() === 'website'
+                && WebsiteTeamAccess::canAccessFeature(auth()->user(), 'dashboard');
 
             return $item;
         }, [

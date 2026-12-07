@@ -2,17 +2,6 @@
     class="space-y-6"
     x-data="{
         previewOpen: false,
-        categorySlug: @entangle('activeCategorySlug').live,
-        search: @entangle('searchQuery').live,
-        pickCategory(slug) {
-            this.categorySlug = slug;
-            this.search = '';
-            $wire.filterCategory(slug).then(() => {
-                requestAnimationFrame(() => {
-                    window.TemplateCardPreview?.scheduleBoot?.(true);
-                });
-            });
-        },
         openPreview(id) {
             this.previewOpen = true;
             $wire.openTemplatePreview(id).then(() => $wire.loadPreviewTemplateContent());
@@ -48,16 +37,23 @@
                 <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Category') }}</p>
                 <ul class="mt-3 flex flex-wrap gap-2">
                     @foreach ($exampleFilters as $slug => $label)
+                        @php
+                            $isActiveCategory = $activeCategorySlug === $slug;
+                        @endphp
                         <li wire:key="template-type-{{ $slug }}">
                             <button
                                 type="button"
-                                x-on:click="pickCategory(@js($slug))"
+                                wire:click="filterCategory('{{ $slug }}')"
+                                wire:loading.attr="disabled"
+                                wire:target="filterCategory"
                                 @class([
-                                    'rounded-full border px-3.5 py-1.5 text-sm font-medium',
+                                    'rounded-full border px-3.5 py-1.5 text-sm font-medium transition',
                                 ])
-                                x-bind:style="categorySlug === @js($slug)
-                                    ? 'border-color: var(--theme-accent); background-color: rgba(var(--theme-accent-rgb), 0.12); color: var(--theme-accent); box-shadow: 0 1px 2px rgba(0,0,0,.06);'
-                                    : 'border-color: var(--theme-border-color); background-color: var(--theme-button-soft-bg); color: var(--theme-button-soft-text);'"
+                                @if ($isActiveCategory)
+                                    style="border-color: var(--theme-accent); background-color: rgba(var(--theme-accent-rgb), 0.12); color: var(--theme-accent); box-shadow: 0 1px 2px rgba(0,0,0,.06);"
+                                @else
+                                    style="border-color: var(--theme-border-color); background-color: var(--theme-button-soft-bg); color: var(--theme-button-soft-text);"
+                                @endif
                             >
                                 {{ $label }}
                             </button>
@@ -105,6 +101,7 @@
         <div
             class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
             wire:key="template-gallery-grid-{{ $activeCategorySlug }}-{{ md5($searchQuery) }}"
+            x-init="$nextTick(() => requestAnimationFrame(() => window.TemplateCardPreview?.scheduleBoot?.(false)))"
         >
             @foreach ($templates as $template)
                 @php

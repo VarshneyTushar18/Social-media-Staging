@@ -4,6 +4,7 @@ namespace Modules\AppTeams\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Modules\AdminUser\Models\Team;
+use Modules\AppTeams\Support\TeamAgentModuleCatalog;
 use Modules\AppTeams\Support\TeamPermissionRegistry;
 use Modules\AppTeams\Support\TeamWorkspaceAccess;
 
@@ -68,6 +69,13 @@ class AppTeamsServiceProvider extends ServiceProvider
             'order' => 180,
             'fields' => [
                 [
+                    'key' => 'max_owned_teams',
+                    'label' => __('Maximum owned teams'),
+                    'type' => 'number',
+                    'default' => 1,
+                    'description' => __('How many teams this user may own (including the default signup team). Enter -1 for unlimited.'),
+                ],
+                [
                     'key' => 'max_team_members',
                     'label' => __('Maximum Team Members'),
                     'type' => 'number',
@@ -77,12 +85,14 @@ class AppTeamsServiceProvider extends ServiceProvider
             ],
         ]);
 
-        register_user_sidebar_item('content-tools', [
+        register_user_sidebar_section('collaboration', __('Team'), 15);
+
+        register_user_sidebar_item('collaboration', [
             'label' => 'Teams',
             'route_name' => 'portal.teams',
             'active_when' => ['portal.teams', 'portal.teams.*'],
             'icon' => 'fa-solid fa-user-group',
-            'order' => 5,
+            'order' => 10,
             'visible' => function () {
                 $user = auth()->user();
 
@@ -106,6 +116,47 @@ class AppTeamsServiceProvider extends ServiceProvider
         ]);
 
         $this->app->booted(function (): void {
+            foreach (TeamAgentModuleCatalog::agents() as $agentKey => $agentDefinition) {
+                foreach ($agentDefinition['modules'] as $module) {
+                    $moduleKey = (string) $module['key'];
+                    $moduleLabel = (string) $module['label'];
+                    $type = (string) ($module['type'] ?? 'registry');
+
+                    if ($type === 'feature') {
+                        $permissionKey = $agentKey.'.'.$moduleKey.'.access';
+
+                        if (! TeamPermissionRegistry::hasPermission($permissionKey)) {
+                            TeamPermissionRegistry::registerPermission($permissionKey, [
+                                'label' => __('Access :module', ['module' => $moduleLabel]),
+                            ]);
+                        }
+
+                        continue;
+                    }
+
+                    if (TeamPermissionRegistry::moduleHasPermissions($moduleKey)) {
+                        continue;
+                    }
+
+                    TeamPermissionRegistry::registerPermission($moduleKey.'.access', [
+                        'label' => __('Access :module', ['module' => $moduleLabel]),
+                        'module' => $moduleKey,
+                    ]);
+                }
+            }
+
+            \Pricing::addSubFeatures([
+                'sort' => 295,
+                'parent' => 'features',
+                'tab_id' => 'workspace',
+                'tab_name' => __('Workspace'),
+                'key' => 'max_owned_teams',
+                'label' => __('Owned team'),
+                'check' => true,
+                'type' => 'number',
+                'raw' => 0,
+            ]);
+
             \Pricing::addSubFeatures([
                 'sort' => 300,
                 'parent' => 'features',
@@ -113,6 +164,15 @@ class AppTeamsServiceProvider extends ServiceProvider
                 'tab_name' => __('Workspace'),
                 'key' => 'max_team_members',
                 'label' => __('Team member'),
+                'check' => true,
+                'type' => 'number',
+                'raw' => 0,
+            ]);
+
+            \Pricing::add([
+                'sort' => 295,
+                'key' => 'max_owned_teams',
+                'label' => __('Owned team'),
                 'check' => true,
                 'type' => 'number',
                 'raw' => 0,

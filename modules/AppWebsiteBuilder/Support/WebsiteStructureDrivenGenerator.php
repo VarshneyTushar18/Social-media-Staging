@@ -10,6 +10,10 @@ use Throwable;
  */
 class WebsiteStructureDrivenGenerator
 {
+    protected bool $lastShellRetried = false;
+
+    protected float $lastShellDurationSeconds = 0.0;
+
     public function __construct(
         protected WebsiteAiGenerator $aiGenerator,
     ) {}
@@ -133,6 +137,8 @@ class WebsiteStructureDrivenGenerator
                         $designJson,
                         '',
                         $phase4Generation,
+                        $slot,
+                        false,
                     );
 
                     $dupSlot = WebsiteSectionDuplicateGuard::findDuplicateSlotOnPage(
@@ -144,6 +150,8 @@ class WebsiteStructureDrivenGenerator
                     );
 
                     if ($dupSlot !== null) {
+                        WebsiteGenerationObservability::current()?->recordDuplicateSectionRetry();
+
                         $sectionPayload = $this->generateOneSection(
                             $siteType,
                             $wizardSiteName !== '' ? $wizardSiteName : (string) ($payload['site_name'] ?? $siteType),
@@ -156,6 +164,8 @@ class WebsiteStructureDrivenGenerator
                             'IMPORTANT: The previous draft duplicated another section on this page ('.$dupSlot.'). '
                             .'Write clearly different headlines and body copy. Do not repeat sentences from other sections.',
                             $phase4Generation,
+                            $slot,
+                            true,
                         );
 
                         $dupSlot = WebsiteSectionDuplicateGuard::findDuplicateSlotOnPage(
@@ -261,7 +271,16 @@ class WebsiteStructureDrivenGenerator
         array $existingSlots,
         array $structurePlan,
     ): array {
-        $shell = $this->generateGlobalShell($siteType, $wizardSiteName, $ownerPrompt);
+        $observability = WebsiteGenerationObservability::current();
+        $observability?->recordShellStarted();
+
+        try {
+            $shell = $this->generateGlobalShell($siteType, $wizardSiteName, $ownerPrompt);
+        } catch (Throwable $exception) {
+            $observability?->recordShellFailed($exception);
+
+            throw $exception;
+        }
 
         $varietySeed = bin2hex(random_bytes(8));
         $brandColors = WebsiteBrandPalette::resolve(
@@ -297,6 +316,7 @@ class WebsiteStructureDrivenGenerator
         $themeInput['brand_secondary'] = $brandColors['secondary'];
 
         $phase3Generation = WebsiteDesignPhase3::willApplyOnNewGeneration();
+        $layoutCompleteFromAi = WebsiteAiLayout::isComplete($layoutInput, $phase3Generation);
 
         if (config('website_builder.design_v2', true)) {
             $payload['design_version'] = 2;
@@ -305,6 +325,15 @@ class WebsiteStructureDrivenGenerator
         $payload = WebsiteDesignPhase3::applyGenerationMarker($payload);
         $payload = WebsiteDesignPhase4::applyGenerationMarker($payload);
         $payload = WebsiteDesignPhase5::applyGenerationMarker($payload);
+        $payload = WebsiteDesignDiversity::applyGenerationMarker($payload);
+
+        $diversityActive = WebsiteDesignDiversity::contentHasDiversity($payload);
+        $intentBundle = null;
+
+        if ($diversityActive) {
+            $intentBundle = WebsiteDesignIntent::normalizeFromShell($shell, $layoutInput);
+            $layoutInput = $intentBundle['layout_input'];
+        }
 
         if (WebsiteDesignPhase4::contentHasPhase4($payload)) {
             $fromAi = is_string($shell['content_language'] ?? null) ? $shell['content_language'] : null;
@@ -323,7 +352,12 @@ class WebsiteStructureDrivenGenerator
             $ownerPrompt,
             $varietySeed,
             $phase3Generation,
+            $diversityActive,
         );
+
+        if ($intentBundle !== null) {
+            $payload = WebsiteDesignIntent::attachToPayload($payload, $intentBundle);
+        }
         $payload['theme'] = WebsiteAiTheme::resolve(
             $themeInput,
             $ownerPrompt,
@@ -352,6 +386,15 @@ class WebsiteStructureDrivenGenerator
         } else {
             $payload['landing_images_mode'] = 'none';
         }
+
+        $observability?->recordShellFinished([
+            'duration_ms' => $this->lastShellDurationSeconds * 1000,
+            'retried' => $this->lastShellRetried,
+            'layout_complete' => $layoutCompleteFromAi,
+            'layout_source' => (string) data_get($payload, 'layout_config.layout_source', ''),
+            'ai_request_count' => $observability?->shellAiRequestCount() ?? 0,
+            'success' => true,
+        ]);
 
         return $payload;
     }
@@ -401,7 +444,18 @@ class WebsiteStructureDrivenGenerator
 
     protected function generateGlobalShell(string $siteType, string $siteName, string $ownerPrompt): array
     {
+        $this->lastShellRetried = false;
+        $shellStarted = microtime(true);
+
         $detectedIndustry = WebsitePromptIndustry::detect($ownerPrompt, $siteType);
+
+        $returnJsonKeys = WebsiteDesignPhase4::willApplyOnNewGeneration()
+            ? 'Return JSON: site_name, tagline, nav_cta_text, brand_primary, hero_image_query, hero_image_alt, site_logo_query, footer_tagline, content_language, layout (complete per rules), theme (complete per rules).'
+            : 'Return JSON: site_name, tagline, nav_cta_text, brand_primary, hero_image_query, hero_image_alt, site_logo_query, footer_tagline, layout (complete per rules), theme (complete per rules).';
+
+        if (WebsiteDesignDiversity::willApplyOnNewGeneration()) {
+            $returnJsonKeys = rtrim($returnJsonKeys, '.').', '.WebsiteDesignDiversityPrompt::shellJsonKeysSnippet().'.';
+        }
 
         $prompt = implode("\n", array_filter([
             'Plan the GLOBAL design system and site chrome for a multi-page business website.',
@@ -412,9 +466,7 @@ class WebsiteStructureDrivenGenerator
             'Owner brief:',
             $ownerPrompt,
             '',
-            WebsiteDesignPhase4::willApplyOnNewGeneration()
-                ? 'Return JSON: site_name, tagline, nav_cta_text, brand_primary, hero_image_query, hero_image_alt, site_logo_query, footer_tagline, content_language, layout (complete per rules), theme (complete per rules).'
-                : 'Return JSON: site_name, tagline, nav_cta_text, brand_primary, hero_image_query, hero_image_alt, site_logo_query, footer_tagline, layout (complete per rules), theme (complete per rules).',
+            $returnJsonKeys,
             WebsiteBrandPalette::promptInstructions(),
             WebsiteAiLayout::promptInstructions(),
             config('website_builder.design_v2', true)
@@ -428,6 +480,9 @@ class WebsiteStructureDrivenGenerator
                 : (WebsiteDesignPhase4::willApplyOnNewGeneration()
                     ? WebsiteDesignV4Prompt::shellAddendum()
                     : null),
+            WebsiteDesignDiversity::willApplyOnNewGeneration()
+                ? WebsiteDesignDiversityPrompt::shellAddendum()
+                : null,
         ]));
 
         $decoded = $this->aiGenerator->requestOpenAiJson(
@@ -438,9 +493,12 @@ class WebsiteStructureDrivenGenerator
 
         $layoutInput = is_array($decoded['layout'] ?? null) ? $decoded['layout'] : [];
 
-        if (! WebsiteAiLayout::isComplete($layoutInput)) {
-            $missing = WebsiteAiLayout::missingLayoutKeys($layoutInput);
-            $retryPrompt = $missing !== []
+        $phase3Shell = WebsiteDesignPhase3::willApplyOnNewGeneration();
+
+        if (! WebsiteAiLayout::isComplete($layoutInput, $phase3Shell)) {
+            $this->lastShellRetried = true;
+            $missing = WebsiteAiLayout::missingLayoutKeys($layoutInput, $phase3Shell);
+            $retryPrompt = $missing !== ''
                 ? $prompt."\n\nReturn complete layout and theme objects. Missing or invalid: ".implode(', ', $missing).'.'
                 : $prompt."\n\nReturn complete layout and theme objects.";
 
@@ -450,6 +508,8 @@ class WebsiteStructureDrivenGenerator
                 0.35,
             );
         }
+
+        $this->lastShellDurationSeconds = microtime(true) - $shellStarted;
 
         return $decoded;
     }
@@ -469,33 +529,68 @@ class WebsiteStructureDrivenGenerator
         string $designJson,
         string $additionalInstructions = '',
         bool $phase4Generation = false,
+        string $structureSlot = '',
+        bool $duplicateRetry = false,
     ): array {
-        $renderType = $sectionType;
-        if ($sectionType === 'details') {
-            $renderType = 'details';
+        $observability = WebsiteGenerationObservability::current();
+        $observability?->enterPhase('section');
+        $observability?->beginSectionAiCount();
+
+        if ($structureSlot === '') {
+            $structureSlot = WebsiteSectionSlots::slotForPlanSection($meta, $pageSlug);
         }
 
-        $userPrompt = WebsiteSectionContentSchemas::userPromptForSection(
-            $siteName,
-            $ownerPrompt,
-            $pageSlug,
-            $pageName,
-            $sectionType,
-            $meta,
-            $designJson,
-            $phase4Generation,
-        );
+        $sectionStarted = microtime(true);
+        $status = 'success';
+        $normalizedType = '';
 
-        if (trim($additionalInstructions) !== '') {
-            $userPrompt .= "\n\n".trim($additionalInstructions);
+        try {
+            $renderType = $sectionType;
+            if ($sectionType === 'details') {
+                $renderType = 'details';
+            }
+
+            $userPrompt = WebsiteSectionContentSchemas::userPromptForSection(
+                $siteName,
+                $ownerPrompt,
+                $pageSlug,
+                $pageName,
+                $sectionType,
+                $meta,
+                $designJson,
+                $phase4Generation,
+            );
+
+            if (trim($additionalInstructions) !== '') {
+                $userPrompt .= "\n\n".trim($additionalInstructions);
+            }
+
+            $decoded = $this->aiGenerator->requestOpenAiJson(
+                'You write one landing page section. Return valid JSON only for that section.',
+                $userPrompt,
+                0.65,
+            );
+
+            $normalized = WebsiteSectionContentSchemas::normalizeSectionPayload($renderType, $decoded, $meta);
+            $normalizedType = (string) ($normalized['type'] ?? $sectionType);
+
+            return $normalized;
+        } catch (Throwable $exception) {
+            $status = 'failure';
+
+            throw $exception;
+        } finally {
+            $observability?->recordSectionFinished([
+                'page_slug' => $pageSlug,
+                'section_type' => $sectionType,
+                'structure_slot' => $structureSlot,
+                'duration_ms' => (microtime(true) - $sectionStarted) * 1000,
+                'ai_request_count' => $observability?->sectionAiRequestsSinceBaseline() ?? 0,
+                'duplicate_retry' => $duplicateRetry,
+                'status' => $status,
+                'normalized_type' => $normalizedType,
+            ]);
+            $observability?->leavePhase();
         }
-
-        $decoded = $this->aiGenerator->requestOpenAiJson(
-            'You write one landing page section. Return valid JSON only for that section.',
-            $userPrompt,
-            0.65,
-        );
-
-        return WebsiteSectionContentSchemas::normalizeSectionPayload($renderType, $decoded, $meta);
     }
 }

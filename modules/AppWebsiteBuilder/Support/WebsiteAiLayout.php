@@ -22,13 +22,13 @@ class WebsiteAiLayout
     public static function baselineAllowedVariants(): array
     {
         return [
-            'nav' => ['light', 'dark', 'minimal'],
-            'hero' => ['split', 'center', 'banner', 'overlap'],
-            'about' => ['split', 'split-reverse', 'stack'],
-            'services' => ['image-cards', 'feature-list', 'icon-row', 'product-grid', 'menu-rows'],
-            'highlights' => ['icon-cards', 'stat-row', 'list-check'],
-            'faq' => ['accordion', 'simple'],
-            'contact' => ['gradient', 'light-split', 'minimal-bar'],
+            'nav' => ['light', 'dark', 'minimal', 'centered-logo', 'editorial-asymmetric', 'cta-forward', 'overlay-hero'],
+            'hero' => ['split', 'center', 'banner', 'overlap', 'fullscreen-overlay', 'split-asymmetric'],
+            'about' => ['split', 'split-reverse', 'stack', 'asymmetric-editorial', 'full-bleed-image'],
+            'services' => ['image-cards', 'feature-list', 'icon-row', 'product-grid', 'menu-rows', 'zigzag-rows', 'editorial-rows'],
+            'highlights' => ['icon-cards', 'stat-row', 'list-check', 'mosaic', 'quote-wall'],
+            'faq' => ['accordion', 'simple', 'side-by-side', 'sticky-toc'],
+            'contact' => ['gradient', 'light-split', 'minimal-bar', 'split-immersive', 'editorial-contact'],
         ];
     }
 
@@ -168,13 +168,14 @@ class WebsiteAiLayout
     /**
      * @return list<string>
      */
-    public static function missingLayoutKeys(array $layoutFromAi): array
+    public static function missingLayoutKeys(array $layoutFromAi, bool $includePhase3 = false): array
     {
         $missing = [];
+        $variantAllowed = self::allowedVariants($includePhase3);
 
-        foreach (array_keys(self::allowedVariants()) as $key) {
+        foreach (array_keys($variantAllowed) as $key) {
             $value = strtolower(trim((string) ($layoutFromAi[$key] ?? '')));
-            if ($value === '' || ! in_array($value, self::allowedVariants()[$key], true)) {
+            if ($value === '' || ! in_array($value, $variantAllowed[$key], true)) {
                 $missing[] = 'layout.'.$key;
             }
         }
@@ -271,13 +272,9 @@ class WebsiteAiLayout
     /**
      * @param  array<string, mixed>  $layoutFromAi
      */
-    public static function isComplete(array $layoutFromAi): bool
+    public static function isComplete(array $layoutFromAi, bool $includePhase3 = false): bool
     {
-        if (self::missingLayoutKeys($layoutFromAi) !== []) {
-            return false;
-        }
-
-        return true;
+        return self::missingLayoutKeys($layoutFromAi, $includePhase3) === [];
     }
 
     /**
@@ -290,6 +287,7 @@ class WebsiteAiLayout
         string $userPrompt,
         string $varietySeed = '',
         bool $includePhase3 = false,
+        bool $aiFirstDiversity = false,
     ): array {
         $userPrompt = trim($userPrompt);
         $promptMode = $userPrompt !== '';
@@ -304,7 +302,7 @@ class WebsiteAiLayout
         $hints = self::inferVariantsFromPrompt($seed, $siteType, $varietyBlob);
         $userExplicit = self::inferExplicitUserLayoutChoices($userPrompt);
 
-        $aiComplete = self::isComplete($layoutFromAi);
+        $aiComplete = self::isComplete($layoutFromAi, $includePhase3);
 
         $variantAllowed = self::allowedVariants($includePhase3);
 
@@ -324,7 +322,9 @@ class WebsiteAiLayout
                 continue;
             }
 
-            if (isset($hints[$key]) && in_array($hints[$key], $allowed, true)) {
+            if (! $aiFirstDiversity
+                && isset($hints[$key])
+                && in_array($hints[$key], $allowed, true)) {
                 $global[$key] = $hints[$key];
 
                 continue;
@@ -394,14 +394,23 @@ class WebsiteAiLayout
             $hints,
             $promptMode,
             $includePhase3,
+            $aiFirstDiversity,
+            $aiComplete,
         );
+
+        $layoutSource = 'inferred';
+        if ($aiComplete) {
+            $layoutSource = 'ai';
+        } elseif (! $aiFirstDiversity && $promptMode && $hints !== []) {
+            $layoutSource = 'prompt_inferred';
+        }
 
         $config = [
             'template_key' => 'ai-prompt',
             'source' => 'ai',
             'from_template' => false,
             'sections' => self::canonicalBodySectionOrder(),
-            'layout_source' => $aiComplete ? 'ai' : ($promptMode && $hints !== [] ? 'prompt_inferred' : 'inferred'),
+            'layout_source' => $layoutSource,
             'layout_variety_seed' => $varietySeed,
             'prompt_industry' => $industry,
             'skin' => $skin,
@@ -852,6 +861,8 @@ class WebsiteAiLayout
         array $hints,
         bool $promptMode,
         bool $includePhase3 = false,
+        bool $aiFirstDiversity = false,
+        bool $aiComplete = false,
     ): array {
         $pages = [];
 
@@ -876,10 +887,10 @@ class WebsiteAiLayout
         }
 
         if ($pages !== [] || ! $promptMode) {
-            return self::ensureDefaultPageLayouts($pages, $global, $varietyBlob, $hints, $includePhase3);
+            return self::ensureDefaultPageLayouts($pages, $global, $varietyBlob, $hints, $includePhase3, $aiFirstDiversity, $aiComplete);
         }
 
-        return self::ensureDefaultPageLayouts([], $global, $varietyBlob, $hints, $includePhase3);
+        return self::ensureDefaultPageLayouts([], $global, $varietyBlob, $hints, $includePhase3, $aiFirstDiversity, $aiComplete);
     }
 
     /**
@@ -894,11 +905,17 @@ class WebsiteAiLayout
         string $varietyBlob,
         array $hints,
         bool $includePhase3 = false,
+        bool $aiFirstDiversity = false,
+        bool $aiComplete = false,
     ): array {
-        $aboutIntro = self::pickPageVariant('page_intro', $varietyBlob.'|about', $hints['page_intro'] ?? null, $includePhase3);
-        $valuesStyle = self::pickPageVariant('values', $varietyBlob.'|values', $hints['values'] ?? null, $includePhase3);
-        $servicesOnPage = self::alternateGlobalVariant('services', (string) ($global['services'] ?? 'image-cards'), $varietyBlob.'|services-page', $includePhase3);
-        $servicesCta = self::pickPageVariant('services_cta', $varietyBlob.'|services-cta', $hints['services_cta'] ?? null, $includePhase3);
+        $pageHint = fn (string $key): ?string => $aiFirstDiversity ? null : ($hints[$key] ?? null);
+
+        $aboutIntro = self::pickPageVariant('page_intro', $varietyBlob.'|about', $pageHint('page_intro'), $includePhase3, $aiFirstDiversity);
+        $valuesStyle = self::pickPageVariant('values', $varietyBlob.'|values', $pageHint('values'), $includePhase3, $aiFirstDiversity);
+        $servicesOnPage = ($aiFirstDiversity && $aiComplete)
+            ? (string) ($global['services'] ?? 'image-cards')
+            : self::alternateGlobalVariant('services', (string) ($global['services'] ?? 'image-cards'), $varietyBlob.'|services-page', $includePhase3);
+        $servicesCta = self::pickPageVariant('services_cta', $varietyBlob.'|services-cta', $pageHint('services_cta'), $includePhase3, $aiFirstDiversity);
 
         $aboutDefaults = [
             'page_intro' => $pages[WebsiteWizardPagePlan::PAGE_ABOUT]['page_intro'] ?? $aboutIntro,
@@ -912,9 +929,9 @@ class WebsiteAiLayout
 
         if ($includePhase3) {
             $aboutDefaults['team'] = $pages[WebsiteWizardPagePlan::PAGE_ABOUT]['team']
-                ?? self::pickPageVariant('team', $varietyBlob.'|team', $hints['team'] ?? null, true);
+                ?? self::pickPageVariant('team', $varietyBlob.'|team', $pageHint('team'), true, $aiFirstDiversity);
             $servicesDefaults['process'] = $pages[WebsiteWizardPagePlan::PAGE_SERVICES]['process']
-                ?? self::pickPageVariant('process', $varietyBlob.'|process', $hints['process'] ?? null, true);
+                ?? self::pickPageVariant('process', $varietyBlob.'|process', $pageHint('process'), true, $aiFirstDiversity);
         }
 
         $defaults = [
@@ -933,14 +950,19 @@ class WebsiteAiLayout
         return $pages;
     }
 
-    protected static function pickPageVariant(string $key, string $seed, ?string $hint, bool $includePhase3 = false): string
-    {
+    protected static function pickPageVariant(
+        string $key,
+        string $seed,
+        ?string $hint,
+        bool $includePhase3 = false,
+        bool $aiFirstDiversity = false,
+    ): string {
         $allowed = self::allowedPageVariants($includePhase3)[$key] ?? [];
         if ($allowed === []) {
             return '';
         }
 
-        if ($hint !== null && in_array($hint, $allowed, true)) {
+        if (! $aiFirstDiversity && $hint !== null && in_array($hint, $allowed, true)) {
             return $hint;
         }
 

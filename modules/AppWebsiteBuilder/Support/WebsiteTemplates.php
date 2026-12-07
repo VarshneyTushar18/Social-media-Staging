@@ -355,6 +355,31 @@ class WebsiteTemplates
         return self::resolveGalleryExampleSlug($siteType) !== null;
     }
 
+    /**
+     * Short labels shown on template cards in the create wizard.
+     *
+     * @return list<string>
+     */
+    public static function featureTagsForSiteType(string $siteType, ?string $templateId = null): array
+    {
+        $category = self::resolveCategory(trim($siteType));
+        $tags = match ($category) {
+            'local' => [__('Booking ready'), __('Trust badges'), __('Services grid')],
+            'restaurant' => [__('Menu sections'), __('Reservations'), __('Mobile first')],
+            'ecommerce' => [__('Product grid'), __('Offers'), __('Checkout ready')],
+            'creative' => [__('Portfolio'), __('Bold hero'), __('Case studies')],
+            default => [__('Modern layout'), __('Mobile first'), __('Editor ready')],
+        };
+
+        if (is_string($templateId) && $templateId !== '') {
+            if (str_contains($templateId, 'mobile') || str_contains($templateId, 'express')) {
+                $tags[2] = __('Mobile first');
+            }
+        }
+
+        return array_values(array_unique($tags));
+    }
+
     protected static function inferGalleryExampleSlug(string $siteType): ?string
     {
         $category = self::resolveCategory($siteType);
