@@ -13,7 +13,20 @@
     $featureTags = WebsiteTemplates::featureTagsForSiteType((string) $siteType);
 @endphp
 
-<div class="mt-2 space-y-5">
+<div
+    class="mt-2 space-y-5"
+    x-data="{
+        previewOpen: false,
+        openPreview(id) {
+            this.previewOpen = true;
+            $wire.openTemplatePreview(id).then(() => $wire.loadPreviewTemplateContent());
+        },
+        closePreview() {
+            this.previewOpen = false;
+            $wire.closeTemplatePreview();
+        },
+    }"
+>
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0 space-y-1">
             <h2 class="text-lg font-semibold tracking-[-0.02em] sm:text-xl" style="color: var(--theme-header-text-color);">
@@ -71,11 +84,6 @@
                         'card' => 1,
                         'type' => $siteType,
                     ]);
-                    $fullPreviewUrl = route('portal.agents.website.templates.card-preview', [
-                        'templateId' => $template['id'],
-                        'card' => 0,
-                        'type' => $siteType,
-                    ]);
                     $selectTemplateTarget = 'selectTemplate('.json_encode($template['id']).')';
                     $cardTags = WebsiteTemplates::featureTagsForSiteType((string) $siteType, (string) $template['id']);
                 @endphp
@@ -115,15 +123,14 @@
                             {{ $template['description'] }}
                         </p>
                         <div class="mt-auto flex flex-wrap items-center gap-2 pt-1">
-                            <a
-                                href="{{ $fullPreviewUrl }}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="inline-flex h-10 items-center justify-center rounded-[var(--theme-button-radius,0.75rem)] border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-px"
+                            <button
+                                type="button"
+                                x-on:click="openPreview(@js($template['id']))"
+                                class="inline-flex h-10 cursor-pointer items-center justify-center rounded-[var(--theme-button-radius,0.75rem)] border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-px"
                                 style="border-color: var(--theme-border-color); color: var(--theme-header-text-color); background: var(--theme-button-soft-bg);"
                             >
                                 {{ __('Preview') }}
-                            </a>
+                            </button>
                             <x-ui.button
                                 type="button"
                                 class="min-w-[10.5rem] flex-1 justify-center sm:flex-none"
@@ -141,4 +148,14 @@
             @endforeach
         </div>
     @endif
+
+    @include('appwebsitebuilder::partials.website-template-preview-modal', [
+        'previewTemplateName' => $previewTemplateName ?? '',
+        'previewContentReady' => $previewContentReady ?? false,
+        'previewTemplateContent' => $previewTemplateContent ?? [],
+        'previewSite' => (object) ['name' => $siteType],
+        'useTemplateWireTarget' => 'usePreviewedTemplate,selectTemplate',
+        'errorKey' => 'generate',
+        'previewShellKey' => 'wizard-template-preview-shell',
+    ])
 </div>

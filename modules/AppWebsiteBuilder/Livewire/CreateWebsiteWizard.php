@@ -101,6 +101,15 @@ class CreateWebsiteWizard extends Component
 
     public ?string $creatingTemplateId = null;
 
+    public ?string $previewTemplateId = null;
+
+    /** @var array<string, mixed> */
+    public array $previewTemplateContent = [];
+
+    public string $previewTemplateName = '';
+
+    public bool $previewContentReady = false;
+
     public string $userPrompt = '';
 
     public function mount(): void
@@ -819,6 +828,71 @@ class CreateWebsiteWizard extends Component
             'selected_pages' => $selectedPages,
             'structure_plan' => $structurePlan,
         ]);
+    }
+
+    public function openTemplatePreview(string $templateId): void
+    {
+        abort_unless($this->buildPath === 'template', 403);
+
+        $template = WebsiteTemplates::find($templateId);
+
+        if ($template === null) {
+            return;
+        }
+
+        if ($this->previewTemplateId === $templateId && $this->previewContentReady) {
+            return;
+        }
+
+        $this->previewTemplateId = $templateId;
+        $this->previewTemplateName = (string) ($template['name'] ?? '');
+        $this->previewTemplateContent = [];
+        $this->previewContentReady = false;
+    }
+
+    public function loadPreviewTemplateContent(): void
+    {
+        $templateId = (string) ($this->previewTemplateId ?? '');
+
+        if ($templateId === '' || $this->previewContentReady) {
+            return;
+        }
+
+        if (WebsiteTemplates::find($templateId) === null) {
+            $this->closeTemplatePreview();
+
+            return;
+        }
+
+        $type = trim($this->siteType);
+
+        if ($type === '') {
+            $this->closeTemplatePreview();
+
+            return;
+        }
+
+        $this->previewTemplateContent = WebsiteTemplates::buildContent($templateId, $type);
+        $this->previewContentReady = true;
+    }
+
+    public function closeTemplatePreview(): void
+    {
+        $this->previewTemplateId = null;
+        $this->previewTemplateContent = [];
+        $this->previewTemplateName = '';
+        $this->previewContentReady = false;
+    }
+
+    public function usePreviewedTemplate(WebsiteSiteCreator $creator): void
+    {
+        $templateId = (string) ($this->previewTemplateId ?? '');
+
+        if ($templateId === '') {
+            return;
+        }
+
+        $this->selectTemplate($templateId, $creator);
     }
 
     public function selectTemplate(string $templateId, WebsiteSiteCreator $creator): void
