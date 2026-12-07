@@ -2,6 +2,7 @@
 
 namespace Modules\AdminUser\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -36,5 +37,18 @@ class AuditLog extends Model
     public function subject(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * Actions on the portal workspace (excludes admin-panel / system audit noise).
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopePortalAccountActivity(Builder $query, int $userId): Builder
+    {
+        return $query
+            ->where('causer_user_id', $userId)
+            ->where('area', 'user');
     }
 }

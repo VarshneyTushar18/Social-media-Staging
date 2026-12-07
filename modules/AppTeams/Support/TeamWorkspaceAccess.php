@@ -36,11 +36,9 @@ class TeamWorkspaceAccess
         return self::$activeTeamCache[$cacheKey] = Team::query()
             ->with('owner')
             ->whereKey($teamId)
-            ->when(! $user->isSuperAdmin(), function ($query) use ($user): void {
-                $query->where(function ($query) use ($user): void {
-                    $query->where('owner_user_id', $user->id)
-                        ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
-                });
+            ->where(function ($query) use ($user): void {
+                $query->where('owner_user_id', $user->id)
+                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
             })
             ->first();
     }
@@ -100,11 +98,9 @@ class TeamWorkspaceAccess
         $team = Team::query()
             ->with('owner')
             ->whereKey($teamId)
-            ->when(! $user->isSuperAdmin(), function ($query) use ($user): void {
-                $query->where(function ($query) use ($user): void {
-                    $query->where('owner_user_id', $user->id)
-                        ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
-                });
+            ->where(function ($query) use ($user): void {
+                $query->where('owner_user_id', $user->id)
+                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
             })
             ->first();
 
@@ -139,7 +135,7 @@ class TeamWorkspaceAccess
     }
 
     /**
-     * Teams listed on the portal Teams directory (all teams for workspace admins).
+     * Teams listed on the portal Teams directory (owned + member teams only).
      *
      * @return Collection<int, Team>
      */
@@ -147,14 +143,6 @@ class TeamWorkspaceAccess
     {
         if (! $user) {
             return collect();
-        }
-
-        if ($user->isSuperAdmin()) {
-            return Team::query()
-                ->with('owner')
-                ->withCount('members')
-                ->orderBy('name')
-                ->get();
         }
 
         return Team::query()
@@ -177,10 +165,6 @@ class TeamWorkspaceAccess
             return false;
         }
 
-        if ($user->isSuperAdmin()) {
-            return true;
-        }
-
         if ((int) $team->owner_user_id === (int) $user->id) {
             return true;
         }
@@ -194,10 +178,6 @@ class TeamWorkspaceAccess
             return false;
         }
 
-        if ($user->isSuperAdmin()) {
-            return true;
-        }
-
         return self::hasPermission($user, 'team.manage', $team);
     }
 
@@ -209,10 +189,6 @@ class TeamWorkspaceAccess
 
         if (app(OwnedTeamService::class)->isDefaultOwnedTeam($team)) {
             return false;
-        }
-
-        if ($user->isSuperAdmin()) {
-            return true;
         }
 
         return (int) $team->owner_user_id === (int) $user->id;

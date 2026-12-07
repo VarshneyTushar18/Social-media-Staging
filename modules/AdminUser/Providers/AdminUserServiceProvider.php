@@ -201,7 +201,7 @@ class AdminUserServiceProvider extends ServiceProvider
                 };
 
                 $baseQuery = \Modules\AdminUser\Models\AuditLog::query()
-                    ->where('causer_user_id', $user->id);
+                    ->portalAccountActivity((int) $user->id);
 
                 $latestLogs = (clone $baseQuery)
                     ->latest()

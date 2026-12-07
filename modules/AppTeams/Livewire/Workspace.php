@@ -1040,7 +1040,7 @@ class Workspace extends Component
                     in_array('chat', $this->enabled_modules, true),
                 )
                 : [],
-            'isWorkspaceAdmin' => $user->isSuperAdmin(),
+            'isWorkspaceAdmin' => false,
             'directoryMembersTeam' => $this->directoryMembersTeamModel(),
             'directoryCanManageMembers' => ($directoryMembersTeam = $this->directoryMembersTeamModel())
                 ? $this->canManageMembers($directoryMembersTeam, $user->id)
@@ -1660,13 +1660,7 @@ class Workspace extends Component
 
     protected function userIsWorkspaceAdmin(?int $userId): bool
     {
-        if (! $userId) {
-            return false;
-        }
-
-        $user = User::query()->find($userId);
-
-        return $user?->isSuperAdmin() === true;
+        return false;
     }
 
     protected function decodePermissions(mixed $permissions, string $role = 'member', ?Team $team = null): array

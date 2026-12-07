@@ -3,7 +3,7 @@
 
     $teamsList = $accessibleTeams ?? collect();
     $directoryUser = $user ?? auth()->user();
-    $workspaceAdmin = (bool) ($isWorkspaceAdmin ?? $directoryUser?->isSuperAdmin());
+    $workspaceAdmin = (bool) ($isWorkspaceAdmin ?? false);
 @endphp
 
 @if ($teamsList->isNotEmpty())
