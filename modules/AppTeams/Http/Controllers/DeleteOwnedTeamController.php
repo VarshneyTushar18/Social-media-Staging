@@ -38,14 +38,7 @@ class DeleteOwnedTeamController
         if ((int) session('portal_team_id', 0) === $deletedTeamId) {
             session()->forget('portal_team_id');
 
-            $nextTeam = Team::query()
-                ->where(function ($query) use ($user): void {
-                    $query->where('owner_user_id', $user->id)
-                        ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
-                })
-                ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$user->id])
-                ->orderBy('name')
-                ->first();
+            $nextTeam = TeamWorkspaceAccess::accessibleTeamsForUser($user)->first();
 
             if ($nextTeam) {
                 session(['portal_team_id' => (int) $nextTeam->id]);

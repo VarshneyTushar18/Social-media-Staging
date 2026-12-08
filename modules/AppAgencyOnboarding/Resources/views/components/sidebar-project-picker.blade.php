@@ -8,11 +8,12 @@
     $otherProjects = $project
         ? $projects->filter(fn ($candidate) => (int) $candidate->id !== (int) $project->id)->values()
         : $projects;
-    $canSwitch = $otherProjects->isNotEmpty() && \Illuminate\Support\Facades\Route::has('portal.projects.switch');
-    $canAdd = \Illuminate\Support\Facades\Route::has('portal.projects.create');
-    $canRename = \Illuminate\Support\Facades\Route::has('portal.projects.update');
+    $readOnly = (bool) ($context['read_only'] ?? false);
+    $canSwitch = ! $readOnly && $otherProjects->isNotEmpty() && \Illuminate\Support\Facades\Route::has('portal.projects.switch');
+    $canAdd = ! $readOnly && \Illuminate\Support\Facades\Route::has('portal.projects.create');
+    $canRename = ! $readOnly && \Illuminate\Support\Facades\Route::has('portal.projects.update');
     $onboarding = app(\Modules\AppAgencyOnboarding\Support\AgencyOnboarding::class);
-    $canDeleteCurrent = auth()->check() && $onboarding->canDeleteProject(auth()->user(), $project);
+    $canDeleteCurrent = ! $readOnly && auth()->check() && $onboarding->canDeleteProject(auth()->user(), $project);
 @endphp
 
 @if ($project)

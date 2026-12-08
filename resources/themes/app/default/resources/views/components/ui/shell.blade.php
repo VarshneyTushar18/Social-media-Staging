@@ -94,16 +94,7 @@
     if ($shellArea === 'user' && auth()->check() && ! $onAgencyOnboarding) {
         $headerCanCreateTeam = app(\Modules\AppTeams\Support\OwnedTeamService::class)->canCreateMore(auth()->user());
 
-        $headerWorkspaceTeams = \Modules\AdminUser\Models\Team::query()
-            ->where(function ($query): void {
-                $query->where('owner_user_id', (int) auth()->id())
-                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', (int) auth()->id()));
-            })
-            ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [(int) auth()->id()])
-            ->orderBy('name')
-            ->get()
-            ->unique('id')
-            ->values();
+        $headerWorkspaceTeams = \Modules\AppTeams\Support\TeamWorkspaceAccess::accessibleTeamsForUser(auth()->user());
 
         $headerCurrentWorkspaceTeam = $headerWorkspaceTeams->firstWhere('id', (int) session('portal_team_id', 0))
             ?? $headerWorkspaceTeams->first();

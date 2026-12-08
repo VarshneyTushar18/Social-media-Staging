@@ -2,8 +2,10 @@
 
 namespace Modules\AppTeams\Support;
 
+use Modules\AdminUser\Models\Team;
 use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppAgencyOnboarding\Support\AgencyProjectScope;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 
 class TeamAgentModuleCatalog
@@ -95,21 +97,39 @@ class TeamAgentModuleCatalog
     }
 
     /**
-     * All plan-allowed agents for the team overview (includes coming-soon areas).
+     * Agents enabled on the team’s agency project (overview cards + approval filters).
      *
      * @return array<string, array{label: string, color: string, modules: list<array{key: string, label: string, type: string}>}>
      */
-    public static function agentsForTeamOverview(?User $user): array
+    public static function agentsForTeamOverview(?User $user, ?Team $team = null): array
     {
         if (! $user || ! class_exists(AgencyOnboarding::class)) {
             return array_intersect_key(self::agents(), array_flip(['social']));
         }
 
-        $allowed = app(AgencyOnboarding::class)->agentsAllowedByPlan($user);
+        $projectAgents = self::projectAgentKeysForTeamOverview($user, $team);
 
         return collect(self::agents())
-            ->filter(fn (array $agent, string $key) => in_array($key, $allowed, true))
+            ->filter(fn (array $agent, string $key) => in_array($key, $projectAgents, true))
             ->all();
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected static function projectAgentKeysForTeamOverview(?User $user, ?Team $team): array
+    {
+        $onboarding = app(AgencyOnboarding::class);
+
+        if ($team !== null && class_exists(AgencyProjectScope::class)) {
+            $project = AgencyProjectScope::projectForTeam($team);
+
+            if ($project !== null) {
+                return $onboarding->storedEnabledAgentsForProject($project);
+            }
+        }
+
+        return $onboarding->projectEnabledAgents($user);
     }
 
     public static function featureStorageKey(string $agentKey, string $moduleKey): string

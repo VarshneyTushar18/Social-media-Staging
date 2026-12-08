@@ -184,11 +184,14 @@
     @include('appteams::partials.teams-directory')
 
     @if (! $team)
-        <section class="grid gap-4 {{ ($canCreateOwnedTeam ?? false) ? 'xl:grid-cols-[28rem]' : 'xl:grid-cols-1' }}">
+        <section class="grid gap-4 {{ ($canCreateOwnedTeam ?? false) ? 'xl:grid-cols-2' : 'xl:grid-cols-1' }}">
             @if ($canCreateOwnedTeam ?? false)
                 <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
                     <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
                         <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Create your team') }}</p>
+                        @if (! empty($activeProjectName))
+                            <p class="mt-1 text-xs" style="color: var(--theme-muted-text-color);">{{ __('Teams you create belong to project :name.', ['name' => $activeProjectName]) }}</p>
+                        @endif
                     </div>
                     <form wire:submit="createTeam" class="space-y-4 px-5 py-5">
                         <x-ui.input wire:model.defer="new_team_name" name="new_team_name_empty" :label="__('Team name')" :error="$errors->first('new_team_name')" />
@@ -196,6 +199,15 @@
                         <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="createTeam">{{ __('Create team') }}</x-ui.button>
                     </form>
                 </div>
+
+                @include('appteams::partials.enabled-agents-readonly', [
+                    'enabled_agents' => $previewEnabledAgents ?? [],
+                    'teamAgentCatalog' => $teamAgentCatalog ?? [],
+                    'teamCapabilityGroups' => $teamCapabilityGroups ?? [],
+                    'enabledAgentsSubtitle' => ! empty($activeProjectName)
+                        ? __('Agents enabled on :project. Member permissions you assign will follow these areas.', ['project' => $activeProjectName])
+                        : null,
+                ])
             @else
                 <div class="rounded-[1.25rem] border px-6 py-8" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
                     <x-ui.empty

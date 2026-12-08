@@ -4,6 +4,7 @@ namespace Modules\AppAgencyOnboarding\Support;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Schema;
+use Modules\AdminUser\Models\Team;
 use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Models\AgencyProject;
 use Modules\AppTeams\Support\TeamWorkspaceAccess;
@@ -38,24 +39,82 @@ class AgencyProjectScope
             && Schema::hasColumn('publishing_labels', 'agency_project_id');
     }
 
+    public static function teamsColumnExists(): bool
+    {
+        return Schema::hasTable('teams')
+            && Schema::hasColumn('teams', 'agency_project_id');
+    }
+
     public static function activeProjectId(?User $user): ?int
     {
         if ($user === null) {
             return null;
         }
 
-        $onboarding = app(AgencyOnboarding::class);
-        $ownerUser = $user;
-
         if ($user->isTeamProvisionedMember()) {
-            $owner = User::query()->find(TeamWorkspaceAccess::workspaceOwnerUserId($user));
+            $team = TeamWorkspaceAccess::resolveTeam($user);
 
-            if ($owner !== null) {
-                $ownerUser = $owner;
+            $teamProjectId = self::projectIdForTeam($team);
+
+            if ($teamProjectId !== null && $teamProjectId > 0) {
+                return $teamProjectId;
             }
         }
 
-        $project = $onboarding->activeProject($ownerUser);
+        $onboarding = app(AgencyOnboarding::class);
+        $project = $onboarding->activeProject($user);
+
+        return $project?->id ? (int) $project->id : null;
+    }
+
+    public static function projectIdForTeam(?Team $team): ?int
+    {
+        if ($team === null) {
+            return null;
+        }
+
+        if (self::teamsColumnExists()) {
+            $projectId = (int) ($team->agency_project_id ?? 0);
+
+            if ($projectId > 0) {
+                return $projectId;
+            }
+        }
+
+        $ownerId = (int) $team->owner_user_id;
+
+        return $ownerId > 0 ? self::defaultProjectIdForOwner($ownerId) : null;
+    }
+
+    public static function projectForTeam(?Team $team): ?AgencyProject
+    {
+        if ($team === null) {
+            return null;
+        }
+
+        $projectId = self::projectIdForTeam($team);
+
+        if ($projectId === null || $projectId <= 0) {
+            return null;
+        }
+
+        return AgencyProject::query()
+            ->where('owner_user_id', (int) $team->owner_user_id)
+            ->whereKey($projectId)
+            ->first();
+    }
+
+    /**
+     * Active agency project id used when listing owned teams (workspace project switcher).
+     */
+    public static function activeProjectIdForOwnedTeams(?User $owner): ?int
+    {
+        if ($owner === null || $owner->isTeamProvisionedMember()) {
+            return null;
+        }
+
+        $onboarding = app(AgencyOnboarding::class);
+        $project = $onboarding->activeProject($owner);
 
         return $project?->id ? (int) $project->id : null;
     }

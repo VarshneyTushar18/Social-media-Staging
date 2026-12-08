@@ -6,6 +6,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Modules\AppAgencyOnboarding\Models\AgencyProject;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppTeams\Support\TeamWorkspaceAccess;
 
 class SwitchAgencyProjectController
 {
@@ -13,7 +14,7 @@ class SwitchAgencyProjectController
     {
         $user = $request->user();
 
-        abort_unless($user !== null && $onboarding->canSwitchBetweenProjects($user), 403);
+        abort_unless($user !== null && ! $user->isTeamProvisionedMember() && $onboarding->canSwitchBetweenProjects($user), 403);
 
         $projectId = (int) $request->input('project_id');
 
@@ -32,6 +33,8 @@ class SwitchAgencyProjectController
         ]);
 
         $user = $user->fresh();
+
+        TeamWorkspaceAccess::syncSessionTeamWithActiveProject($user);
 
         $previous = (string) url()->previous();
 
