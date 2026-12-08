@@ -53,6 +53,15 @@ class AdminUserServiceProvider extends ServiceProvider
         ]);
 
         register_sidebar_item('user-portal', [
+            'label' => 'Agency',
+            'route_name' => 'admin-agencies.index',
+            'active_when' => ['admin-agencies.*'],
+            'icon' => 'fa-solid fa-building-user',
+            'order' => 25,
+            'permission' => 'admin-agencies.view',
+        ]);
+
+        register_sidebar_item('user-portal', [
             'label' => 'User Report',
             'route_name' => 'admin-user-report.index',
             'active_when' => ['admin-user-report.*'],

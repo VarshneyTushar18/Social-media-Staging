@@ -313,6 +313,7 @@ class StackPostsPlanSeeder extends Seeder
             'ai_publishing_generate_images' => true,
             'ai_publishing_user_schedule_time' => true,
             'support' => true,
+            'agency_workspace' => true,
             'teams' => true,
             'max_owned_teams' => -1,
             'max_team_members' => 15,
