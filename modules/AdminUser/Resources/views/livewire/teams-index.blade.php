@@ -32,7 +32,7 @@
             <div class="flex flex-wrap items-center gap-3">
                 <x-ui.badge variant="primary">{{ number_format($teamCount) }} {{ __('teams') }}</x-ui.badge>
                 <x-ui.badge variant="neutral">{{ number_format($ownerlessCount) }} {{ __('need owner') }}</x-ui.badge>
-                <x-ui.badge variant="success">{{ __('Auto-created per user') }}</x-ui.badge>
+                <x-ui.badge variant="success">{{ number_format($defaultTeamCount) }} {{ __('default teams') }}</x-ui.badge>
             </div>
         </x-slot:toolbar>
 

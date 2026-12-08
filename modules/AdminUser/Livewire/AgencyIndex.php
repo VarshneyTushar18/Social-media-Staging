@@ -34,7 +34,9 @@ class AgencyIndex extends Component
             return;
         } catch (\Throwable $exception) {
             report($exception);
-            session()->flash('error', __('Could not delete the agency. Check logs for details.'));
+            session()->flash('error', __('Could not delete the agency workspace. No changes were saved. Check application logs for agency #:id.', [
+                'id' => (int) $agency->id,
+            ]));
 
             return;
         }
