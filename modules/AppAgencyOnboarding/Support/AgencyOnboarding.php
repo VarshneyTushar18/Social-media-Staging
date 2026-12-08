@@ -291,6 +291,9 @@ class AgencyOnboarding
             'portal.invoices.*',
             'portal.teams',
             'portal.teams.*',
+            'portal.profile',
+            'portal.profile.*',
+            'portal.activity',
         ];
     }
 

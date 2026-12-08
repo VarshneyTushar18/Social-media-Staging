@@ -53,16 +53,17 @@
                     x-cloak
                     x-show="open"
                     class="fixed inset-0 z-[220] flex items-end justify-center overflow-y-auto bg-slate-950/60 p-0 sm:items-center sm:p-4"
+                    x-on:click.self="$wire.closeModal()"
                 >
-                    <div class="flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-t-[1.9rem] border shadow-[0_40px_120px_-40px_rgba(15,23,42,0.45)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-[1.9rem]" style="border-color: rgba(var(--theme-accent-rgb), 0.12); background: var(--theme-surface-base);">
+                    <div class="flex max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-t-[1.9rem] border shadow-[0_40px_120px_-40px_rgba(15,23,42,0.45)] sm:max-h-[calc(100dvh-2rem)] sm:max-w-4xl sm:rounded-[1.9rem] lg:max-w-5xl" style="border-color: rgba(var(--theme-accent-rgb), 0.12); background: var(--theme-surface-base);">
                         <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                        <div class="grid lg:grid-cols-[380px_minmax(0,1fr)]">
-                            <div class="relative overflow-hidden px-7 py-7" style="background:
-                                radial-gradient(circle at top left, rgba(var(--theme-accent-rgb), 0.22), transparent 36%),
-                                linear-gradient(180deg, rgba(var(--theme-accent-rgb), 0.08) 0%, rgba(var(--theme-accent-rgb), 0.03) 100%);">
-                                <div class="relative flex h-full flex-col">
-                                    <div class="inline-flex h-16 w-16 items-center justify-center rounded-[1.4rem] border shadow-[0_18px_40px_-26px_rgba(var(--theme-accent-rgb),0.4)]" style="border-color: rgba(var(--theme-accent-rgb), 0.16); background: rgba(255,255,255,0.6); color: var(--theme-accent);">
-                                        <i class="fa-solid fa-shield-check text-2xl"></i>
+                        <div class="grid lg:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]">
+                            <div class="relative overflow-hidden border-b px-6 py-6 lg:border-b-0 lg:border-r lg:px-7 lg:py-7" style="border-color: rgba(var(--theme-border-color-rgb, 148, 163, 184), 0.35); background:
+                                radial-gradient(circle at top left, rgba(var(--theme-accent-rgb), 0.18), transparent 40%),
+                                linear-gradient(180deg, rgba(var(--theme-accent-rgb), 0.07) 0%, transparent 100%);">
+                                <div class="relative flex min-h-0 flex-col">
+                                    <div class="inline-flex h-14 w-14 items-center justify-center rounded-[1.2rem] border shadow-[0_18px_40px_-26px_rgba(var(--theme-accent-rgb),0.45)]" style="border-color: rgba(var(--theme-accent-rgb), 0.22); background: rgba(var(--theme-accent-rgb), 0.14); color: var(--theme-accent);">
+                                        <i class="fa-solid fa-shield-halved text-xl"></i>
                                     </div>
 
                                     <div class="mt-7 space-y-3">
@@ -71,15 +72,15 @@
                                         <p class="text-sm leading-7" style="color: var(--theme-muted-text-color);">{{ $this->modalConfig['description'] }}</p>
                                     </div>
 
-                                    <div class="mt-8 grid gap-3">
-                                        <div class="rounded-[1.1rem] border px-4 py-4" style="border-color: rgba(var(--theme-accent-rgb), 0.12); background: rgba(255,255,255,0.55);">
+                                    <div class="mt-6 grid gap-3 lg:mt-8">
+                                        <div class="rounded-[1.1rem] border px-4 py-4" style="border-color: rgba(var(--theme-accent-rgb), 0.14); background: var(--theme-surface-soft);">
                                             <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('What you need') }}</p>
                                             <p class="mt-2 text-sm leading-7" style="color: var(--theme-header-text-color);">
                                                 {{ __('Use Google Authenticator, 1Password, Authy, or any TOTP-compatible authenticator app.') }}
                                             </p>
                                         </div>
 
-                                        <div class="rounded-[1.1rem] border px-4 py-4" style="border-color: rgba(var(--theme-accent-rgb), 0.12); background: rgba(255,255,255,0.55);">
+                                        <div class="rounded-[1.1rem] border px-4 py-4" style="border-color: rgba(var(--theme-accent-rgb), 0.14); background: var(--theme-surface-soft);">
                                             <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Why it matters') }}</p>
                                             <p class="mt-2 text-sm leading-7" style="color: var(--theme-header-text-color);">
                                                 {{ __('A second factor helps protect billing, invoices, and account access even if your password is exposed.') }}
@@ -99,7 +100,7 @@
                                 </div>
                             </div>
 
-                            <div class="px-7 py-7">
+                            <div class="px-6 py-6 lg:px-7 lg:py-7">
                                 <div class="space-y-6">
                                     <div class="flex items-center justify-between gap-3">
                                         <div>
@@ -161,26 +162,26 @@
                                             </div>
                                         @enderror
 
-                                        <div class="grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+                                        <div class="space-y-5">
                                             <div class="rounded-[1.35rem] border p-5" style="border-color: var(--theme-border-color); background: var(--theme-surface-soft);">
-                                                <div class="flex items-center justify-between gap-3">
+                                                <div class="flex items-start justify-between gap-3">
                                                     <div>
                                                         <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('QR code') }}</p>
-                                                        <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Point your authenticator app camera here.') }}</p>
+                                                        <p class="mt-1 text-sm leading-6" style="color: var(--theme-muted-text-color);">{{ __('Point your authenticator app camera here.') }}</p>
                                                     </div>
-                                                    <span class="inline-flex h-10 w-10 items-center justify-center rounded-full" style="background: rgba(var(--theme-accent-rgb), 0.1); color: var(--theme-accent);">
-                                                        <i class="fa-solid fa-qrcode"></i>
+                                                    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style="background: rgba(var(--theme-accent-rgb), 0.12); color: var(--theme-accent);">
+                                                        <i class="fa-solid fa-qrcode text-sm"></i>
                                                     </span>
                                                 </div>
 
                                                 <div class="mt-5 flex justify-center">
-                                                    <div class="relative aspect-square w-[220px] overflow-hidden rounded-[1.15rem] border bg-white p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]" style="border-color: rgba(var(--theme-accent-rgb), 0.12);">
+                                                    <div class="relative aspect-square w-full max-w-[240px] overflow-hidden rounded-[1.15rem] border p-3" style="border-color: rgba(var(--theme-accent-rgb), 0.16); background: #ffffff;">
                                                         @empty($qrCodeSvg)
-                                                            <div class="absolute inset-0 flex items-center justify-center">
+                                                            <div class="absolute inset-0 flex items-center justify-center" style="background: var(--theme-surface-base);">
                                                                 <span class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Loading...') }}</span>
                                                             </div>
                                                         @else
-                                                            <div class="flex h-full items-center justify-center">
+                                                            <div class="flex h-full w-full items-center justify-center [&_svg]:h-auto [&_svg]:max-h-full [&_svg]:w-full [&_svg]:max-w-full">
                                                                 {!! $qrCodeSvg !!}
                                                             </div>
                                                         @endempty
@@ -188,7 +189,7 @@
                                                 </div>
                                             </div>
 
-                                            <div class="grid gap-5 lg:grid-cols-2 xl:grid-cols-1">
+                                            <div class="grid gap-5 md:grid-cols-2">
                                                 <div class="rounded-[1.3rem] border p-5" style="border-color: var(--theme-border-color); background: var(--theme-surface-base);">
                                                     <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Next step') }}</p>
                                                     <p class="mt-2 text-sm leading-7" style="color: var(--theme-header-text-color);">
@@ -203,30 +204,30 @@
                                                 </div>
 
                                                 <div class="rounded-[1.3rem] border p-5" style="border-color: var(--theme-border-color); background: var(--theme-surface-soft);">
-                                                    <div class="flex items-center justify-between gap-3">
-                                                        <div>
+                                                    <div class="flex items-start justify-between gap-3">
+                                                        <div class="min-w-0">
                                                             <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Manual setup key') }}</p>
-                                                            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Use this if your authenticator app cannot scan QR codes.') }}</p>
+                                                            <p class="mt-1 text-sm leading-6" style="color: var(--theme-muted-text-color);">{{ __('Use this if your authenticator app cannot scan QR codes.') }}</p>
                                                         </div>
-                                                        <span class="inline-flex h-10 w-10 items-center justify-center rounded-full" style="background: rgba(var(--theme-accent-rgb), 0.1); color: var(--theme-accent);">
-                                                            <i class="fa-solid fa-key-skeleton"></i>
+                                                        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style="background: rgba(var(--theme-accent-rgb), 0.12); color: var(--theme-accent);">
+                                                            <i class="fa-solid fa-key text-sm"></i>
                                                         </span>
                                                     </div>
 
                                                     <div
-                                                        class="mt-4 flex items-center gap-2"
+                                                        class="mt-4"
                                                         x-data="{
                                                             copied: false,
                                                             async copy() {
                                                                 try {
-                                                                    await navigator.clipboard.writeText('{{ $manualSetupKey }}');
+                                                                    await navigator.clipboard.writeText(@js($manualSetupKey));
                                                                     this.copied = true;
                                                                     setTimeout(() => this.copied = false, 1500);
                                                                 } catch (e) {}
                                                             }
                                                         }"
                                                     >
-                                                        <div class="flex w-full items-stretch rounded-[1rem] border" style="border-color: var(--theme-border-color); background: var(--theme-surface-base);">
+                                                        <div class="flex w-full min-w-0 items-stretch overflow-hidden rounded-[1rem] border" style="border-color: var(--theme-border-color); background: var(--theme-surface-base);">
                                                             @empty($manualSetupKey)
                                                                 <div class="flex w-full items-center justify-center p-3">
                                                                     <span class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Loading...') }}</span>
@@ -236,14 +237,14 @@
                                                                     type="text"
                                                                     readonly
                                                                     value="{{ $manualSetupKey }}"
-                                                                    class="w-full bg-transparent p-3 text-sm font-medium outline-none"
+                                                                    class="min-w-0 flex-1 bg-transparent p-3 font-mono text-xs outline-none sm:text-sm"
                                                                     style="color: var(--theme-header-text-color);"
                                                                 />
 
                                                                 <button
                                                                     type="button"
                                                                     @click="copy()"
-                                                                    class="border-l px-4 text-sm font-medium transition hover:opacity-80"
+                                                                    class="shrink-0 border-l px-4 text-sm font-medium transition hover:opacity-80"
                                                                     style="border-color: var(--theme-border-color); color: var(--theme-header-text-color);"
                                                                 >
                                                                     <span x-show="!copied">{{ __('Copy') }}</span>

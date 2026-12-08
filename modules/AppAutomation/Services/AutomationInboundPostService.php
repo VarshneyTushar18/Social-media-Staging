@@ -137,7 +137,7 @@ class AutomationInboundPostService
                 'status' => $status,
                 'changed' => $nowTimestamp,
                 'created' => $nowTimestamp,
-            ]);
+            ] + \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::attributesForPostFromAccount($account, $user));
         });
     }
 

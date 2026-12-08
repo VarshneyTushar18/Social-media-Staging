@@ -2,6 +2,7 @@
     'sections' => [],
     'dashboardSwitch' => null,
     'homeHref' => null,
+    'showPlanCredits' => false,
 ])
 
 @php
@@ -64,6 +65,12 @@
 
         <div class="app-sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 pt-2 pb-3">
             <x-layout.sidebar-menu :sections="$sections" mode="desktop" />
+
+            @if ($showPlanCredits && auth()->check() && view()->exists('appprofile::partials.sidebar-plan-credits'))
+                <div class="mt-4">
+                    @include('appprofile::partials.sidebar-plan-credits')
+                </div>
+            @endif
 
             @if ($dashboardSwitch)
                 <div class="mt-4 border-t pt-4" style="border-color: var(--theme-border-color);">

@@ -10,6 +10,7 @@ use Modules\AdminUser\Models\User;
 use Modules\AppCredits\Models\CreditUsageLog;
 use Modules\AppAIStudio\Support\AiContentStudioService;
 use Modules\AppChannels\Models\SocialAccount;
+use Modules\AppTeams\Support\TeamWorkspaceAccess;
 use Modules\AppFiles\Support\FileManager;
 use Modules\AppPublishing\Models\PublishingPost;
 use Modules\AppRssSchedules\Models\RssSchedule;
@@ -166,9 +167,10 @@ class RssScheduleService
         $settings = is_array($schedule->settings) ? $schedule->settings : [];
         $feedCursor = is_array($settings['feed_cursor'] ?? null) ? $settings['feed_cursor'] : [];
         $feedBacklog = is_array($settings['feed_backlog'] ?? null) ? $settings['feed_backlog'] : [];
-        $accounts = SocialAccount::query()
+        $scheduleOwner = User::query()->find((int) $schedule->user_id);
+
+        $accounts = TeamWorkspaceAccess::accessibleAccountsQuery($scheduleOwner)
             ->whereIn('id', collect((array) $schedule->account_ids)->map(fn ($id) => (int) $id)->filter()->all())
-            ->where('created_by_user_id', $schedule->user_id)
             ->where('is_active', true)
             ->get()
             ->keyBy('id');
@@ -467,7 +469,7 @@ class RssScheduleService
             'result' => null,
             'changed' => $now,
             'created' => $now,
-        ]);
+        ] + \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::attributesForPostFromAccount($account, $owner));
     }
 
     protected function buildCaption(array $item, array $settings, string $link): string

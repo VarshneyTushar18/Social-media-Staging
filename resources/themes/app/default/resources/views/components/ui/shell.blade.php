@@ -46,17 +46,29 @@
     $shellArea = in_array($shellArea, ['user', 'admin'], true)
         ? $shellArea
         : (request()->routeIs('portal.*') ? 'user' : 'admin');
-    $sidebarSections = sidebar_sections($shellArea);
-    $headerItemsStart = header_items($shellArea, 'start');
-    $headerItemsPrimaryNav = header_items($shellArea, 'primary-nav');
-    $headerItemsCenter = header_items($shellArea, 'center');
-    $headerItemsEnd = header_items($shellArea, 'end');
     $onAgencyOnboarding = request()->routeIs(
         'portal.onboarding',
         'portal.onboarding.*',
         'portal.projects.create',
         'portal.projects.create.cancel',
     );
+    $sidebarSections = sidebar_sections($shellArea);
+    $headerItemsStart = header_items($shellArea, 'start');
+    $headerItemsPrimaryNav = header_items($shellArea, 'primary-nav');
+    $headerItemsCenter = header_items($shellArea, 'center');
+    $headerItemsEnd = header_items($shellArea, 'end');
+
+    if ($onAgencyOnboarding) {
+        $hiddenOnboardingHeaderViews = [
+            'adminnotifications::partials.header-item',
+            'appprofile::partials.header-user-menu',
+        ];
+        $headerItemsEnd = array_values(array_filter(
+            $headerItemsEnd,
+            fn (array $item): bool => empty($item['view'])
+                || ! in_array((string) $item['view'], $hiddenOnboardingHeaderViews, true),
+        ));
+    }
     $dashboardSwitch = $shellArea === 'user'
         ? ((! $onAgencyOnboarding && auth()->user()?->canAccessAdmin())
             ? ['label' => 'Admin Dashboard', 'route' => route('dashboard')]
@@ -79,7 +91,7 @@
     $headerCurrentWorkspaceTeam = null;
     $headerCanCreateTeam = false;
 
-    if ($shellArea === 'user' && auth()->check()) {
+    if ($shellArea === 'user' && auth()->check() && ! $onAgencyOnboarding) {
         $headerCanCreateTeam = app(\Modules\AppTeams\Support\OwnedTeamService::class)->canCreateMore(auth()->user());
 
         $headerWorkspaceTeams = \Modules\AdminUser\Models\Team::query()
@@ -826,6 +838,10 @@
             <x-layout.sidebar :sections="$sidebarSections" :home-href="$sidebarHomeRoute">
                 <x-slot:footer>
                     <div class="space-y-3">
+                        @if ($shellArea === 'user' && auth()->check() && view()->exists('appprofile::partials.sidebar-plan-credits'))
+                            @include('appprofile::partials.sidebar-plan-credits')
+                        @endif
+
                         @if ($dashboardSwitch)
                             <x-ui.button
                                 :href="$dashboardSwitch['route']"
@@ -895,7 +911,7 @@
                         </x-slot:start>
 
                         <x-slot:end>
-                            @if ($headerCurrentWorkspaceTeam)
+                            @if ($headerCurrentWorkspaceTeam && ! $onAgencyOnboarding)
                                 @include('appteams::components.header-workspace-team-picker', [
                                     'teams' => $headerWorkspaceTeams,
                                     'currentTeam' => $headerCurrentWorkspaceTeam,
@@ -1054,6 +1070,7 @@
                     :sections="$sidebarSections"
                     :dashboard-switch="$dashboardSwitch"
                     :home-href="$sidebarHomeRoute"
+                    :show-plan-credits="$shellArea === 'user'"
                 />
             @endunless
         </div>

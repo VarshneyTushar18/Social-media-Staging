@@ -520,7 +520,7 @@ class TeamWorkspaceAccess
             $query->whereKey($managedAccountIds);
         }
 
-        return $query;
+        return \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::constrainSocialAccounts($query, $user);
     }
 
     /**

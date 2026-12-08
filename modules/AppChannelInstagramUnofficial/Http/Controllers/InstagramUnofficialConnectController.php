@@ -159,15 +159,16 @@ class InstagramUnofficialConnectController extends Controller
             ], 422);
         }
 
+        $ownerUserId = \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user());
+
         SocialAccount::query()->updateOrCreate(
             $account
                 ? ['id' => $account->id]
-                : [
-                    'created_by_user_id' => \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
+                : \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::socialAccountMatchKeys($ownerUserId, [
                     'provider_key' => 'instagram_unofficial',
                     'capability_key' => 'instagram_unofficial_profile',
                     'external_id' => $externalId,
-                ],
+                ]),
             [
                 'created_by_user_id' => \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
                 'provider_key' => 'instagram_unofficial',

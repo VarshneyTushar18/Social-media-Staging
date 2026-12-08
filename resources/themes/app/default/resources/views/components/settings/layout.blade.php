@@ -154,7 +154,7 @@
                                                 ? 'background-color: rgba(var(--theme-accent-rgb), 0.18); color: var(--theme-accent);'
                                                 : 'background-color: rgba(var(--theme-border-color-rgb), 0.14); color: var(--theme-muted-text-color);'"
                                         >
-                                            <i class="fa-solid fa-spinner-third animate-spin" x-show="isPending(@js($item['route'] ?? null))"></i>
+                                            <i class="fa-solid fa-spinner animate-spin" x-show="isPending(@js($item['route'] ?? null))"></i>
                                             <i class="fa-solid fa-angle-right" x-show="!isPending(@js($item['route'] ?? null))"></i>
                                         </span>
                                     </a>

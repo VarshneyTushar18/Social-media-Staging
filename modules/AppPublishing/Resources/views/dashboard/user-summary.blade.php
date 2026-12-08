@@ -6,12 +6,12 @@
     $trendMax = max(1, (int) collect($trendData)->max());
     $trendTotal = array_sum(array_map('intval', $trendData));
     $publishingCards = [
-        ['label' => __('This month'), 'value' => number_format((int) ($metrics['month_total'] ?? 0)), 'description' => __('Posts created this month'), 'icon' => 'fa-solid fa-calendar-lines', 'tone' => 'rgba(91,124,250,0.10)', 'color' => 'rgb(79, 70, 229)'],
+        ['label' => __('This month'), 'value' => number_format((int) ($metrics['month_total'] ?? 0)), 'description' => __('Posts created this month'), 'icon' => 'fa-solid fa-calendar-days', 'tone' => 'rgba(91,124,250,0.10)', 'color' => 'rgb(79, 70, 229)'],
         ['label' => __('Scheduled'), 'value' => number_format((int) ($metrics['scheduled'] ?? 0)), 'description' => __('Ready to publish'), 'icon' => 'fa-solid fa-clock', 'tone' => 'rgba(245, 158, 11, 0.12)', 'color' => 'rgb(217, 119, 6)'],
         ['label' => __('Published'), 'value' => number_format((int) ($metrics['published'] ?? 0)), 'description' => __('Sent successfully this month'), 'icon' => 'fa-solid fa-circle-check', 'tone' => 'rgba(16, 185, 129, 0.10)', 'color' => 'rgb(5, 150, 105)'],
         ['label' => __('Drafts'), 'value' => number_format((int) ($metrics['drafts'] ?? 0)), 'description' => __('Still waiting for scheduling'), 'icon' => 'fa-solid fa-pen-to-square', 'tone' => 'rgba(168, 85, 247, 0.10)', 'color' => 'rgb(126, 34, 206)'],
         ['label' => __('Failed'), 'value' => number_format((int) ($metrics['failed'] ?? 0)), 'description' => __('Posts needing attention'), 'icon' => 'fa-solid fa-triangle-exclamation', 'tone' => 'rgba(239, 68, 68, 0.10)', 'color' => 'rgb(220, 38, 38)'],
-        ['label' => __('Processing'), 'value' => number_format((int) ($metrics['processing'] ?? 0)), 'description' => __('Currently running'), 'icon' => 'fa-solid fa-spinner-third', 'tone' => 'rgba(14, 165, 233, 0.10)', 'color' => 'rgb(2, 132, 199)'],
+        ['label' => __('Processing'), 'value' => number_format((int) ($metrics['processing'] ?? 0)), 'description' => __('Currently running'), 'icon' => 'fa-solid fa-spinner', 'tone' => 'rgba(14, 165, 233, 0.10)', 'color' => 'rgb(2, 132, 199)'],
         ['label' => __('Next 7 days'), 'value' => number_format((int) ($metrics['upcoming'] ?? 0)), 'description' => __('Upcoming scheduled queue'), 'icon' => 'fa-solid fa-calendar-week', 'tone' => 'rgba(20, 184, 166, 0.10)', 'color' => 'rgb(13, 148, 136)'],
         ['label' => __('Success rate'), 'value' => $metrics['publish_success_rate'] !== null ? $metrics['publish_success_rate'].'%' : '0%', 'description' => __('Published vs failed this month'), 'icon' => 'fa-solid fa-gauge-high', 'tone' => 'rgba(245, 158, 11, 0.12)', 'color' => 'rgb(217, 119, 6)'],
     ];
@@ -172,7 +172,7 @@
                             <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Posting trend') }}</p>
                             <p class="mt-1 text-sm leading-6" style="color: var(--theme-muted-text-color);">{{ __('Daily publishing volume over the last 7 days.') }}</p>
                         </div>
-                        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl" style="background: rgba(var(--theme-accent-rgb), 0.10); color: var(--theme-accent-color);">
+                        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl" style="background: rgba(var(--theme-accent-rgb), 0.10); color: var(--theme-accent);">
                             <i class="fa-solid fa-chart-column"></i>
                         </span>
                     </div>
@@ -196,8 +196,8 @@
                     @else
                         <div class="flex min-h-[22rem] items-center justify-center rounded-2xl border px-6 py-10 text-center" style="border-color: rgba(var(--theme-border-color-rgb),0.42); background: rgba(var(--theme-surface-base-rgb),0.45);">
                             <div class="max-w-sm">
-                                <span class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl" style="background: rgba(var(--theme-accent-rgb), 0.10); color: var(--theme-accent-color);">
-                                    <i class="fa-solid fa-calendar-circle-exclamation"></i>
+                                <span class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl" style="background: rgba(var(--theme-accent-rgb), 0.10); color: var(--theme-accent);">
+                                    <i class="fa-solid fa-calendar-xmark"></i>
                                 </span>
                                 <p class="mt-4 text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('No activity in the last 7 days') }}</p>
                                 <p class="mt-2 text-sm leading-6" style="color: var(--theme-muted-text-color);">{{ __('Newly created or scheduled posts will appear here as a compact trend instead of an empty chart.') }}</p>
@@ -520,7 +520,7 @@
                                             </span>
                                         @else
                                             <span class="inline-flex items-center gap-1.5 font-semibold" style="color: var(--theme-accent);">
-                                                <i class="fa-solid {{ $post['editable'] ? 'fa-pen-to-square' : 'fa-calendar-lines-pen' }}"></i>
+                                                <i class="fa-solid {{ $post['editable'] ? 'fa-pen-to-square' : 'fa-calendar-day' }}"></i>
                                                 {{ $post['editable'] ? __('Edit post') : __('Open calendar') }}
                                             </span>
                                         @endif

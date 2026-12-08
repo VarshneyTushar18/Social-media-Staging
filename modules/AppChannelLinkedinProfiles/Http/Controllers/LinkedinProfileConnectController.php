@@ -156,15 +156,16 @@ class LinkedinProfileConnectController extends Controller
 
         $accountId = (int) ($context['reconnect_account_id'] ?? 0);
 
+        $ownerUserId = \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user());
+
         SocialAccount::query()->updateOrCreate(
             $accountId > 0
                 ? ['id' => $accountId]
-                : [
-                    'created_by_user_id' => \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
+                : \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::socialAccountMatchKeys($ownerUserId, [
                     'provider_key' => 'linkedin_profile',
                     'capability_key' => 'linkedin_profile',
                     'external_id' => $externalId,
-                ],
+                ]),
             [
                 'created_by_user_id' => \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
                 'provider_key' => 'linkedin_profile',

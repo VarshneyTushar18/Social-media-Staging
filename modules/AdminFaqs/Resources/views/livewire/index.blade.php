@@ -171,7 +171,7 @@
                     </x-ui.button>
                     <x-ui.button type="button" x-on:click.prevent="document.getElementById('faq-modal-form')?.requestSubmit()" wire:loading.attr="disabled" wire:target="saveForm">
                         <i class="fa-solid fa-floppy-disk" wire:loading.remove wire:target="saveForm"></i>
-                        <i class="fa-solid fa-spinner-third animate-spin" wire:loading wire:target="saveForm"></i>
+                        <i class="fa-solid fa-spinner animate-spin" wire:loading wire:target="saveForm"></i>
                         <span wire:loading.remove wire:target="saveForm">{{ __('Save changes') }}</span>
                         <span wire:loading wire:target="saveForm">{{ __('Saving...') }}</span>
                     </x-ui.button>
@@ -450,7 +450,7 @@
                                 </x-ui.button>
                                 <x-ui.button type="button" x-on:click.prevent="document.getElementById('faq-edit-modal-form-{{ $faq->id }}')?.requestSubmit()" wire:loading.attr="disabled" wire:target="saveForm">
                                     <i class="fa-solid fa-floppy-disk" wire:loading.remove wire:target="saveForm"></i>
-                                    <i class="fa-solid fa-spinner-third animate-spin" wire:loading wire:target="saveForm"></i>
+                                    <i class="fa-solid fa-spinner animate-spin" wire:loading wire:target="saveForm"></i>
                                     <span wire:loading.remove wire:target="saveForm">{{ __('Save changes') }}</span>
                                     <span wire:loading wire:target="saveForm">{{ __('Saving...') }}</span>
                                 </x-ui.button>

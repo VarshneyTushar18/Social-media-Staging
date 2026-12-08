@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\AdminUser\Models\User;
+use Modules\AppAgencyOnboarding\Support\AgencyProjectScope;
 use Modules\AppChannels\Models\SocialAccount;
 
 class PublishingPost extends Model
@@ -43,7 +44,10 @@ class PublishingPost extends Model
 
     public function scopeOwnedBy(Builder $query, int $userId): Builder
     {
-        return $query->where('user_id', $userId);
+        return AgencyProjectScope::constrainPosts(
+            $query->where('user_id', $userId),
+            auth()->user(),
+        );
     }
 
     public function scopeDueToDispatch(Builder $query, ?int $timestamp = null): Builder

@@ -1805,8 +1805,9 @@ class Workspace extends Component
 
     protected function availableManagedAccountIds(Team $team): array
     {
-        return SocialAccount::query()
-            ->where('created_by_user_id', (int) $team->owner_user_id)
+        $owner = \Modules\AdminUser\Models\User::query()->find((int) $team->owner_user_id);
+
+        return \Modules\AppTeams\Support\TeamWorkspaceAccess::accessibleAccountsQuery($owner)
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
