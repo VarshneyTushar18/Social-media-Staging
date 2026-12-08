@@ -15,7 +15,7 @@ class StoreOnboardingProjectController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user !== null && $onboarding->hasPortalProjectOnboardingAccess($user), 403);
+        abort_unless($user !== null && ! $user->isTeamProvisionedMember() && $onboarding->hasPortalProjectOnboardingAccess($user), 403);
 
         $request->merge([
             'name' => trim((string) $request->input('name', '')),

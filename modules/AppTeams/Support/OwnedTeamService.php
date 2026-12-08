@@ -9,6 +9,7 @@ use Modules\AdminUser\Models\User;
 use Modules\AppTeams\Models\TeamConversation;
 use Modules\AppTeams\Models\TeamInvitation;
 use Modules\AppTeams\Models\TeamMessage;
+use Modules\AppAgencyOnboarding\Support\AgencyProjectScope;
 use Modules\AppTeams\Models\TeamPostComment;
 use Modules\AppTeams\Models\TeamPostReview;
 
@@ -19,6 +20,7 @@ class OwnedTeamService
         $existing = Team::query()->where('owner_user_id', $user->id)->orderBy('id')->first();
 
         if ($existing) {
+            $this->backfillTeamProjectIfMissing($existing, $user);
             $this->attachOwner($existing, $user);
 
             return $existing;
@@ -51,7 +53,7 @@ class OwnedTeamService
         $enabledModules[] = 'chat';
         $enabledModules = array_values(array_unique($enabledModules));
 
-        $team = Team::query()->create([
+        $attributes = [
             'name' => trim($name),
             'slug' => $this->uniqueTeamSlug(Str::slug(trim($name)) ?: $user->username.'-team'),
             'description' => $description !== null && trim($description) !== '' ? trim($description) : null,
@@ -59,7 +61,16 @@ class OwnedTeamService
             'enabled_agents' => $enabledAgents,
             'enabled_modules' => $enabledModules,
             'enabled_agent_features' => $moduleAccess['features'],
-        ]);
+        ];
+
+        $projectId = AgencyProjectScope::activeProjectId($user)
+            ?? AgencyProjectScope::defaultProjectIdForOwner((int) $user->id);
+
+        if (AgencyProjectScope::teamsColumnExists() && $projectId !== null && $projectId > 0) {
+            $attributes['agency_project_id'] = $projectId;
+        }
+
+        $team = Team::query()->create($attributes);
 
         $this->attachOwner($team, $user);
 
@@ -170,6 +181,26 @@ class OwnedTeamService
             $team->members()->detach();
             $team->delete();
         });
+    }
+
+    protected function backfillTeamProjectIfMissing(Team $team, User $user): void
+    {
+        if (! AgencyProjectScope::teamsColumnExists()) {
+            return;
+        }
+
+        if ((int) ($team->agency_project_id ?? 0) > 0) {
+            return;
+        }
+
+        $projectId = AgencyProjectScope::activeProjectId($user)
+            ?? AgencyProjectScope::defaultProjectIdForOwner((int) $user->id);
+
+        if ($projectId === null || $projectId <= 0) {
+            return;
+        }
+
+        $team->forceFill(['agency_project_id' => $projectId])->save();
     }
 
     protected function uniqueTeamSlug(string $value): string

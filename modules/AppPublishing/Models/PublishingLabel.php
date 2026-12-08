@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\AdminUser\Models\User;
+use Modules\AppAgencyOnboarding\Support\AgencyProjectScope;
 
 class PublishingLabel extends Model
 {
@@ -20,6 +21,9 @@ class PublishingLabel extends Model
 
     public function scopeOwnedBy(Builder $query, int $userId): Builder
     {
-        return $query->where('owner_user_id', $userId);
+        return AgencyProjectScope::constrainPublishingLabels(
+            $query->where('owner_user_id', $userId),
+            auth()->user(),
+        );
     }
 }

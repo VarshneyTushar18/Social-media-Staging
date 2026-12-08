@@ -221,7 +221,7 @@ class CampaignWizardIndex extends Component
                     'status' => PublishingPost::STATUS_DRAFT,
                     'changed' => $now,
                     'created' => $now,
-                ]);
+                ] + \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::attributesForPostFromAccount($account, auth()->user()));
 
                 $created++;
             }

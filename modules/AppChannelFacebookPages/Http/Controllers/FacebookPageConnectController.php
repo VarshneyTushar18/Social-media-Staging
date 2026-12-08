@@ -172,9 +172,8 @@ class FacebookPageConnectController extends Controller
             return null;
         }
 
-        return SocialAccount::query()
+        return \Modules\AppTeams\Support\TeamWorkspaceAccess::accessibleAccountsQuery(auth()->user())
             ->whereKey($accountId)
-            ->where('created_by_user_id', \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()))
             ->where('provider_key', 'facebook')
             ->where('capability_key', 'facebook_page')
             ->first();

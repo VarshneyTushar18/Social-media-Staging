@@ -114,6 +114,7 @@
                             <x-ui.textarea wire:model="message" name="message" :label="__('Invite message')" :error="$errors->first('message')" rows="3">{{ $message }}</x-ui.textarea>
 
                             <x-ui.field :label="__('Permissions')" :help="__('Choose what this invited member will be allowed to access after joining.')">
+                                @php($inviteManagedAccountsRendered = false)
                                 <div class="space-y-5">
                                     @foreach ($teamPermissionGroups as $permissionGroup)
                                         <div class="space-y-3">
@@ -137,30 +138,29 @@
                                                 </div>
                                             @endif
                                         </div>
+
+                                        @if (
+                                            ($permissionGroup['key'] ?? '') === 'social'
+                                            && in_array('channels', $enabled_modules, true)
+                                            && $workspaceAccounts->isNotEmpty()
+                                        )
+                                            @php($inviteManagedAccountsRendered = true)
+                                            @include('appteams::partials.invite-managed-accounts-field')
+                                        @endif
                                     @endforeach
+
+                                    @if (
+                                        ! $inviteManagedAccountsRendered
+                                        && in_array('channels', $enabled_modules, true)
+                                        && $workspaceAccounts->isNotEmpty()
+                                    )
+                                        @include('appteams::partials.invite-managed-accounts-field')
+                                    @endif
                                 </div>
                                 @if ($errors->first('invite_permissions'))
                                     <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('invite_permissions') }}</p>
                                 @endif
                             </x-ui.field>
-
-                            @if (in_array('channels', $enabled_modules, true) && $workspaceAccounts->isNotEmpty())
-                                <x-ui.field :label="__('Managed accounts')" :help="__('Choose which channel accounts this invited member will be allowed to view and manage after joining.')">
-                                    <div class="grid gap-3 md:grid-cols-2">
-                                        @foreach ($workspaceAccounts as $workspaceAccount)
-                                            <x-ui.checkbox
-                                                wire:model.live="inviteManagedAccounts"
-                                                data-no-loading
-                                                :value="$workspaceAccount->id"
-                                                :label="$workspaceAccount->display_name ?: (($workspaceAccount->username ? '@'.$workspaceAccount->username.' ' : '').str($workspaceAccount->provider_key)->headline())"
-                                            />
-                                        @endforeach
-                                    </div>
-                                    @if ($errors->first('inviteManagedAccounts'))
-                                        <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('inviteManagedAccounts') }}</p>
-                                    @endif
-                                </x-ui.field>
-                            @endif
 
                         </form>
 
@@ -184,11 +184,14 @@
     @include('appteams::partials.teams-directory')
 
     @if (! $team)
-        <section class="grid gap-4 {{ ($canCreateOwnedTeam ?? false) ? 'xl:grid-cols-[28rem]' : 'xl:grid-cols-1' }}">
+        <section class="grid gap-4 {{ ($canCreateOwnedTeam ?? false) ? 'xl:grid-cols-2' : 'xl:grid-cols-1' }}">
             @if ($canCreateOwnedTeam ?? false)
                 <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
                     <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
                         <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Create your team') }}</p>
+                        @if (! empty($activeProjectName))
+                            <p class="mt-1 text-xs" style="color: var(--theme-muted-text-color);">{{ __('Teams you create belong to project :name.', ['name' => $activeProjectName]) }}</p>
+                        @endif
                     </div>
                     <form wire:submit="createTeam" class="space-y-4 px-5 py-5">
                         <x-ui.input wire:model.defer="new_team_name" name="new_team_name_empty" :label="__('Team name')" :error="$errors->first('new_team_name')" />
@@ -196,6 +199,15 @@
                         <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="createTeam">{{ __('Create team') }}</x-ui.button>
                     </form>
                 </div>
+
+                @include('appteams::partials.enabled-agents-readonly', [
+                    'enabled_agents' => $previewEnabledAgents ?? [],
+                    'teamAgentCatalog' => $teamAgentCatalog ?? [],
+                    'teamCapabilityGroups' => $teamCapabilityGroups ?? [],
+                    'enabledAgentsSubtitle' => ! empty($activeProjectName)
+                        ? __('Agents enabled on :project. Member permissions you assign will follow these areas.', ['project' => $activeProjectName])
+                        : null,
+                ])
             @else
                 <div class="rounded-[1.25rem] border px-6 py-8" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
                     <x-ui.empty
@@ -209,25 +221,6 @@
     @else
         @php($isMemberLayout = ! in_array((string) $currentUserTeamRole, ['owner', 'admin'], true))
         @if (! $isMemberLayout)
-        <div class="grid gap-4 sm:grid-cols-2 {{ (($publishingEnabled && $canApprovePosts) || $chatEnabled) ? 'xl:grid-cols-3' : 'xl:grid-cols-2' }}">
-            <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 96%, transparent);">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Members') }}</p>
-                <p class="mt-2 text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ number_format($memberCount) }}</p>
-            </div>
-            @if ($publishingEnabled && $canApprovePosts)
-                <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(245,158,11,0.05);">
-                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Awaiting approval') }}</p>
-                    <p class="mt-2 text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ number_format($reviewCount) }}</p>
-                </div>
-            @endif
-            @if ($chatEnabled)
-                <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(16,185,129,0.05);">
-                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Conversations') }}</p>
-                    <p class="mt-2 text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ number_format($conversationCount) }}</p>
-                </div>
-            @endif
-        </div>
-
         <div
             wire:key="teams-owner-tabs-{{ (int) ($team?->id ?? 0) }}"
             x-data="{
@@ -566,6 +559,7 @@
                 @endif
                 </div>
             </section>
+        </div>
         </div>
         @else
         @php($currentMember = $team->members->firstWhere('id', $user->id))
@@ -933,6 +927,7 @@
                 </div>
                 @endif
             </section>
+        </div>
         </div>
         @endif
     @endif

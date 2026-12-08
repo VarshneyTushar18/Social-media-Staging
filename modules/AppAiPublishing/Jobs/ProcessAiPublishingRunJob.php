@@ -17,6 +17,7 @@ use Modules\AppAiPublishing\Support\AiPublishingScheduler;
 use Modules\AppAiPublishing\Support\AiPublishingTextGenerator;
 use Modules\AppAIStudio\Support\AiContentStudioService;
 use Modules\AppChannels\Models\SocialAccount;
+use Modules\AppTeams\Support\TeamWorkspaceAccess;
 use Modules\AppFiles\Models\AppFile;
 use Modules\AppFiles\Support\FileManager;
 use Modules\AppFiles\Support\OnlineMediaSearchService;
@@ -59,8 +60,9 @@ class ProcessAiPublishingRunJob implements ShouldQueue
             $publishableCapabilityKeys = publishable_channel_capability_keys($run->owner);
             $creditUser = User::query()->find($run->workspace_owner_user_id ?: $run->owner_user_id);
 
-            $accounts = SocialAccount::query()
-                ->where('created_by_user_id', (int) $run->workspace_owner_user_id)
+            $workspaceOwner = User::query()->find((int) $run->workspace_owner_user_id);
+
+            $accounts = TeamWorkspaceAccess::accessibleAccountsQuery($workspaceOwner)
                 ->where(function ($query) use ($publishableCapabilityKeys): void {
                     $query->whereIn('capability_key', $publishableCapabilityKeys)
                         ->orWhere(function ($fallbackQuery) use ($publishableCapabilityKeys): void {
@@ -278,7 +280,7 @@ class ProcessAiPublishingRunJob implements ShouldQueue
                             'status' => PublishingPost::STATUS_SCHEDULED,
                             'changed' => now()->timestamp,
                             'created' => now()->timestamp,
-                        ]);
+                        ] + \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::attributesForPostFromAccount($account, $workspaceOwner));
 
                         $stats['created_posts']++;
                         $this->pushRunLog($stats, [

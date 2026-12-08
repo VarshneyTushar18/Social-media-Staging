@@ -327,6 +327,15 @@ class Workspace extends Component
             'new_team_description' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        $activeProjectId = \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::activeProjectId($user)
+            ?? \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::defaultProjectIdForOwner((int) $user->id);
+
+        if ($activeProjectId === null || $activeProjectId <= 0) {
+            $this->notifyError(__('Create or finish a project before adding a team.'));
+
+            return null;
+        }
+
         $team = $ownedTeams->create(
             $user,
             trim($validated['new_team_name']),
@@ -994,6 +1003,8 @@ class Workspace extends Component
         $ownedTeamCount = $ownedTeamService->ownedTeamCount($user);
         $maxOwnedTeams = $ownedTeamService->maxOwnedTeams($user);
         $canCreateOwnedTeam = $ownedTeamService->canCreateMore($user);
+        $projectPreviewAgents = TeamAgentModuleCatalog::defaultEnabledAgentsForUser($user);
+        $activeAgencyProject = app(\Modules\AppAgencyOnboarding\Support\AgencyOnboarding::class)->activeProject($user);
 
         return view('appteams::index', [
             'teamModel' => $team,
@@ -1017,8 +1028,10 @@ class Workspace extends Component
             'assignablePermissionCount' => count($teamPermissionLabels),
             'teamModuleLabels' => $this->availableTeamModules(),
             'teamAgentCatalog' => $team
-                ? TeamAgentModuleCatalog::agentsForTeamOverview($team->owner ?? $user)
-                : [],
+                ? TeamAgentModuleCatalog::agentsForTeamOverview($team->owner ?? $user, $team)
+                : TeamAgentModuleCatalog::agentsForUser($user),
+            'previewEnabledAgents' => $team === null ? $projectPreviewAgents : [],
+            'activeProjectName' => $activeAgencyProject?->name,
             'approvalQueueItems' => $team ? $this->approvalQueueItems($team) : collect(),
             'approvalAgentFilters' => $team ? $this->approvalAgentFilterOptions($user, $team) : [],
             'workspaceAccounts' => $team && $needsPermissionCatalog && TeamWorkspaceAccess::teamHasModule($team, 'channels')
@@ -1039,7 +1052,11 @@ class Workspace extends Component
                     $this->enabled_agents,
                     in_array('chat', $this->enabled_modules, true),
                 )
-                : [],
+                : (
+                    $canCreateOwnedTeam && $projectPreviewAgents !== []
+                        ? TeamCapabilityPresenter::fromAgentSelection($user, $projectPreviewAgents, true)
+                        : []
+                ),
             'isWorkspaceAdmin' => false,
             'directoryMembersTeam' => $this->directoryMembersTeamModel(),
             'directoryCanManageMembers' => ($directoryMembersTeam = $this->directoryMembersTeamModel())
@@ -1508,7 +1525,7 @@ class Workspace extends Component
             ],
         ];
 
-        foreach (TeamAgentModuleCatalog::agentsForTeamOverview($planUser) as $agentKey => $agentDefinition) {
+        foreach (TeamAgentModuleCatalog::agentsForTeamOverview($planUser, $team) as $agentKey => $agentDefinition) {
             $options[$agentKey] = [
                 'label' => (string) $agentDefinition['label'],
                 'coming_soon' => TeamAgentModuleCatalog::isAgentUnderDevelopment($agentKey),
@@ -1805,8 +1822,7 @@ class Workspace extends Component
 
     protected function availableManagedAccountIds(Team $team): array
     {
-        return SocialAccount::query()
-            ->where('created_by_user_id', (int) $team->owner_user_id)
+        return \Modules\AppTeams\Support\TeamWorkspaceAccess::accessibleAccountsQueryForTeam($team, $this->user())
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();

@@ -148,16 +148,9 @@ class TeamConversationStreamController
 
     protected function accessibleTeams(int $userId): Collection
     {
-        return Team::query()
-            ->where(function ($query) use ($userId) {
-                $query->where('owner_user_id', $userId)
-                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $userId));
-            })
-            ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$userId])
-            ->orderBy('name')
-            ->get()
-            ->unique('id')
-            ->values();
+        $user = User::query()->find($userId);
+
+        return TeamWorkspaceAccess::directoryTeamsForUser($user);
     }
 
     protected function canUseChat(Team $team, int $userId): bool

@@ -4,7 +4,9 @@
 ])
 
 @php
-    $canUpdate = \Illuminate\Support\Facades\Route::has('portal.projects.update');
+    $canUpdate = \Illuminate\Support\Facades\Route::has('portal.projects.update')
+        && auth()->check()
+        && ! auth()->user()->isTeamProvisionedMember();
 @endphp
 
 @if ($project)

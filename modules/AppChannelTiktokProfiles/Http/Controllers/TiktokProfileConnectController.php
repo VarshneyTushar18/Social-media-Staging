@@ -163,16 +163,16 @@ class TiktokProfileConnectController extends Controller
         }
 
         $reconnectAccountId = (int) ($context['reconnect_account_id'] ?? 0);
+        $ownerUserId = \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user());
 
         SocialAccount::query()->updateOrCreate(
             $reconnectAccountId > 0
                 ? ['id' => $reconnectAccountId]
-                : [
-                    'created_by_user_id' => \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
+                : \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::socialAccountMatchKeys($ownerUserId, [
                     'provider_key' => 'tiktok',
                     'capability_key' => 'tiktok_profile',
                     'external_id' => $externalId,
-                ],
+                ]),
             [
                 'created_by_user_id' => \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
                 'provider_key' => 'tiktok',

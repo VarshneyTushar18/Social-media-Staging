@@ -13,6 +13,7 @@ class Team extends Model
         'slug',
         'description',
         'owner_user_id',
+        'agency_project_id',
         'enabled_modules',
         'enabled_agents',
         'enabled_agent_features',

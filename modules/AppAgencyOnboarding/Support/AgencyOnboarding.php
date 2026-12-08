@@ -291,6 +291,9 @@ class AgencyOnboarding
             'portal.invoices.*',
             'portal.teams',
             'portal.teams.*',
+            'portal.profile',
+            'portal.profile.*',
+            'portal.activity',
         ];
     }
 
@@ -1117,6 +1120,21 @@ class AgencyOnboarding
             return null;
         }
 
+        if ($user->isTeamProvisionedMember()) {
+            $team = TeamWorkspaceAccess::resolveTeam($user, persistSession: true);
+            $project = \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::projectForTeam($team);
+
+            if ($project === null) {
+                return null;
+            }
+
+            return [
+                'project' => $project,
+                'projects' => collect([$project]),
+                'read_only' => true,
+            ];
+        }
+
         $project = $this->activeProject($user);
 
         if ($project === null) {
@@ -1126,6 +1144,7 @@ class AgencyOnboarding
         return [
             'project' => $project,
             'projects' => $this->projectsForUser($user),
+            'read_only' => false,
         ];
     }
 

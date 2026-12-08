@@ -366,7 +366,7 @@ class PortalDashboard extends Component
             SocialAccount::query()->create($payload + [
                 'created_by_user_id' => $this->workspaceOwnerUserId(),
                 'connected_at' => now(),
-            ]);
+            ] + \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::attributesForNewRecord(auth()->user()));
         }
 
         $this->dispatch('portal-account-saved');

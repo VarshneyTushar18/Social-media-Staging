@@ -107,12 +107,14 @@ class InstagramProfilePicker extends Component
             }
 
             SocialAccount::query()->updateOrCreate(
-                [
-                    'created_by_user_id' => \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
-                    'provider_key' => 'instagram',
-                    'capability_key' => 'instagram_profile',
-                    'external_id' => (string) $profile['id'],
-                ],
+                \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::socialAccountMatchKeys(
+                    \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
+                    [
+                        'provider_key' => 'instagram',
+                        'capability_key' => 'instagram_profile',
+                        'external_id' => (string) $profile['id'],
+                    ],
+                ),
                 [
                     'display_name' => (string) $profile['name'],
                     'username' => (string) ($profile['username'] ?? Str::slug((string) $profile['name'])),
@@ -222,8 +224,7 @@ class InstagramProfilePicker extends Component
             return [];
         }
 
-        return SocialAccount::query()
-            ->where('created_by_user_id', \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()))
+        return \Modules\AppTeams\Support\TeamWorkspaceAccess::accessibleAccountsQuery(auth()->user())
             ->where('provider_key', 'instagram')
             ->where('capability_key', 'instagram_profile')
             ->whereIn('external_id', $selectedIds)

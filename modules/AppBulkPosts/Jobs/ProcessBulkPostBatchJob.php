@@ -177,7 +177,7 @@ class ProcessBulkPostBatchJob implements ShouldQueue
                             : PublishingPost::STATUS_SCHEDULED,
                         'changed' => now()->timestamp,
                         'created' => now()->timestamp,
-                    ]);
+                    ] + \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::attributesForPostFromAccount($account));
 
                     $row->publishing_post_id = $post->id;
                     $createdPosts++;

@@ -8,11 +8,12 @@
     $otherProjects = $project
         ? $projects->filter(fn ($candidate) => (int) $candidate->id !== (int) $project->id)->values()
         : $projects;
+    $readOnly = (bool) ($context['read_only'] ?? false);
     $canSwitchRoute = \Illuminate\Support\Facades\Route::has('portal.projects.switch');
-    $canAdd = \Illuminate\Support\Facades\Route::has('portal.projects.create');
-    $canSwitch = $canSwitchRoute && $otherProjects->isNotEmpty();
+    $canAdd = ! $readOnly && \Illuminate\Support\Facades\Route::has('portal.projects.create');
+    $canSwitch = ! $readOnly && $canSwitchRoute && $otherProjects->isNotEmpty();
     $onboarding = app(\Modules\AppAgencyOnboarding\Support\AgencyOnboarding::class);
-    $canDeleteCurrent = auth()->check() && $onboarding->canDeleteProject(auth()->user(), $project);
+    $canDeleteCurrent = ! $readOnly && auth()->check() && $onboarding->canDeleteProject(auth()->user(), $project);
 @endphp
 
 @if ($project)
@@ -27,6 +28,22 @@
         x-on:keydown.escape.window="open = false"
         @agency-project-renamed.window="if ($event.detail?.id === projectId) { projectName = $event.detail.name; projectLetter = $event.detail.initial_letter; }"
     >
+        @if ($readOnly)
+            <div
+                class="flex h-11 w-[12.25rem] min-w-0 cursor-default items-center gap-2.5 rounded-[0.75rem] border border-slate-200/90 px-3 shadow-[0_12px_24px_-20px_rgba(15,23,42,0.28)] sm:w-[14.5rem] dark:border-slate-800"
+                style="background-color: rgba(var(--theme-header-surface-rgb), 0.9); border-color: var(--theme-shell-border-color);"
+            >
+                <span
+                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.65rem] text-[11px] font-bold text-white"
+                    style="background: var(--theme-accent);"
+                    x-text="projectLetter"
+                ></span>
+                <span class="min-w-0 flex-1 text-left">
+                    <span class="block text-[10px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Project') }}</span>
+                    <span class="block truncate text-sm font-semibold" style="color: var(--theme-header-text-color);" x-bind:title="projectName" x-text="projectName"></span>
+                </span>
+            </div>
+        @else
         <button
             type="button"
             class="flex h-11 w-[12.25rem] min-w-0 items-center gap-2.5 rounded-[0.75rem] border border-slate-200/90 px-3 shadow-[0_12px_24px_-20px_rgba(15,23,42,0.28)] transition hover:border-slate-300 hover:bg-slate-50 sm:w-[14.5rem] dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-900"
@@ -108,5 +125,6 @@
                 </div>
             @endif
         </div>
+        @endif
     </div>
 @endif

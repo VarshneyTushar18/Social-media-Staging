@@ -75,7 +75,6 @@
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <x-ui.badge variant="primary">{{ __('Portal account') }}</x-ui.badge>
-                                        <x-ui.badge :variant="$emailStatusVariant">{{ $emailStatusLabel }}</x-ui.badge>
                                     </div>
 
                                     <h2 class="mt-4 text-[1.9rem] font-semibold tracking-[-0.05em]" style="color: var(--theme-header-text-color);">
@@ -429,7 +428,12 @@
                                     <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Email status') }}</p>
                                     <p class="mt-2 text-sm font-medium" style="color: var(--theme-header-text-color);">{{ $user->email }}</p>
                                 </div>
-                                <x-ui.badge :variant="$emailStatusVariant">{{ $emailStatusLabel }}</x-ui.badge>
+                                <x-ui.badge :variant="$emailStatusVariant" :caps="false">
+                                    @if ($user->email_verified_at)
+                                        <i class="fa-solid fa-circle-check text-[10px]" aria-hidden="true"></i>
+                                    @endif
+                                    {{ $emailStatusLabel }}
+                                </x-ui.badge>
                             </div>
                         </div>
 

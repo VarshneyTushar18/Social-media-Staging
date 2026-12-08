@@ -1348,7 +1348,7 @@ class PublishingCalendar extends Component
                         : PublishingPost::STATUS_SCHEDULED,
                     'changed' => $nowTimestamp,
                     'created' => $nowTimestamp,
-                ]);
+                ] + \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::attributesForNewRecord(auth()->user()));
 
                     if ($requiresApproval && $post->team_id) {
                         TeamPostReview::query()->create([
@@ -2538,16 +2538,14 @@ class PublishingCalendar extends Component
             return '';
         }
 
-        return (string) SocialAccount::query()
-            ->where('created_by_user_id', $this->workspaceOwnerUserId())
+        return (string) TeamWorkspaceAccess::accessibleAccountsQuery(auth()->user())
             ->whereKey($accountId)
             ->value('provider_key');
     }
 
     protected function providerKeysForAccountIds(array $accountIds): array
     {
-        return SocialAccount::query()
-            ->where('created_by_user_id', $this->workspaceOwnerUserId())
+        return TeamWorkspaceAccess::accessibleAccountsQuery(auth()->user())
             ->whereIn('id', collect($accountIds)->map(fn ($id) => (int) $id)->filter()->values()->all())
             ->pluck('provider_key')
             ->map(fn ($providerKey) => strtolower(trim((string) $providerKey)))

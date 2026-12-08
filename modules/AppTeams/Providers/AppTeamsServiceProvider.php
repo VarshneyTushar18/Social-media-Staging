@@ -101,14 +101,7 @@ class AppTeamsServiceProvider extends ServiceProvider
                 }
 
                 $team = TeamWorkspaceAccess::activeTeam($user)
-                    ?? Team::query()
-                        ->where(function ($query) use ($user) {
-                            $query->where('owner_user_id', $user->id)
-                                ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
-                        })
-                        ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$user->id])
-                        ->orderBy('name')
-                        ->first();
+                    ?? TeamWorkspaceAccess::accessibleTeamsForUser($user)->first();
                 $planOwner = $team?->owner ?: $user;
 
                 return $planOwner?->canUseAnyPlanFeature(['teams', 'teams_feature']) ?? false;

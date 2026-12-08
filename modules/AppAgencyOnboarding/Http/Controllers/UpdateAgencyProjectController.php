@@ -14,7 +14,7 @@ class UpdateAgencyProjectController
     {
         $user = $request->user();
 
-        abort_unless($user !== null && $onboarding->isComplete($user), 403);
+        abort_unless($user !== null && ! $user->isTeamProvisionedMember() && $onboarding->isComplete($user), 403);
 
         $request->merge([
             'name' => trim((string) $request->input('name', '')),

@@ -42,7 +42,7 @@ class PublishingLabels extends Component
         $userId = $this->workspaceOwnerUserId();
         $label = $this->editingId
             ? PublishingLabel::query()->ownedBy($userId)->findOrFail($this->editingId)
-            : new PublishingLabel(['owner_user_id' => $userId]);
+            : new PublishingLabel(['owner_user_id' => $userId] + \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::attributesForNewRecord(auth()->user()));
 
         $slug = Str::slug($validated['name']);
         $baseSlug = $slug !== '' ? $slug : 'label';

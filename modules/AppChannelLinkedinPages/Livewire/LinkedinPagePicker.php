@@ -153,12 +153,14 @@ class LinkedinPagePicker extends Component
             }
 
             SocialAccount::query()->updateOrCreate(
-                [
-                    'created_by_user_id' => \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
-                    'provider_key' => (string) ($this->context['provider_key'] ?? 'linkedin_page'),
-                    'capability_key' => 'linkedin_page',
-                    'external_id' => (string) $page['id'],
-                ],
+                \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::socialAccountMatchKeys(
+                    \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
+                    [
+                        'provider_key' => (string) ($this->context['provider_key'] ?? 'linkedin_page'),
+                        'capability_key' => 'linkedin_page',
+                        'external_id' => (string) $page['id'],
+                    ],
+                ),
                 [
                     'display_name' => (string) $page['name'],
                     'username' => (string) ($page['username'] ?: Str::slug((string) $page['name'])),
@@ -215,8 +217,7 @@ class LinkedinPagePicker extends Component
             return [];
         }
 
-        return SocialAccount::query()
-            ->where('created_by_user_id', \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()))
+        return \Modules\AppTeams\Support\TeamWorkspaceAccess::accessibleAccountsQuery(auth()->user())
             ->where('provider_key', (string) ($this->context['provider_key'] ?? 'linkedin_page'))
             ->where('capability_key', 'linkedin_page')
             ->whereIn('external_id', $selectedIds)

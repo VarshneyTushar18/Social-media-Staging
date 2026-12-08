@@ -87,6 +87,7 @@ class RecurringPostScheduler
             'status' => PublishingPost::STATUS_SCHEDULED,
             'changed' => $now,
             'created' => $now,
+            'agency_project_id' => $post->agency_project_id,
         ]);
     }
 

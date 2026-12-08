@@ -116,12 +116,14 @@ class FacebookPagePicker extends Component
             }
 
             SocialAccount::query()->updateOrCreate(
-                [
-                    'created_by_user_id' => \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
-                    'provider_key' => 'facebook',
-                    'capability_key' => 'facebook_page',
-                    'external_id' => (string) $page['id'],
-                ],
+                \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::socialAccountMatchKeys(
+                    \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()),
+                    [
+                        'provider_key' => 'facebook',
+                        'capability_key' => 'facebook_page',
+                        'external_id' => (string) $page['id'],
+                    ],
+                ),
                 [
                     'display_name' => (string) $page['name'],
                     'username' => Str::slug((string) $page['name']),
@@ -228,8 +230,7 @@ class FacebookPagePicker extends Component
             return [];
         }
 
-        return SocialAccount::query()
-            ->where('created_by_user_id', \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId(auth()->user()))
+        return \Modules\AppTeams\Support\TeamWorkspaceAccess::accessibleAccountsQuery(auth()->user())
             ->where('provider_key', 'facebook')
             ->where('capability_key', 'facebook_page')
             ->whereIn('external_id', $selectedIds)

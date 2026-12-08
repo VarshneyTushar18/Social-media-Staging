@@ -45,7 +45,7 @@ class PublishingCampaigns extends Component
         $userId = $this->workspaceOwnerUserId();
         $campaign = $this->editingId
             ? PublishingCampaign::query()->ownedBy($userId)->findOrFail($this->editingId)
-            : new PublishingCampaign(['owner_user_id' => $userId]);
+            : new PublishingCampaign(['owner_user_id' => $userId] + \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::attributesForNewRecord(auth()->user()));
 
         $slug = Str::slug($validated['name']);
         $baseSlug = $slug !== '' ? $slug : 'campaign';

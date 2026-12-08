@@ -28,7 +28,7 @@
                 'label' => __('Entries'),
                 'value' => number_format($logs->count()),
                 'detail' => __('Recent activity records loaded for your account.'),
-                'icon' => 'fa-solid fa-list-timeline',
+                'icon' => 'fa-solid fa-clipboard-list',
                 'tone' => 'rgba(59, 130, 246, 0.10)',
                 'color' => 'rgb(37, 99, 235)',
             ],
@@ -57,7 +57,7 @@
                 <div class="space-y-6">
                     <div class="space-y-4">
                         <span class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em]" style="border-color: rgba(var(--theme-border-color-rgb), 0.58); background: rgba(var(--theme-surface-overlay-rgb), 0.82); color: var(--theme-muted-text-color);">
-                            <i class="fa-solid fa-shield-check"></i>
+                            <i class="fa-solid fa-shield-halved"></i>
                             {{ __('User portal') }}
                         </span>
                         <div class="space-y-3">
@@ -86,7 +86,7 @@
                             <h2 class="mt-3 truncate text-2xl font-semibold tracking-[-0.04em]" style="color: var(--theme-header-text-color);">{{ $latestLog?->event ?? __('No activity yet') }}</h2>
                             <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ $latestLog?->created_at?->format('Y-m-d H:i:s') ?? __('Activity will appear after key actions.') }}</p>
                         </div>
-                        <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style="background: rgba(var(--theme-accent-rgb), 0.10); color: var(--theme-accent-color);">
+                        <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style="background: rgba(var(--theme-accent-rgb), 0.10); color: var(--theme-accent);">
                             <i class="fa-solid fa-clock-rotate-left text-lg"></i>
                         </span>
                     </div>
@@ -137,7 +137,7 @@
                         <x-ui.table-row>
                             <x-ui.table-cell>
                                 <div class="flex items-center gap-3">
-                                    <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style="background: rgba(var(--theme-accent-rgb), 0.10); color: var(--theme-accent-color);">
+                                    <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style="background: rgba(var(--theme-accent-rgb), 0.10); color: var(--theme-accent);">
                                         <i class="fa-solid fa-bolt"></i>
                                     </span>
                                     <p class="font-semibold" style="color: var(--theme-header-text-color);">{{ $log->event }}</p>
@@ -158,7 +158,7 @@
                     @empty
                         <x-ui.table-row>
                             <x-ui.table-cell colspan="5" class="py-10">
-                                <x-ui.empty icon="fa-solid fa-list-timeline" :title="__('No activity recorded yet.')" :description="__('Portal and account actions will appear here after activity is captured.')" />
+                                <x-ui.empty icon="fa-solid fa-clipboard-list" :title="__('No activity recorded yet.')" :description="__('Portal and account actions will appear here after activity is captured.')" />
                             </x-ui.table-cell>
                         </x-ui.table-row>
                     @endforelse

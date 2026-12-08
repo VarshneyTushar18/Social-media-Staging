@@ -379,7 +379,7 @@
                     <x-ui.button type="submit" size="lg" wire:loading.attr="disabled" :disabled="$include_media === 'ai_image' && !($creditPreview['enough'] ?? true)">
                         <i wire:loading.remove class="fa-solid {{ $isEditing ? 'fa-floppy-disk' : 'fa-play' }}"></i>
                         <span wire:loading.remove>{{ $isEditing ? __('Save changes') : __('Run AI Publishing') }}</span>
-                        <i wire:loading class="fa-solid fa-spinner-third animate-spin"></i>
+                        <i wire:loading class="fa-solid fa-spinner animate-spin"></i>
                         <span wire:loading>{{ __('Generating...') }}</span>
                     </x-ui.button>
                 </div>

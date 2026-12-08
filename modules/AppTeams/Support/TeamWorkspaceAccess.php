@@ -6,6 +6,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Modules\AdminUser\Models\Team;
 use Modules\AdminUser\Models\User;
+use Modules\AppAgencyOnboarding\Support\AgencyProjectScope;
 use Modules\AppChannels\Models\SocialAccount;
 
 class TeamWorkspaceAccess
@@ -59,18 +60,17 @@ class TeamWorkspaceAccess
             return (int) $team->id;
         }
 
-        $ownedTeamId = Team::query()
-            ->where('owner_user_id', $user->id)
-            ->orderBy('id')
-            ->value('id');
+        $accessibleTeams = self::directoryTeamsForUser($user);
 
-        if ($ownedTeamId) {
-            return (int) $ownedTeamId;
+        $ownedTeam = $accessibleTeams->first(fn (Team $team) => (int) $team->owner_user_id === (int) $user->id);
+
+        if ($ownedTeam) {
+            return (int) $ownedTeam->id;
         }
 
-        $memberTeamId = $user->teams()->value('teams.id');
+        $memberTeam = $accessibleTeams->first();
 
-        return $memberTeamId ? (int) $memberTeamId : null;
+        return $memberTeam ? (int) $memberTeam->id : null;
     }
 
     /**
@@ -121,17 +121,20 @@ class TeamWorkspaceAccess
             return collect();
         }
 
-        return Team::query()
-            ->with('owner')
-            ->where(function ($query) use ($user) {
-                $query->where('owner_user_id', $user->id)
-                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
-            })
-            ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$user->id])
-            ->orderBy('name')
-            ->get()
-            ->unique('id')
-            ->values();
+        return self::filterTeamsForPortalContext(
+            Team::query()
+                ->with('owner')
+                ->where(function ($query) use ($user) {
+                    $query->where('owner_user_id', $user->id)
+                        ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
+                })
+                ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$user->id])
+                ->orderBy('name')
+                ->get()
+                ->unique('id')
+                ->values(),
+            $user,
+        );
     }
 
     /**
@@ -145,18 +148,93 @@ class TeamWorkspaceAccess
             return collect();
         }
 
-        return Team::query()
-            ->with('owner')
-            ->withCount('members')
-            ->where(function ($query) use ($user) {
-                $query->where('owner_user_id', $user->id)
-                    ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
-            })
-            ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$user->id])
-            ->orderBy('name')
-            ->get()
-            ->unique('id')
+        return self::filterTeamsForPortalContext(
+            Team::query()
+                ->with('owner')
+                ->withCount('members')
+                ->where(function ($query) use ($user) {
+                    $query->where('owner_user_id', $user->id)
+                        ->orWhereHas('members', fn ($memberQuery) => $memberQuery->where('users.id', $user->id));
+                })
+                ->orderByRaw('CASE WHEN owner_user_id = ? THEN 0 ELSE 1 END', [$user->id])
+                ->orderBy('name')
+                ->get()
+                ->unique('id')
+                ->values(),
+            $user,
+        );
+    }
+
+    /**
+     * @param  Collection<int, Team>  $teams
+     * @return Collection<int, Team>
+     */
+    public static function filterTeamsForPortalContext(Collection $teams, ?User $user): Collection
+    {
+        if (! $user) {
+            return collect();
+        }
+
+        return $teams
+            ->filter(fn (Team $team) => self::teamVisibleToUserInPortal($user, $team))
             ->values();
+    }
+
+    public static function teamVisibleToUserInPortal(?User $user, ?Team $team): bool
+    {
+        if (! $user || ! $team) {
+            return false;
+        }
+
+        if ((int) $team->owner_user_id !== (int) $user->id) {
+            return $team->members()->where('users.id', $user->id)->exists();
+        }
+
+        if (! AgencyProjectScope::teamsColumnExists()) {
+            return true;
+        }
+
+        $activeProjectId = AgencyProjectScope::activeProjectIdForOwnedTeams($user);
+
+        if ($activeProjectId === null || $activeProjectId <= 0) {
+            return true;
+        }
+
+        $teamProjectId = AgencyProjectScope::projectIdForTeam($team);
+
+        return $teamProjectId !== null && $teamProjectId === $activeProjectId;
+    }
+
+    public static function syncSessionTeamWithActiveProject(?User $user): void
+    {
+        if (! $user || $user->isTeamProvisionedMember() || ! AgencyProjectScope::teamsColumnExists()) {
+            return;
+        }
+
+        $activeProjectId = AgencyProjectScope::activeProjectIdForOwnedTeams($user);
+
+        if ($activeProjectId === null || $activeProjectId <= 0) {
+            return;
+        }
+
+        $teamId = (int) session('portal_team_id', 0);
+
+        if ($teamId <= 0) {
+            return;
+        }
+
+        $team = Team::query()->whereKey($teamId)->first();
+
+        if (! $team || (int) $team->owner_user_id !== (int) $user->id) {
+            return;
+        }
+
+        $teamProjectId = AgencyProjectScope::projectIdForTeam($team);
+
+        if ($teamProjectId !== null && $teamProjectId > 0 && $teamProjectId !== $activeProjectId) {
+            session()->forget('portal_team_id');
+            self::$activeTeamCache = [];
+        }
     }
 
     public static function canAccessTeam(?User $user, ?Team $team): bool
@@ -166,7 +244,7 @@ class TeamWorkspaceAccess
         }
 
         if ((int) $team->owner_user_id === (int) $user->id) {
-            return true;
+            return self::teamVisibleToUserInPortal($user, $team);
         }
 
         return $team->members()->where('users.id', $user->id)->exists();
@@ -520,7 +598,29 @@ class TeamWorkspaceAccess
             $query->whereKey($managedAccountIds);
         }
 
-        return $query;
+        return AgencyProjectScope::constrainSocialAccounts($query, $user);
+    }
+
+    public static function accessibleAccountsQueryForTeam(Team $team, ?User $actingUser = null)
+    {
+        $owner = User::query()->find((int) $team->owner_user_id);
+        $query = SocialAccount::query()->where('created_by_user_id', (int) $team->owner_user_id);
+
+        if ($actingUser !== null) {
+            $managedAccountIds = self::managedAccountIds($actingUser);
+
+            if (is_array($managedAccountIds)) {
+                $query->whereKey($managedAccountIds);
+            }
+        }
+
+        $projectId = AgencyProjectScope::projectIdForTeam($team);
+
+        if ($projectId !== null && $projectId > 0 && AgencyProjectScope::socialAccountsColumnExists()) {
+            return $query->where($query->qualifyColumn('agency_project_id'), $projectId);
+        }
+
+        return AgencyProjectScope::constrainSocialAccounts($query, $owner);
     }
 
     /**
