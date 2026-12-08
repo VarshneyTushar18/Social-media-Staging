@@ -112,6 +112,7 @@ class AdminAgencyDirectory
 
         return (int) AgencyProject::query()
             ->where('owner_user_id', (int) $agency->owner_user_id)
+            ->whereNotNull('setup_completed_at')
             ->count();
     }
 
