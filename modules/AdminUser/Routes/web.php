@@ -6,6 +6,8 @@ use Modules\AdminUser\Http\Controllers\AdminUserReportController;
 use Modules\AdminUser\Http\Controllers\PortalActivityController;
 use Modules\AdminUser\Http\Controllers\UserImpersonationController;
 use Modules\AdminUser\Livewire\AccessIdentity;
+use Modules\AdminUser\Livewire\AgencyForm;
+use Modules\AdminUser\Livewire\AgencyIndex;
 use Modules\AdminUser\Livewire\RoleForm;
 use Modules\AdminUser\Livewire\RoleIndex;
 use Modules\AdminUser\Livewire\TeamIndex;
@@ -51,6 +53,14 @@ Route::middleware(['web', 'auth', 'verified'])
     ->group(function (): void {
         Route::livewire('/', TeamIndex::class)->name('index');
         Route::livewire('/{team}/edit', \Modules\AdminUser\Livewire\TeamForm::class)->name('edit');
+    });
+
+Route::middleware(['web', 'auth', 'verified'])
+    ->prefix('admin/agencies')
+    ->name('admin-agencies.')
+    ->group(function (): void {
+        Route::livewire('/', AgencyIndex::class)->name('index');
+        Route::livewire('/{agency}/edit', AgencyForm::class)->name('edit');
     });
 
 Route::middleware(['web', 'auth'])->group(function (): void {
