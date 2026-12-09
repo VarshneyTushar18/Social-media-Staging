@@ -31,16 +31,16 @@ class AdminUserServiceProvider extends ServiceProvider
             'order' => 14,
         ]);
 
-        register_sidebar_section('ai-settings', 'AI Center', 20);
-        register_sidebar_section('user-portal', 'User Portal', 30);
+        register_sidebar_section('ai-settings', 'AI', 22);
+        register_sidebar_section('user-portal', 'Customers', 25);
 
         register_sidebar_item('user-portal', [
-            'label' => 'Users',
-            'route_name' => 'admin-users.index',
-            'active_when' => ['admin-users.*'],
-            'icon' => 'fa-solid fa-user-group',
-            'order' => 10,
-            'permission' => 'admin-users.view',
+            'label' => 'Agencies',
+            'route_name' => 'admin-agencies.index',
+            'active_when' => ['admin-agencies.*'],
+            'icon' => 'fa-solid fa-building-user',
+            'order' => 5,
+            'permission' => 'admin-agencies.view',
         ]);
 
         register_sidebar_item('user-portal', [
@@ -48,17 +48,17 @@ class AdminUserServiceProvider extends ServiceProvider
             'route_name' => 'admin-user-teams.index',
             'active_when' => ['admin-user-teams.*'],
             'icon' => 'fa-solid fa-people-group',
-            'order' => 20,
+            'order' => 10,
             'permission' => 'admin-user-teams.view',
         ]);
 
         register_sidebar_item('user-portal', [
-            'label' => 'Agency',
-            'route_name' => 'admin-agencies.index',
-            'active_when' => ['admin-agencies.*'],
-            'icon' => 'fa-solid fa-building-user',
-            'order' => 25,
-            'permission' => 'admin-agencies.view',
+            'label' => 'Users',
+            'route_name' => 'admin-users.index',
+            'active_when' => ['admin-users.*'],
+            'icon' => 'fa-solid fa-user-group',
+            'order' => 15,
+            'permission' => 'admin-users.view',
         ]);
 
         register_sidebar_item('user-portal', [
@@ -70,13 +70,31 @@ class AdminUserServiceProvider extends ServiceProvider
             'permission' => 'admin-user-report.view',
         ]);
 
-        register_sidebar_item('user-portal', [
-            'label' => 'User Logs',
+        register_sidebar_section('system', 'System', 90);
+
+        register_sidebar_item('system', [
+            'label' => 'Audit log',
             'route_name' => 'admin-user-logs.index',
             'active_when' => ['admin-user-logs.*'],
             'icon' => 'fa-solid fa-clipboard-list',
-            'order' => 35,
+            'order' => 10,
             'permission' => 'admin-user-logs.view',
+        ]);
+
+        register_sidebar_item('system', [
+            'label' => 'Admin access',
+            'route_name' => 'settings.auth',
+            'active_when' => ['settings.auth'],
+            'icon' => 'fa-solid fa-shield-halved',
+            'order' => 20,
+        ]);
+
+        register_sidebar_item('system', [
+            'label' => 'Settings',
+            'route_name' => 'admin-system.placeholder',
+            'active_when' => ['admin-system.placeholder'],
+            'icon' => 'fa-solid fa-sliders',
+            'order' => 30,
         ]);
 
         register_sidebar_item('user-portal', [
@@ -144,14 +162,7 @@ class AdminUserServiceProvider extends ServiceProvider
             ],
         ]);
 
-        register_user_dashboard_item('admin-user.activity-summary', [
-            'title' => 'Activity',
-            'view' => 'adminuser::dashboard.user-activity-summary',
-            'width' => 'full',
-            'order' => 40,
-            'surfaces' => ['workspace'],
-            'route_name' => 'portal.activity',
-            'data' => fn ($user) => (function () use ($user) {
+        $portalActivityDashboardData = fn ($user) => (function () use ($user) {
                 $empty = [
                     'logs' => collect(),
                     'metrics' => [
@@ -263,8 +274,30 @@ class AdminUserServiceProvider extends ServiceProvider
                     ],
                     'route' => route('portal.activity'),
                 ];
-            })(),
-            'visible' => fn ($user) => $user !== null,
+            })();
+
+        register_user_dashboard_item('admin-user.activity-summary', [
+            'title' => 'Activity',
+            'view' => 'adminuser::dashboard.user-activity-summary',
+            'width' => 'full',
+            'order' => 40,
+            'surfaces' => ['workspace'],
+            'route_name' => 'portal.activity',
+            'data' => $portalActivityDashboardData,
+            'visible' => fn ($user) => $user !== null
+                && ! \Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard::usesOwnerLayout($user),
+        ]);
+
+        register_user_dashboard_item('admin-user.activity-summary-compact', [
+            'title' => 'Activity',
+            'view' => 'adminuser::dashboard.user-activity-summary-compact',
+            'width' => 'half',
+            'order' => 40,
+            'surfaces' => ['workspace'],
+            'route_name' => 'portal.activity',
+            'data' => $portalActivityDashboardData,
+            'visible' => fn ($user) => $user !== null
+                && \Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard::usesOwnerLayout($user),
         ]);
     }
 }

@@ -10,7 +10,7 @@
     $closeEvent = 'agency-project-delete-close-'.$projectId;
     $buttonClass = match ($variant) {
         'sidebar' => 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition hover:bg-black/[0.05] dark:hover:bg-white/[0.06]',
-        default => 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] transition hover:bg-white/10 dark:hover:bg-slate-950/10',
+        default => 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] transition hover:opacity-80',
     };
     $iconClass = match ($variant) {
         'sidebar' => 'fa-solid fa-trash-can text-[10px]',
@@ -25,7 +25,7 @@
         title="{{ __('Delete project') }}"
         x-on:click.stop="$dispatch(@js($openEvent))"
     >
-        <i class="{{ $iconClass }}" @if ($variant === 'sidebar') style="color: var(--theme-muted-text-color);" @endif></i>
+        <i class="{{ $iconClass }}" style="color: var(--theme-muted-text-color);"></i>
     </button>
 
     @once('agency-project-delete-modal-'.$projectId)

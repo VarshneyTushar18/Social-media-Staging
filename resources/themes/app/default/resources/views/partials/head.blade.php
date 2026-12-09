@@ -234,6 +234,19 @@
         gap: var(--theme-section-spacing);
     }
 
+    html[data-theme-resolved='light'] select {
+        color-scheme: light;
+    }
+
+    html[data-theme-resolved='dark'] select {
+        color-scheme: dark;
+    }
+
+    select option {
+        background-color: var(--theme-input-surface);
+        color: var(--theme-input-text);
+    }
+
     html {
         scrollbar-width: thin;
         scrollbar-color: rgba(var(--theme-border-color-rgb), 0.9) color-mix(in srgb, var(--theme-surface-soft) 88%, transparent);

@@ -30,7 +30,6 @@ class AppSEOServiceProvider extends ServiceProvider
             'icon' => 'fa-solid fa-magnifying-glass-chart',
             'order' => 20,
             'visible' => fn (): bool => $this->projectHasSeoAgent(),
-            'children' => $this->seoChildren(),
         ]);
 
         register_user_sidebar_item('workspace', [
@@ -67,24 +66,4 @@ class AppSEOServiceProvider extends ServiceProvider
         return in_array('seo', app(AgencyOnboarding::class)->enabledAgentsForProject($user), true);
     }
 
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    protected function seoChildren(): array
-    {
-        $onboarding = app(AgencyOnboarding::class);
-
-        return array_map(function (array $item) use ($onboarding): array {
-            $item['visible'] = fn (): bool => $onboarding->currentAgentContext() === 'seo';
-
-            return $item;
-        }, [
-            [
-                'label' => __('Overview'),
-                'route_name' => 'portal.agents.seo.overview',
-                'active_when' => ['portal.agents.seo.overview'],
-                'order' => 10,
-            ],
-        ]);
-    }
 }

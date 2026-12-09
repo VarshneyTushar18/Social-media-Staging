@@ -29,7 +29,7 @@ class AdminPlansServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../Routes/web.php');
         $this->loadViewsFrom(__DIR__.'/../Resources/views', 'adminplans');
 
-        register_sidebar_section('finance', 'Finance', 40);
+        register_sidebar_section('finance', 'Revenue', 35);
 
         register_sidebar_item('finance', [
             'label' => 'Plans',

@@ -272,6 +272,10 @@ class User extends Authenticatable implements MustVerifyEmail, HasLocalePreferen
             return false;
         }
 
+        if ($this->isSuperAdmin()) {
+            return false;
+        }
+
         return $actor->getKey() !== $this->getKey();
     }
 

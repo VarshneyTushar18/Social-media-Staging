@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Arr;
 use Modules\AdminSettings\Support\OptionStore;
 use Modules\AdminUser\Models\User;
+use Modules\AppAgencyOnboarding\Support\AgencyProjectScope;
 use Modules\AppFiles\Models\AppFile;
 use Modules\AppTeams\Support\TeamWorkspaceAccess;
 use RuntimeException;
@@ -246,9 +247,11 @@ class FileManager
 
     public function storeFolder(User $owner, string $name, ?AppFile $parent = null, ?string $note = null): AppFile
     {
+        $teamId = $parent?->team_id ?? $this->currentTeamId($owner);
+
         return AppFile::query()->create([
             'owner_user_id' => $owner->id,
-            'team_id' => $parent?->team_id ?? $this->currentTeamId($owner),
+            'team_id' => $teamId,
             'parent_id' => $parent?->id,
             'disk' => $this->disk(),
             'name' => trim($name),
@@ -260,6 +263,7 @@ class FileManager
             'is_folder' => true,
             'is_image' => false,
             'note' => $note,
+            ...$this->projectScopeAttributes($owner, $parent, $teamId),
         ]);
     }
 
@@ -309,6 +313,7 @@ class FileManager
                 'is_image' => $isImage,
                 'width' => $width,
                 'height' => $height,
+                ...$this->projectScopeAttributes($owner, $parent, $teamId),
             ]));
         }
 
@@ -372,6 +377,7 @@ class FileManager
             'is_image' => Str::startsWith(strtolower($mimeType), 'image/'),
             'width' => null,
             'height' => null,
+            ...$this->projectScopeAttributes($owner, $parent, $teamId),
         ]);
     }
 
@@ -506,6 +512,7 @@ class FileManager
             'width' => $isImage && isset($imageInfo[0]) ? (int) $imageInfo[0] : null,
             'height' => $isImage && isset($imageInfo[1]) ? (int) $imageInfo[1] : null,
             'note' => $note,
+            ...$this->projectScopeAttributes($owner, $parent, $teamId),
         ]);
     }
 
@@ -765,7 +772,7 @@ class FileManager
             $this->ensureWithinStorageLimit($owner, (int) ($image->getSize() ?? 0));
         }
 
-        return AppFile::query()->create([
+        $copyAttributes = [
             'owner_user_id' => $file->owner_user_id,
             'team_id' => $file->team_id,
             'parent_id' => $file->parent_id,
@@ -780,7 +787,40 @@ class FileManager
             'is_image' => true,
             'width' => $width,
             'height' => $height,
-        ]);
+        ];
+
+        if (AgencyProjectScope::filesColumnExists() && filled($file->agency_project_id)) {
+            $copyAttributes['agency_project_id'] = (int) $file->agency_project_id;
+        }
+
+        return AppFile::query()->create($copyAttributes);
+    }
+
+    /**
+     * @return array{agency_project_id?: int}
+     */
+    protected function projectScopeAttributes(User $owner, ?AppFile $parent = null, ?int $teamId = null): array
+    {
+        if (! AgencyProjectScope::filesColumnExists()) {
+            return [];
+        }
+
+        $projectId = (int) ($parent?->agency_project_id ?? 0);
+
+        if ($projectId <= 0) {
+            $projectId = (int) (AgencyProjectScope::activeProjectId($owner) ?? 0);
+        }
+
+        if ($projectId <= 0 && $teamId) {
+            $team = \Modules\AdminUser\Models\Team::query()->find($teamId);
+            $resolved = AgencyProjectScope::projectIdForTeam($team);
+
+            if ($resolved !== null && $resolved > 0) {
+                $projectId = $resolved;
+            }
+        }
+
+        return $projectId > 0 ? ['agency_project_id' => $projectId] : [];
     }
 
     protected function sanitizeName(string $base, string $extension = ''): string

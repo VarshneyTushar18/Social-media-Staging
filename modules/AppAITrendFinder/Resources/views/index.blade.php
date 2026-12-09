@@ -332,7 +332,7 @@
                             <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Planning hints') }}</p>
                             <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Use these to decide when each trend angle should move into publishing.') }}</p>
                         </div>
-                        <i class="fa-solid fa-calendar-clock" style="color: var(--theme-accent);"></i>
+                        <i class="fa-solid fa-calendar-days" style="color: var(--theme-accent);"></i>
                     </div>
                     <div class="mt-4 grid gap-2">
                         @foreach ($result['calendar'] as $item)

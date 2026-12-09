@@ -73,7 +73,7 @@
         ? ((! $onAgencyOnboarding && auth()->user()?->canAccessAdmin())
             ? ['label' => 'Admin Dashboard', 'route' => route('dashboard')]
             : null)
-        : ['label' => 'User Dashboard', 'route' => route('portal.dashboard')];
+        : ['label' => 'Switch to user app', 'route' => route('portal.dashboard')];
     $sidebarHomeRoute = $shellArea === 'user'
         ? route('portal.dashboard')
         : route('dashboard');
@@ -86,7 +86,8 @@
 
     $impersonatorId = session('impersonator_id');
     $impersonatorName = session('impersonator_name');
-    $isImpersonating = filled($impersonatorId);
+    $impersonatorReadOnly = (bool) session('impersonator_read_only', false);
+    $isImpersonating = filled($impersonatorId) && $shellArea === 'user';
     $headerWorkspaceTeams = collect();
     $headerCurrentWorkspaceTeam = null;
     $headerCanCreateTeam = false;
@@ -472,6 +473,9 @@
                             'reviewComposer',
                             'suggestComposerBestTimes',
                             'filterCategory',
+                            'closeTeamDetails',
+                            'closeTeamEdit',
+                            'saveTeamEdit',
                         ];
 
                         window.Livewire.hook('request', ({ fail }) => {
@@ -1027,25 +1031,23 @@
                     @endif
                 >
                     @if ($isImpersonating)
-                        <div class="mb-6 flex flex-col gap-4 rounded-[1.15rem] border px-5 py-4 shadow-[0_22px_56px_-40px_rgba(15,23,42,0.22)] lg:flex-row lg:items-center lg:justify-between" style="border-color: rgba(var(--theme-warning-color-rgb), 0.28); background: linear-gradient(135deg, rgba(var(--theme-warning-color-rgb), 0.14) 0%, rgba(var(--theme-warning-color-rgb), 0.06) 100%);">
-                            <div class="flex items-start gap-3">
-                                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.95rem]" style="background: rgba(var(--theme-warning-color-rgb), 0.16); color: var(--theme-warning-color);">
-                                    <i class="fa-solid fa-user-secret"></i>
-                                </span>
-                                <div>
-                                    <p class="text-[11px] font-semibold uppercase tracking-[0.22em]" style="color: var(--theme-muted-text-color);">{{ __('View as user') }}</p>
-                                    <p class="mt-1 text-sm font-semibold" style="color: var(--theme-header-text-color);">
-                                        {{ __('You are currently browsing as :user.', ['user' => auth()->user()?->name]) }}
-                                    </p>
-                                    <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">
-                                        {{ __('Admin origin') }}: {{ $impersonatorName ?? __('Administrator') }}
-                                    </p>
-                                </div>
-                            </div>
+                        <div
+                            role="status"
+                            aria-live="polite"
+                            class="sticky z-30 mb-6 flex flex-col gap-3 rounded-[1.15rem] border px-5 py-3 shadow-[0_22px_56px_-40px_rgba(15,23,42,0.22)] lg:flex-row lg:items-center lg:justify-between"
+                            style="top: var(--app-shell-header-height, 79px); border-color: rgba(var(--theme-accent-rgb), 0.28); background: linear-gradient(135deg, rgba(var(--theme-accent-rgb), 0.16) 0%, rgba(var(--theme-accent-rgb), 0.08) 100%);"
+                        >
+                            <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">
+                                {{ __('Viewing as :name', ['name' => auth()->user()?->name]) }}
+                                @if ($impersonatorReadOnly)
+                                    <span style="color: var(--theme-muted-text-color);">({{ __('read-only') }})</span>
+                                @endif
+                                <span style="color: var(--theme-muted-text-color);"> · </span>
+                            </p>
 
-                            <form method="POST" action="{{ route('impersonation.leave') }}">
+                            <form method="POST" action="{{ route('impersonation.leave') }}" class="shrink-0">
                                 @csrf
-                                <x-ui.button type="submit" variant="outline">
+                                <x-ui.button type="submit" variant="primary">
                                     {{ __('Return to admin') }}
                                 </x-ui.button>
                             </form>

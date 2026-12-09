@@ -59,14 +59,7 @@ class AppSocialServiceProvider extends ServiceProvider
      */
     protected function socialChildren(): array
     {
-        $items = [
-            [
-                'label' => __('Overview'),
-                'route_name' => 'portal.agents.social.overview',
-                'active_when' => ['portal.agents.social.overview'],
-                'order' => 10,
-            ],
-        ];
+        $items = [];
 
         if (Route::has('portal.publishing.calendar')) {
             $items[] = [

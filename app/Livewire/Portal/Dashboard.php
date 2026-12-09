@@ -4,6 +4,7 @@ namespace App\Livewire\Portal;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Validator;
+use Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -47,8 +48,24 @@ class Dashboard extends Component
      */
     private function arrangeDashboardItems(array $items): array
     {
+        $user = auth()->user();
+
+        if (AgencyWorkspaceDashboard::usesOwnerLayout($user)) {
+            $allowed = [
+                'app-files.storage-summary-compact',
+                'admin-user.activity-summary-compact',
+            ];
+
+            $items = array_values(array_filter(
+                $items,
+                fn (array $item): bool => in_array($item['id'] ?? '', $allowed, true)
+            ));
+        }
+
         $priority = [
             'app-files.storage-summary' => 0,
+            'app-files.storage-summary-compact' => 0,
+            'admin-user.activity-summary-compact' => 1,
         ];
 
         return collect($items)

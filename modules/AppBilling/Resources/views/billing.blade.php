@@ -136,7 +136,7 @@
             <x-ui.card class="space-y-3">
                 <div class="flex items-start gap-3">
                     <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border" style="border-color: var(--theme-border-color); background: var(--theme-surface-soft); color: var(--theme-accent-color);">
-                        <i class="fa-solid fa-calendar-clock"></i>
+                        <i class="fa-solid fa-calendar-days"></i>
                     </span>
                     <div class="space-y-2">
                         <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">

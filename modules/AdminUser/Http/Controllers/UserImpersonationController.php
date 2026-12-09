@@ -17,10 +17,14 @@ class UserImpersonationController extends Controller
 
         abort_if($request->session()->has('impersonator_id'), 403);
         abort_unless($user->canBeImpersonatedBy($actor), 403);
+        abort_if($user->isSuperAdmin(), 403, __('Super admin accounts cannot be impersonated.'));
+
+        $readOnly = $request->boolean('read_only', true);
 
         $request->session()->put('impersonator_id', $actor->getKey());
         $request->session()->put('impersonator_name', $actor->name);
-        $request->session()->put('impersonator_redirect', route('admin-users.index'));
+        $request->session()->put('impersonator_redirect', route('admin-agencies.index'));
+        $request->session()->put('impersonator_read_only', $readOnly);
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
@@ -33,6 +37,8 @@ class UserImpersonationController extends Controller
                 'impersonator_username' => $actor->username,
                 'target_user_id' => $user->getKey(),
                 'target_username' => $user->username,
+                'read_only' => $readOnly,
+                'ip' => $request->ip(),
             ],
         ]);
 
@@ -45,7 +51,8 @@ class UserImpersonationController extends Controller
     {
         $impersonatorId = $request->session()->pull('impersonator_id');
         $impersonatorName = $request->session()->pull('impersonator_name');
-        $redirectTo = $request->session()->pull('impersonator_redirect', route('admin-users.index'));
+        $readOnly = (bool) $request->session()->pull('impersonator_read_only', false);
+        $redirectTo = $request->session()->pull('impersonator_redirect', route('admin-agencies.index'));
 
         abort_unless($impersonatorId, 403);
 
@@ -75,12 +82,14 @@ class UserImpersonationController extends Controller
                     'impersonator_id' => $impersonatorId,
                     'target_user_id' => $currentUserId,
                     'target_username' => $currentUsername,
+                    'read_only' => $readOnly,
+                    'ip' => $request->ip(),
                 ],
             ]);
         }
 
         return redirect()
             ->to($redirectTo)
-            ->with('status', __('Returned to admin account: :name.', ['name' => $impersonatorName ?? 'admin']));
+            ->with('status', __('Back in admin mode'));
     }
 }

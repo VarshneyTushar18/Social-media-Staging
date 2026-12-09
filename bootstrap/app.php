@@ -6,6 +6,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\EnsureAdminAccess;
+use App\Http\Middleware\EnsureAgencyOwnerIsNotSuspended;
 use App\Http\Middleware\EnsureAgencyOnboarding;
 use App\Http\Middleware\InjectDemoThemeSwitcher;
 use App\Http\Middleware\PreventDemoModeWriteOperations;
@@ -43,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
             SetThemeContext::class,
             CaptureAffiliateReferral::class,
             ResolveUserPlanState::class,
+            EnsureAgencyOwnerIsNotSuspended::class,
             EnsureAgencyOnboarding::class,
             SetAgencyActiveAgent::class,
             EnsureAdminAccess::class,

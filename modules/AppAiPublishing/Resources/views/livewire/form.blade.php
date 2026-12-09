@@ -254,7 +254,7 @@
                 <div class="border-b px-6 py-5 sm:px-8" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
                     <div class="flex items-start gap-3">
                         <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl" style="background: rgba(245,158,11,0.12); color: rgb(217,119,6);">
-                            <i class="fa-solid fa-calendar-clock"></i>
+                            <i class="fa-solid fa-calendar-days"></i>
                         </span>
                         <div>
                             <p class="text-lg font-semibold" style="color: var(--theme-header-text-color);">{{ __('Schedule Regularly') }}</p>

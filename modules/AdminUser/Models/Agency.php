@@ -5,14 +5,34 @@ namespace Modules\AdminUser\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\AdminUser\Support\AdminAgencyConfig;
+use Modules\AdminUser\Support\AdminAgencyStatus;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 
 class Agency extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'name',
         'owner_user_id',
+        'is_internal',
+        'status',
+        'suspended_at',
+        'suspend_reason',
+        'suspend_note',
+        'last_active_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_internal' => 'boolean',
+            'suspended_at' => 'datetime',
+            'last_active_at' => 'datetime',
+        ];
+    }
 
     public function owner(): BelongsTo
     {
@@ -32,21 +52,37 @@ class Agency extends Model
             return false;
         }
 
-        if (! $owner->hasActivePlan()) {
+        if ((string) ($this->status ?? 'active') === 'suspended') {
             return false;
         }
 
-        return app(AgencyOnboarding::class)->isComplete($owner);
+        return AdminAgencyConfig::ownerIsActiveForMetrics(
+            $owner,
+            AdminAgencyConfig::resolveLastActiveAt($this, $owner),
+        );
     }
 
     public function statusLabel(): string
     {
-        return $this->isActive() ? __('ACTIVE') : __('NEEDS REVIEW');
+        return AdminAgencyStatus::forAgency($this)['label'];
     }
 
     public function statusBadgeVariant(): string
     {
-        return $this->isActive() ? 'success' : 'neutral';
+        return AdminAgencyStatus::forAgency($this)['variant'];
+    }
+
+    public function displayName(): string
+    {
+        $name = trim((string) $this->name);
+
+        if ($name !== '') {
+            return $name;
+        }
+
+        $ownerName = trim((string) ($this->owner?->name ?? ''));
+
+        return $ownerName !== '' ? $ownerName : __('Agency');
     }
 
     public function initials(): string

@@ -14,7 +14,7 @@ class AdminDashboardServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadRoutesFrom(__DIR__.'/../Routes/web.php');
-        register_sidebar_section('main', null, 10);
+        register_sidebar_section('main', 'Overview', 10);
 
         register_sidebar_item('main', [
             'label' => 'Dashboard',
