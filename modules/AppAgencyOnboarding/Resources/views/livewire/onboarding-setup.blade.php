@@ -202,20 +202,44 @@
                 this[errorField] = '';
                 return true;
             },
-            parentSelectedAgents() {
-                return Array.isArray(this.$parent?.selected) ? this.$parent.selected : [];
+            defaultSelectedAgents: @js($selectedList),
+            resolveSelectedAgents() {
+                let node = this.$el;
+
+                while (node) {
+                    const stack = node._x_dataStack;
+
+                    if (Array.isArray(stack)) {
+                        for (const data of stack) {
+                            if (data && Array.isArray(data.selected) && data.selected.length > 0) {
+                                return [...data.selected];
+                            }
+                        }
+                    }
+
+                    node = node.parentElement;
+                }
+
+                const fromInputs = Array.from(this.$el.querySelectorAll('input[name=\'selected_agents[]\']'))
+                    .map((input) => input.value)
+                    .filter((value) => value !== '');
+
+                return fromInputs.length > 0 ? fromInputs : [...this.defaultSelectedAgents];
             },
             syncSelectedAgentInputs(form) {
                 if (! form) {
                     return;
                 }
-                form.querySelectorAll('[data-agent-selection-input]').forEach((node) => node.remove());
-                this.parentSelectedAgents().forEach((key) => {
+
+                const selected = this.resolveSelectedAgents();
+
+                form.querySelectorAll('input[name=\'selected_agents[]\']').forEach((node) => node.remove());
+
+                selected.forEach((key) => {
                     const input = document.createElement('input');
                     input.type = 'hidden';
                     input.name = 'selected_agents[]';
                     input.value = key;
-                    input.setAttribute('data-agent-selection-input', '1');
                     form.appendChild(input);
                 });
             },
@@ -224,10 +248,7 @@
                 const audienceOk = this.validateRequired('setupAudience', 'audienceError');
                 const budgetOk = this.validateRequired('setupBudget', 'budgetError');
                 const toneOk = this.validateRequired('setupTone', 'toneError');
-                if (this.parentSelectedAgents().length === 0) {
-                    window.alert(@js(__('Choose at least one agent.')));
-                    return false;
-                }
+
                 return goalsOk && audienceOk && budgetOk && toneOk;
             },
         }"

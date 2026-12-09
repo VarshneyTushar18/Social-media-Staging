@@ -6,6 +6,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 
 class StoreOnboardingSetupController extends Controller
 {
@@ -15,11 +16,21 @@ class StoreOnboardingSetupController extends Controller
 
         abort_unless($user !== null && $onboarding->hasPortalProjectOnboardingAccess($user), 403);
 
+        $submittedAgents = $request->input('selected_agents');
+        $normalizedAgents = is_array($submittedAgents)
+            ? array_values(array_filter($submittedAgents, fn ($key) => is_string($key) && $key !== ''))
+            : [];
+
+        if ($normalizedAgents === []) {
+            $normalizedAgents = array_keys(AgentCatalog::all());
+        }
+
         $request->merge([
             'goals' => trim((string) $request->input('goals', '')),
             'target_audience' => trim((string) $request->input('target_audience', '')),
             'monthly_budget' => trim((string) $request->input('monthly_budget', '')),
             'brand_tone' => trim((string) $request->input('brand_tone', '')),
+            'selected_agents' => $normalizedAgents,
         ]);
 
         $requiredMessage = __('This field is required.');
