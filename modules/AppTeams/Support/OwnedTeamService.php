@@ -193,8 +193,12 @@ class OwnedTeamService
             return;
         }
 
-        $projectId = AgencyProjectScope::activeProjectId($user)
-            ?? AgencyProjectScope::defaultProjectIdForOwner((int) $user->id);
+        if ($this->isDefaultOwnedTeam($team)) {
+            $projectId = AgencyProjectScope::primaryProjectIdForOwner((int) $user->id);
+        } else {
+            $projectId = AgencyProjectScope::activeProjectId($user)
+                ?? AgencyProjectScope::primaryProjectIdForOwner((int) $user->id);
+        }
 
         if ($projectId === null || $projectId <= 0) {
             return;

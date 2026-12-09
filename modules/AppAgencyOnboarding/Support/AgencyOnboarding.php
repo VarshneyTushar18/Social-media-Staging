@@ -45,11 +45,11 @@ class AgencyOnboarding
             return true;
         }
 
-        if (! Schema::hasColumn('users', 'onboarding_plan_chosen_at')) {
-            return false;
+        if (Schema::hasColumn('users', 'onboarding_plan_chosen_at') && $user->onboarding_plan_chosen_at !== null) {
+            return true;
         }
 
-        return $user->onboarding_plan_chosen_at !== null;
+        return $this->latestCompletedProject($user) !== null && $user->hasActivePlan();
     }
 
     public function completeOnboardingPlanSelection(User $user, int $planId, bool $requireFree = false): void
@@ -397,6 +397,18 @@ class AgencyOnboarding
                     if ($project && ! $project->isSetupComplete()) {
                         return $project;
                     }
+
+                    if ($project?->isSetupComplete()) {
+                        $this->clearOnboardingProjectSession();
+
+                        return null;
+                    }
+                }
+
+                if ($sessionDraft->isSetupComplete()) {
+                    $this->clearOnboardingProjectSession();
+
+                    return null;
                 }
 
                 return $sessionDraft;
@@ -439,7 +451,15 @@ class AgencyOnboarding
             }
         }
 
-        return $this->draftProjectFromSession($user);
+        $sessionDraft = $this->draftProjectFromSession($user);
+
+        if ($sessionDraft?->isSetupComplete()) {
+            $this->clearOnboardingProjectSession();
+
+            return null;
+        }
+
+        return $sessionDraft;
     }
 
     /**
@@ -577,14 +597,20 @@ class AgencyOnboarding
 
         $this->setActiveProject($user, $project);
 
-        session()->forget([
-            'agency_onboarding_project_ready',
-            'agency_onboarding_project_draft',
-        ]);
-
+        $this->markOnboardingPlanChosen($user);
+        $this->clearOnboardingProjectSession();
         $this->clearAddingAdditionalProject();
 
         return $project->fresh() ?? $project;
+    }
+
+    public function clearOnboardingProjectSession(): void
+    {
+        session()->forget([
+            'agency_onboarding_project_ready',
+            'agency_onboarding_project_draft',
+            'agency_onboarding_active_project_id',
+        ]);
     }
 
     public function resolveSetupProject(User $user): ?AgencyProject
@@ -643,11 +669,7 @@ class AgencyOnboarding
 
         if ($draft === null) {
             if (session('agency_onboarding_project_ready', false)) {
-                session()->forget([
-                    'agency_onboarding_project_ready',
-                    'agency_onboarding_project_draft',
-                    'agency_onboarding_active_project_id',
-                ]);
+                $this->clearOnboardingProjectSession();
             }
 
             return false;
@@ -690,7 +712,9 @@ class AgencyOnboarding
 
     public function setActiveProject(User $user, AgencyProject $project): void
     {
-        $this->rememberProjectDraft($user, $project);
+        if (! $project->isSetupComplete()) {
+            $this->rememberProjectDraft($user, $project);
+        }
 
         if (! Schema::hasColumn('users', 'active_agency_project_id')) {
             return;
@@ -1150,11 +1174,7 @@ class AgencyOnboarding
 
     public function beginAdditionalProject(User $user): void
     {
-        session()->forget([
-            'agency_onboarding_project_ready',
-            'agency_onboarding_project_draft',
-            'agency_onboarding_active_project_id',
-        ]);
+        $this->clearOnboardingProjectSession();
 
         session(['agency_onboarding_adding_project' => true]);
     }
@@ -1214,9 +1234,9 @@ class AgencyOnboarding
 
         $this->setActiveProject($user, $project);
 
+        $this->markOnboardingPlanChosen($user);
+        $this->clearOnboardingProjectSession();
         session()->forget([
-            'agency_onboarding_project_ready',
-            'agency_onboarding_project_draft',
             'agency_onboarding_goals_ai_suggested',
             'agency_onboarding_audience_ai_suggested',
         ]);

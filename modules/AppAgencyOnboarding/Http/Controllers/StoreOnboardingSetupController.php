@@ -53,6 +53,7 @@ class StoreOnboardingSetupController extends Controller
 
         try {
             $project = $onboarding->completeProjectSetup($user, $validated);
+            $user = $user->fresh() ?? $user;
         } catch (\InvalidArgumentException $exception) {
             return redirect()
                 ->route('portal.onboarding.setup')

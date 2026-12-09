@@ -202,16 +202,37 @@
                 this[errorField] = '';
                 return true;
             },
+            parentSelectedAgents() {
+                return Array.isArray(this.$parent?.selected) ? this.$parent.selected : [];
+            },
+            syncSelectedAgentInputs(form) {
+                if (! form) {
+                    return;
+                }
+                form.querySelectorAll('[data-agent-selection-input]').forEach((node) => node.remove());
+                this.parentSelectedAgents().forEach((key) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'selected_agents[]';
+                    input.value = key;
+                    input.setAttribute('data-agent-selection-input', '1');
+                    form.appendChild(input);
+                });
+            },
             validateForm() {
                 const goalsOk = this.validateRequired('setupGoals', 'goalsError');
                 const audienceOk = this.validateRequired('setupAudience', 'audienceError');
                 const budgetOk = this.validateRequired('setupBudget', 'budgetError');
                 const toneOk = this.validateRequired('setupTone', 'toneError');
+                if (this.parentSelectedAgents().length === 0) {
+                    window.alert(@js(__('Choose at least one agent.')));
+                    return false;
+                }
                 return goalsOk && audienceOk && budgetOk && toneOk;
             },
         }"
         x-init="if (shouldAutoPrefill) { $nextTick(() => prefillRequirements()); }"
-        x-on:submit="if (! validateForm()) { $event.preventDefault(); }"
+        x-on:submit="if (! validateForm()) { $event.preventDefault(); } else { syncSelectedAgentInputs($event.target); }"
     >
         @csrf
 

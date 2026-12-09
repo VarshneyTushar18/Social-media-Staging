@@ -200,9 +200,15 @@ class TeamWorkspaceAccess
             return true;
         }
 
-        $teamProjectId = AgencyProjectScope::projectIdForTeam($team);
+        $teamProjectId = AgencyProjectScope::explicitProjectIdForTeam($team);
 
-        return $teamProjectId !== null && $teamProjectId === $activeProjectId;
+        if ($teamProjectId !== null && $teamProjectId > 0) {
+            return $teamProjectId === $activeProjectId;
+        }
+
+        $primaryProjectId = AgencyProjectScope::primaryProjectIdForOwner((int) $user->id);
+
+        return $primaryProjectId !== null && $primaryProjectId === $activeProjectId;
     }
 
     public static function syncSessionTeamWithActiveProject(?User $user): void
@@ -229,7 +235,8 @@ class TeamWorkspaceAccess
             return;
         }
 
-        $teamProjectId = AgencyProjectScope::projectIdForTeam($team);
+        $teamProjectId = AgencyProjectScope::explicitProjectIdForTeam($team)
+            ?? AgencyProjectScope::primaryProjectIdForOwner((int) $user->id);
 
         if ($teamProjectId !== null && $teamProjectId > 0 && $teamProjectId !== $activeProjectId) {
             session()->forget('portal_team_id');
