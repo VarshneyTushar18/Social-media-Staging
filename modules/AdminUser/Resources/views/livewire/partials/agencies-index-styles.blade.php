@@ -54,6 +54,12 @@
         color: var(--digierp-orange);
     }
 
+    .agency-directory-digierp .agency-icon-action--red {
+        border-color: rgba(200, 75, 75, 0.28);
+        background: var(--digierp-red-soft);
+        color: var(--digierp-red);
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .agency-directory-digierp * {
             transition: none !important;

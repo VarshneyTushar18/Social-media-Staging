@@ -33,7 +33,7 @@ class UserIndex extends Component
         $this->resetPage();
     }
 
-    public function updatedStatus(): void
+    public function applyFilters(): void
     {
         $this->resetPage();
     }

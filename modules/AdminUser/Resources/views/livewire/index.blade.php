@@ -28,6 +28,13 @@
             ['title' => __('Audit logs'), 'description' => __('Identity and admin actions'), 'href' => route('admin-user-logs.index'), 'icon' => 'fa-solid fa-clipboard-list'],
         ];
 
+        $exportQuery = http_build_query(array_filter([
+            'q' => $filters['q'] ?? '',
+            'status' => ($filters['status'] ?? 'all') !== 'all' ? ($filters['status'] ?? '') : null,
+            'sort' => $filters['sort'] ?? 'created',
+            'direction' => $filters['direction'] ?? 'desc',
+        ]));
+
         $sortIcon = function (string $key) use ($filters): string {
             if (($filters['sort'] ?? 'created') !== $key) {
                 return 'fa-solid fa-arrows-up-down';
@@ -40,23 +47,23 @@
 
     @endphp
 
-<div class="mx-auto max-w-[88rem] space-y-6">
+<div class="agency-directory-digierp mx-auto max-w-[88rem] space-y-6" style="scroll-margin-top: var(--app-shell-header-height, 5rem);">
+    @include('adminuser::livewire.partials.agencies-index-styles')
 
         <x-ui.page-hero
-            :eyebrow="__('Access workspace')"
+            :eyebrow="__('Customers')"
             :title="__('Admin Users')"
-            :description="__('Identity review, role mapping, plan assignment, and account operations in one compact workspace.')"
+            :description="__('Identity review, role mapping, plan assignment, and account operations in one workspace.')"
             :count="$totalUsers"
             icon="fa-solid fa-users-gear"
         >
             <x-slot:actions>
-                <x-ui.button href="{{ route('admin-users.create') }}" wire:navigate>{{ __('Create user') }}</x-ui.button>
                 <x-ui.button href="{{ route('admin-user-report.index') }}" variant="outline" wire:navigate>{{ __('Reports') }}</x-ui.button>
-                <x-ui.button href="{{ route('dashboard') }}" variant="outline" wire:navigate>{{ __('Dashboard') }}</x-ui.button>
+                <x-ui.button href="{{ route('admin-users.export') }}?{{ $exportQuery }}" variant="outline">{{ __('Export CSV') }}</x-ui.button>
             </x-slot:actions>
         </x-ui.page-hero>
 
-        <x-ui.metric-strip :items="$metricCards" :show-icons="false" columns="md:grid-cols-2 xl:grid-cols-4" />
+        <x-ui.metric-strip :items="$metricCards" :show-icons="false" :show-progress="true" columns="md:grid-cols-2 xl:grid-cols-4" />
 
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             @foreach ($controlLinks as $link)
@@ -78,28 +85,71 @@
     <div
         x-data="{
             selectedIds: $wire.entangle('selectedUserIds').live,
+            userDetailsOpen: false,
+            userDetailsLoading: false,
+            userDetailsError: null,
+            userDetails: null,
+            userDetailsTrigger: null,
             get selectedCount() {
                 return this.selectedIds.length;
             },
             toggleAll(event) {
                 this.selectedIds = event.target.checked ? @js($users->pluck('id')->map(fn ($id) => (string) $id)->values()->all()) : [];
             },
+            displayValue(value) {
+                return value === null || value === undefined || value === '' ? '-' : value;
+            },
+            async copyDetail(value) {
+                const text = value === null || value === undefined ? '' : String(value);
+                if (text === '') {
+                    return;
+                }
+                try {
+                    await navigator.clipboard.writeText(text);
+                } catch (error) {
+                    // ignore
+                }
+            },
+            async openUserDetails(url, event) {
+                this.userDetailsTrigger = event.currentTarget;
+                this.userDetailsOpen = true;
+                this.userDetailsLoading = true;
+                this.userDetailsError = null;
+                this.userDetails = null;
+                this.$nextTick(() => this.$refs.userDetailsPanel?.focus());
+                try {
+                    const response = await fetch(url, {
+                        headers: {
+                            Accept: 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        credentials: 'same-origin',
+                    });
+                    if (response.status === 403) {
+                        throw new Error(@js(__('You do not have permission to view this user.')));
+                    }
+                    if (! response.ok) {
+                        throw new Error(@js(__('Could not load user details. Please try again.')));
+                    }
+                    this.userDetails = await response.json();
+                } catch (error) {
+                    this.userDetailsError = error?.message || @js(__('Could not load user details. Please try again.'));
+                } finally {
+                    this.userDetailsLoading = false;
+                }
+            },
+            closeUserDetails() {
+                this.userDetailsOpen = false;
+                this.userDetailsLoading = false;
+                this.userDetailsError = null;
+                this.userDetails = null;
+                this.$nextTick(() => this.userDetailsTrigger?.focus());
+            },
         }"
+        x-on:keydown.escape.window="if (userDetailsOpen) closeUserDetails()"
     >
-        <x-ui.datatable-shell
-                :title="__('User directory')"
-                :info="__('Identity, access, plan coverage, and contact posture for recent backend users.')"
-                header-class="py-4"
-                eyebrow-class="text-[10px] tracking-[0.2em]"
-                title-class="mt-1 text-[1.15rem] tracking-[-0.025em]"
-                description-class="mt-1 leading-6"
-                :footer-text="$users->hasPages()
-                    ? null
-                    : ($users->total() > 0
-                        ? __('Showing :from to :to of :total records', ['from' => $users->firstItem(), 'to' => $users->lastItem(), 'total' => $users->total()])
-                        : __('No records found.'))"
-            >
-            <div class="border-b px-6 py-5" style="border-color: var(--theme-border-color);">
+        <div class="agency-directory-panel rounded-xl border" style="background: var(--theme-surface-base); border-color: var(--theme-border-color);">
+            <div class="border-b px-4 py-4 lg:px-6 lg:py-5" style="border-color: var(--theme-border-color);">
                 <div class="flex flex-col gap-4">
                     <div class="grid gap-3 xl:grid-cols-[minmax(0,1.5fr)_240px_auto]">
                         <x-ui.input
@@ -108,15 +158,15 @@
                             :placeholder="__('Name, username, or email...')"
                         />
 
-                        <x-ui.select wire:model.live="status" :label="__('Filter')">
+                        <x-ui.select wire:model="status" :label="__('Filter')">
                             <option value="all">{{ __('All users') }}</option>
                             <option value="review">{{ __('Need review') }}</option>
                             <option value="ready">{{ __('Ready only') }}</option>
                         </x-ui.select>
 
                         <div class="flex flex-wrap items-end gap-3 xl:justify-end">
-                            <x-ui.button type="button" wire:click="$refresh">{{ __('Apply') }}</x-ui.button>
                             <x-ui.button type="button" variant="outline" wire:click="resetFilters">{{ __('Reset') }}</x-ui.button>
+                            <x-ui.button type="button" wire:click="applyFilters">{{ __('Apply filters') }}</x-ui.button>
                         </div>
                     </div>
 
@@ -196,6 +246,15 @@
                                         <x-ui.button type="button" variant="outline" size="sm">{{ __('Actions') }} <i class="fa-solid fa-chevron-down text-[10px]"></i></x-ui.button>
                                     </x-slot:trigger>
 
+                                    <x-ui.dropdown-menu-item
+                                        class="w-full pr-6"
+                                        icon="fa-solid fa-circle-info"
+                                        data-details-url="{{ route('admin-users.details', $user) }}"
+                                        x-on:click.stop="open = false; openUserDetails($el.dataset.detailsUrl, $event)"
+                                    >
+                                        {{ __('View details') }}
+                                    </x-ui.dropdown-menu-item>
+
                                     @if ($authUser?->canImpersonate() && $user->canBeImpersonatedBy($authUser))
                                         <x-ui.dropdown-menu-item class="w-full pr-6" icon="fa-solid fa-user-secret" x-on:click.stop="open = false; document.getElementById('user-impersonate-trigger-{{ $user->id }}')?.click()">
                                             {{ __('View as user') }}
@@ -244,8 +303,8 @@
                 @endforelse
             </div>
 
-            <div class="hidden md:block">
-                <x-ui.table class="rounded-none border-0 shadow-none">
+            <div class="relative hidden overflow-x-auto md:block" wire:loading.class="opacity-60">
+                <x-ui.table class="min-w-[72rem] w-full rounded-none border-0 shadow-none text-left text-sm">
                     <x-ui.table-head>
                         <x-ui.table-cell head class="w-12">
                             <x-ui.checkbox
@@ -306,14 +365,16 @@
                                                     <x-ui.badge :variant="$needsAttention ? 'danger' : 'success'">{{ $needsAttention ? __('Needs review') : __('Ready') }}</x-ui.badge>
                                                 </div>
                                                 <p class="mt-1 text-xs" style="color: var(--theme-muted-text-color);">{{ __('ID') }} #{{ $user->id }} / {{ strtoupper($user->locale ?: 'UNSET') }}</p>
+                                                <p class="mt-0.5 text-xs" style="color: var(--theme-muted-text-color);">{{ '@'.$user->username }}</p>
                                             </div>
                                         </div>
                                     </x-ui.table-cell>
                                     <x-ui.table-cell>
-                                        <div class="space-y-1">
-                                            <p class="font-medium" style="color: var(--theme-header-text-color);">{{ $user->role?->name ?? __('No role assigned') }}</p>
-                                            <p class="text-xs" style="color: var(--theme-muted-text-color);">{{ '@'.$user->username }}</p>
-                                        </div>
+                                        @if ($user->role?->name)
+                                            <p class="font-medium" style="color: var(--theme-header-text-color);">{{ $user->role->name }}</p>
+                                        @else
+                                            <x-ui.badge variant="warning">{{ __('No role') }}</x-ui.badge>
+                                        @endif
                                     </x-ui.table-cell>
                                     <x-ui.table-cell>
                                         <div class="space-y-1">
@@ -334,28 +395,41 @@
                                         </div>
                                     </x-ui.table-cell>
                                     <x-ui.table-cell>
-                                        <div class="flex items-center justify-end pr-4">
-                                            <x-ui.dropdown-menu align="right" width="auto">
-                                                <x-slot:trigger>
-                                                    <x-ui.button type="button" variant="outline" size="sm">{{ __('Actions') }} <i class="fa-solid fa-chevron-down text-[10px]"></i></x-ui.button>
-                                                </x-slot:trigger>
-
-                                                @if ($authUser?->canImpersonate() && $user->canBeImpersonatedBy($authUser))
-                                                    <x-ui.dropdown-menu-item class="w-full pr-6" icon="fa-solid fa-user-secret" x-on:click.stop="open = false; document.getElementById('user-impersonate-trigger-{{ $user->id }}')?.click()">
-                                                        {{ __('View as user') }}
-                                                    </x-ui.dropdown-menu-item>
-                                                @endif
-
-                                                <x-ui.dropdown-menu-item href="{{ route('admin-users.edit', $user) }}" icon="fa-solid fa-pen-to-square" class="w-full pr-6" wire:navigate>
-                                                    {{ __('Edit') }}
-                                                </x-ui.dropdown-menu-item>
-
-                                                <x-ui.dropdown-menu-divider />
-
-                                                <x-ui.dropdown-menu-item class="w-full pr-6" icon="fa-solid fa-trash-can" variant="danger" x-on:click.stop="open = false; document.getElementById('user-delete-trigger-{{ $user->id }}')?.click()">
-                                                    {{ __('Delete') }}
-                                                </x-ui.dropdown-menu-item>
-                                            </x-ui.dropdown-menu>
+                                        <div class="agency-actions flex items-center justify-end gap-1 pr-2">
+                                            <x-adminuser::agency-icon-action
+                                                type="button"
+                                                icon="fa-solid fa-circle-info"
+                                                tone="orange"
+                                                :title="__('View details')"
+                                                :aria-label="__('View details')"
+                                                data-details-url="{{ route('admin-users.details', $user) }}"
+                                                x-on:click.stop="openUserDetails($el.dataset.detailsUrl, $event)"
+                                            />
+                                            @if ($authUser?->canImpersonate() && $user->canBeImpersonatedBy($authUser))
+                                                <x-adminuser::agency-icon-action
+                                                    type="button"
+                                                    icon="fa-solid fa-eye"
+                                                    tone="blue"
+                                                    :title="__('View as user')"
+                                                    :aria-label="__('View as user')"
+                                                    x-on:click.stop="document.getElementById('user-impersonate-trigger-{{ $user->id }}')?.click()"
+                                                />
+                                            @endif
+                                            <x-adminuser::agency-icon-action
+                                                :href="route('admin-users.edit', $user)"
+                                                icon="fa-solid fa-pen-to-square"
+                                                tone="blue"
+                                                :title="__('Edit user')"
+                                                wire:navigate
+                                            />
+                                            <x-adminuser::agency-icon-action
+                                                type="button"
+                                                icon="fa-solid fa-trash-can"
+                                                tone="red"
+                                                :title="__('Delete user')"
+                                                :aria-label="__('Delete user')"
+                                                x-on:click.stop="document.getElementById('user-delete-trigger-{{ $user->id }}')?.click()"
+                                            />
                                         </div>
 
                                         @if ($authUser?->canImpersonate() && $user->canBeImpersonatedBy($authUser))
@@ -393,11 +467,26 @@
                 </x-ui.table>
             </div>
 
-                @if ($users->hasPages())
-                    <div class="border-t px-6 py-4" style="border-color: var(--theme-border-color);">
-                        {{ $users->links() }}
+                @if ($users->hasPages() || $users->total() > 0)
+                    <div class="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between lg:px-6" style="border-color: var(--theme-border-color);">
+                        <p class="text-sm" style="color: var(--theme-muted-text-color);">
+                            @if ($users->total() > 0)
+                                {{ __('Showing :from to :to of :total users', [
+                                    'from' => $users->firstItem() ?? 0,
+                                    'to' => $users->lastItem() ?? 0,
+                                    'total' => $users->total(),
+                                ]) }}
+                            @else
+                                {{ __('No users found.') }}
+                            @endif
+                        </p>
+                        @if ($users->hasPages())
+                            <div>{{ $users->links() }}</div>
+                        @endif
                     </div>
                 @endif
-        </x-ui.datatable-shell>
+        </div>
+
+        @include('adminuser::livewire.partials.users-details-modal')
     </div>
 </div>

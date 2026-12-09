@@ -3,6 +3,8 @@
 use Illuminate\Support\Facades\Route;
 use Modules\AdminUser\Http\Controllers\AgencyExportController;
 use Modules\AdminUser\Http\Controllers\TeamExportController;
+use Modules\AdminUser\Http\Controllers\UserDetailsController;
+use Modules\AdminUser\Http\Controllers\UserExportController;
 use Modules\AdminUser\Http\Controllers\AdminUserLogController;
 use Modules\AdminUser\Http\Controllers\AdminUserReportController;
 use Modules\AdminUser\Http\Controllers\PortalActivityController;
@@ -22,7 +24,9 @@ Route::middleware(['web', 'auth', 'verified'])
     ->name('admin-users.')
     ->group(function (): void {
         Route::livewire('/', UserIndex::class)->name('index');
+        Route::get('/export', UserExportController::class)->name('export');
         Route::livewire('/create', UserForm::class)->name('create');
+        Route::get('/{user}/details', [UserDetailsController::class, 'show'])->name('details');
         Route::post('/{user}/impersonate', [UserImpersonationController::class, 'store'])->name('impersonate');
         Route::livewire('/{user}/edit', UserForm::class)->name('edit');
     });
