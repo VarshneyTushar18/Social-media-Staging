@@ -2,8 +2,25 @@
 
 namespace Modules\AppAgencyOnboarding\Support;
 
+use Illuminate\Support\Facades\Route;
+
 class AgentCatalog
 {
+    /**
+     * Default landing route when the user opens an agent from the sidebar (workspace dashboard, not marketing overview).
+     */
+    public static function primaryRoute(string $key): string
+    {
+        return match ($key) {
+            'website' => 'portal.agents.website.dashboard',
+            'seo' => 'portal.agents.seo.dashboard',
+            'email' => 'portal.agents.email.dashboard',
+            'social' => Route::has('portal.publishing.calendar')
+                ? 'portal.publishing.calendar'
+                : 'portal.agents.social.overview',
+            default => (string) (self::get($key)['route'] ?? 'portal.agents.social.overview'),
+        };
+    }
     /**
      * Shared project media (same routes on every agent and HQ).
      *
@@ -80,7 +97,7 @@ class AgentCatalog
                 'short' => 'SM',
                 'description' => __('Plans, writes and schedules posts, and replies to comments.'),
                 'plan_feature' => 'agent_social',
-                'route' => 'portal.agents.social.overview',
+                'route' => 'portal.publishing.calendar',
                 'color' => '#2563eb',
                 'sidebar_sections' => self::socialSidebarSections(),
                 'sidebar_active_when' => [
@@ -96,7 +113,7 @@ class AgentCatalog
                 'short' => 'SE',
                 'description' => __('Tracks rankings, audits the site and writes content briefs.'),
                 'plan_feature' => 'agent_seo',
-                'route' => 'portal.agents.seo.overview',
+                'route' => 'portal.agents.seo.dashboard',
                 'color' => '#0d9488',
                 'sidebar_sections' => self::agentWorkspaceSidebarSections(),
                 'sidebar_active_when' => [
@@ -109,7 +126,7 @@ class AgentCatalog
                 'short' => 'EM',
                 'description' => __('Builds segments, writes campaigns and runs automations.'),
                 'plan_feature' => 'agent_email',
-                'route' => 'portal.agents.email.overview',
+                'route' => 'portal.agents.email.dashboard',
                 'color' => '#ea580c',
                 'sidebar_sections' => self::agentWorkspaceSidebarSections(),
                 'sidebar_active_when' => [
@@ -122,7 +139,7 @@ class AgentCatalog
                 'short' => 'WB',
                 'description' => __('Designs pages, publishes sites and manages domains.'),
                 'plan_feature' => 'agent_website',
-                'route' => 'portal.agents.website.overview',
+                'route' => 'portal.agents.website.dashboard',
                 'color' => '#7c3aed',
                 'sidebar_sections' => self::agentWorkspaceSidebarSections(),
                 'sidebar_active_when' => [

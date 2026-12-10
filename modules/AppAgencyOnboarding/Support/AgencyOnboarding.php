@@ -993,8 +993,7 @@ class AgencyOnboarding
             $active = (string) $enabled[0];
         }
 
-        $agent = AgentCatalog::get($active);
-        $routeName = (string) ($agent['route'] ?? 'portal.agents.social.overview');
+        $routeName = AgentCatalog::primaryRoute($active);
 
         if (! \Illuminate\Support\Facades\Route::has($routeName)) {
             return 'portal.agents.social.overview';

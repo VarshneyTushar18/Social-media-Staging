@@ -4,6 +4,7 @@ namespace Modules\AppSEO\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 
 class AppSEOServiceProvider extends ServiceProvider
 {
@@ -25,7 +26,7 @@ class AppSEOServiceProvider extends ServiceProvider
             'label' => __('SEO'),
             'key' => 'agent.seo',
             'agent_key' => 'seo',
-            'route_name' => 'portal.agents.seo.overview',
+            'route_name' => AgentCatalog::primaryRoute('seo'),
             'active_when' => ['portal.agents.seo.*'],
             'icon' => 'fa-solid fa-magnifying-glass-chart',
             'order' => 20,
