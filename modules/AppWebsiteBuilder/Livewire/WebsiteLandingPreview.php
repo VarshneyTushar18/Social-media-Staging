@@ -8,6 +8,7 @@ use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
 use Modules\AppWebsiteBuilder\Support\WebsiteLandingAssets;
+use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteMultiPage;
 
 #[Title('Website preview')]
@@ -60,15 +61,6 @@ class WebsiteLandingPreview extends Component
 
     protected function guardSiteAccess(WebsiteSite $site): void
     {
-        $user = auth()->user();
-        abort_unless($user && (int) $site->owner_user_id === (int) $user->id, 403);
-
-        $onboarding = app(AgencyOnboarding::class);
-        $project = $onboarding->activeProject($user);
-        $projectId = $project?->id;
-
-        if ($site->agency_project_id !== null && $projectId !== null && (int) $site->agency_project_id !== (int) $projectId) {
-            abort(403);
-        }
+        WebsiteSiteAccess::assertCanAccessSite(auth()->user(), $site);
     }
 }

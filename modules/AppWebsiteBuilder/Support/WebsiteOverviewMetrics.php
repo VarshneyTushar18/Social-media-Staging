@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\Schema;
 use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppCredits\Models\CreditUsageLog;
-use Modules\AppTeams\Support\TeamWorkspaceAccess;
 use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
+use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 
 class WebsiteOverviewMetrics
 {
@@ -35,7 +35,7 @@ class WebsiteOverviewMetrics
         $onboarding = app(AgencyOnboarding::class);
         $project = $onboarding->activeProject($user);
 
-        return WebsiteSite::query()->forProject($project?->id, (int) $user->id);
+        return WebsiteSite::query()->forProject($project?->id, WebsiteSiteAccess::siteOwnerUserId($user));
     }
 
     /**

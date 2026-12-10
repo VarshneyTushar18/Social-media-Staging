@@ -19,6 +19,7 @@ use Modules\AppWebsiteBuilder\Support\WebsiteLandingHtmlExporter;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptImageBudget;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptImagePipeline;
 use Modules\AppWebsiteBuilder\Support\WebsiteStructuredLandingImages;
+use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteSectionSlots;
 use Modules\AppWebsiteBuilder\Support\WebsiteStructureSectionRecovery;
 use Throwable;
@@ -395,16 +396,7 @@ class WebsiteSitePreview extends Component
      */
     protected function guardSiteAccess(WebsiteSite $site): void
     {
-        $user = auth()->user();
-        abort_unless($user && (int) $site->owner_user_id === (int) $user->id, 403);
-
-        $onboarding = app(AgencyOnboarding::class);
-        $project = $onboarding->activeProject($user);
-        $projectId = $project?->id;
-
-        if ($site->agency_project_id !== null && $projectId !== null && (int) $site->agency_project_id !== (int) $projectId) {
-            abort(403);
-        }
+        WebsiteSiteAccess::assertCanAccessSite(auth()->user(), $site);
     }
 
     protected function syncWebsiteAgentContext(): void
