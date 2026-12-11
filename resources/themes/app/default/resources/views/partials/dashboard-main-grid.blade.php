@@ -13,7 +13,7 @@
         :description="__('Widgets for this section are not available yet.')"
     />
 @else
-    <div class="min-w-0 max-w-full grid gap-x-5 gap-y-8 lg:gap-y-10 lg:grid-cols-12">
+    <div class="min-w-0 max-w-full grid gap-x-5 gap-y-6 lg:gap-y-7 lg:grid-cols-12">
         @foreach ($dashboardItems as $item)
             <section
                 wire:key="dashboard-item-{{ $item['id'] }}"
