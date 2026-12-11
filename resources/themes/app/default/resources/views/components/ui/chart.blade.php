@@ -73,7 +73,8 @@
             $resolvedOptions['plotOptions'] = [
                 'pie' => [
                     'innerSize' => $donut || $type === 'donut' ? '68%' : '0%',
-                    'borderWidth' => 0,
+                    'borderWidth' => 2,
+                    'borderColor' => '#ffffff',
                     'size' => '88%',
                     'dataLabels' => [
                         'enabled' => false,

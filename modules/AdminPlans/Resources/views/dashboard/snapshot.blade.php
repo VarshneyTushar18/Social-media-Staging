@@ -7,14 +7,16 @@
     $activeCoverage = $totalPlans > 0 ? (int) round(($activePlans / max(1, $totalPlans)) * 100) : 0;
     $featuredShare = $totalPlans > 0 ? (int) round(($featuredPlans / max(1, $totalPlans)) * 100) : 0;
     $freeShare = $totalPlans > 0 ? (int) round(($freePlans / max(1, $totalPlans)) * 100) : 0;
+    $planMixSlices = array_values(array_filter([
+        $activePlans > 0 ? ['name' => __('Active'), 'y' => $activePlans] : null,
+        $inactivePlans > 0 ? ['name' => __('Inactive'), 'y' => $inactivePlans] : null,
+    ]));
+    if ($planMixSlices === []) {
+        $planMixSlices = [['name' => __('No plans'), 'y' => 1, 'color' => '#e2e8f0']];
+    }
     $planSeries = [[
         'name' => __('Plans'),
-        'data' => [
-            ['name' => __('Active'), 'y' => $activePlans],
-            ['name' => __('Inactive'), 'y' => $inactivePlans],
-            ['name' => __('Featured'), 'y' => $featuredPlans],
-            ['name' => __('Free'), 'y' => $freePlans],
-        ],
+        'data' => $planMixSlices,
     ]];
     $healthTone = $inactivePlans > 0 ? 'warning' : ($activePlans > 0 ? 'success' : 'neutral');
     $healthLabel = match ($healthTone) {
@@ -141,7 +143,7 @@
 
                 <x-ui.chart
                     :title="__('Plan mix')"
-                    :description="__('How the pricing catalog is split across active, inactive, featured, and free plans.')"
+                    :description="__('Active vs inactive plans in the catalog. Featured and free tiers are shown in the stats beside this chart.')"
                     type="donut"
                     :series="$planSeries"
                     :height="360"
