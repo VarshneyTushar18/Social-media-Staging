@@ -61,11 +61,17 @@ final class WebsiteLandingPageHead
      *   hero_preload: string,
      * }
      */
-    public static function metaBundle(array $content, string $siteName): array
+    public static function metaBundle(array $content, string $siteName, ?array $pageSeo = null): array
     {
-        $title = trim($siteName);
-        $tagline = trim((string) data_get($content, 'tagline', ''));
-        $description = self::trimMetaDescription($tagline);
+        $title = trim((string) ($pageSeo['seo_title'] ?? ''));
+        if ($title === '') {
+            $title = trim($siteName);
+        }
+        $description = trim((string) ($pageSeo['meta_description'] ?? ''));
+        if ($description === '') {
+            $tagline = trim((string) data_get($content, 'tagline', ''));
+            $description = self::trimMetaDescription($tagline);
+        }
 
         $hero = trim((string) data_get($content, 'hero_image_url', ''));
         $ogImage = $hero !== '' ? WebsiteLandingHtmlExporter::absoluteImageUrl($hero) : '';
@@ -79,9 +85,12 @@ final class WebsiteLandingPageHead
             $favicon = '';
         }
 
+        $canonical = trim((string) ($pageSeo['canonical_url'] ?? ''));
+
         return [
             'title' => $title,
             'description' => $description,
+            'canonical_url' => $canonical,
             'og_image' => $ogImage,
             'favicon' => $favicon,
             'hero_preload' => self::heroImageForPreload($content),

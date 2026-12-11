@@ -15,6 +15,10 @@
     <meta name="description" content="{{ e($meta['description']) }}">
 @endif
 
+@if (($meta['canonical_url'] ?? '') !== '')
+    <link rel="canonical" href="{{ e($meta['canonical_url']) }}">
+@endif
+
 @if (($meta['title'] ?? '') !== '')
     <meta property="og:title" content="{{ e($meta['title']) }}">
 @endif

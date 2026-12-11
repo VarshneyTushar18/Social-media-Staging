@@ -19,7 +19,9 @@ use Modules\AppWebsiteBuilder\Support\WebsiteLandingHtmlExporter;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptImageBudget;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptImagePipeline;
 use Modules\AppWebsiteBuilder\Support\WebsiteStructuredLandingImages;
+use Modules\AppWebsiteBuilder\Support\WebsitePageSeo;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
+use Modules\AppWebsiteBuilder\Support\WebsiteSiteRevisionService;
 use Modules\AppWebsiteBuilder\Support\WebsiteSectionSlots;
 use Modules\AppWebsiteBuilder\Support\WebsiteStructureSectionRecovery;
 use Throwable;
@@ -182,6 +184,8 @@ class WebsiteSitePreview extends Component
 
             $siteName = WebsiteLandingHeaderCopy::shortSiteName((string) ($revised['site_name'] ?? $this->websiteSite->name));
 
+            WebsiteSiteRevisionService::snapshotBefore($this->websiteSite, 'ai_edit');
+
             $this->websiteSite->forceFill([
                 'name' => $siteName !== '' ? $siteName : $this->websiteSite->name,
                 'generated_content' => $revised,
@@ -317,6 +321,8 @@ class WebsiteSitePreview extends Component
         $stored = WebsiteStructuredLandingImages::clearLandingUrlsForSlots($stored, $missingSlots);
         $stored = WebsitePromptImagePipeline::stripPromptStockPlaceholderImages($stored);
 
+        WebsiteSiteRevisionService::snapshotBefore($this->websiteSite, 'content_form');
+
         $this->websiteSite->forceFill(['generated_content' => $stored])->save();
         $this->websiteSite->refresh();
 
@@ -324,6 +330,32 @@ class WebsiteSitePreview extends Component
         if ($user) {
             GenerateWebsiteAiImagesJob::dispatch($this->websiteSite->id, $user->id);
         }
+    }
+
+    public function restoreSiteRevision(int $revisionId): void
+    {
+        WebsiteSiteRevisionService::restore($this->websiteSite, $revisionId);
+        $this->websiteSite->refresh();
+        session()->flash('status', __('Site content restored from revision.'));
+    }
+
+    public function savePageSeo(string $pageKey, string $seoTitle, string $metaDescription, string $canonicalUrl): void
+    {
+        $stored = is_array($this->websiteSite->generated_content) ? $this->websiteSite->generated_content : [];
+        $stored = WebsitePageSeo::ensureStructure($stored);
+        $patch = WebsitePageSeo::validatePatch([
+            'seo_title' => $seoTitle,
+            'meta_description' => $metaDescription,
+            'canonical_url' => $canonicalUrl,
+        ]);
+        $stored['seo']['pages'][$pageKey] = array_merge(
+            is_array($stored['seo']['pages'][$pageKey] ?? null) ? $stored['seo']['pages'][$pageKey] : [],
+            $patch,
+        );
+        WebsiteSiteRevisionService::snapshotBefore($this->websiteSite, 'content_form', ['page' => $pageKey]);
+        $this->websiteSite->forceFill(['generated_content' => $stored])->save();
+        $this->websiteSite->refresh();
+        session()->flash('status', __('SEO fields saved.'));
     }
 
     public function render(): View
