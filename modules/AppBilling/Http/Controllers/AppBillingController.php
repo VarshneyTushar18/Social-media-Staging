@@ -23,7 +23,8 @@ class AppBillingController extends Controller
     public function billing(Request $request): View
     {
         $user = $request->user();
-        $user?->loadMissing(['plan', 'nextPlan']);
+        $billingUser = $user?->creditBillingUser();
+        $billingUser?->loadMissing(['plan', 'nextPlan']);
 
         $subscriptions = PaymentSubscription::query()
             ->with('plan')
@@ -47,8 +48,10 @@ class AppBillingController extends Controller
 
         return view('appbilling::billing', [
             'user' => $user,
-            'plan' => $user?->plan,
-            'creditSummary' => credit_summary($user),
+            'plan' => $billingUser?->plan,
+            'creditSummary' => function_exists('credit_workspace_summary')
+                ? credit_workspace_summary($user)
+                : credit_summary($billingUser),
             'latestSubscription' => $latestSubscription,
             'activeRecurringSubscription' => $activeRecurringSubscription,
             'subscriptions' => $subscriptions,

@@ -370,7 +370,14 @@ class User extends Authenticatable implements MustVerifyEmail, HasLocalePreferen
 
     public function creditSummary(): array
     {
-        return app(CreditService::class)->summary($this);
+        $billingUser = \Modules\AppCredits\Support\CreditBillingUser::resolve($this);
+
+        return app(CreditService::class)->summary($billingUser);
+    }
+
+    public function creditBillingUser(): ?self
+    {
+        return \Modules\AppCredits\Support\CreditBillingUser::resolve($this);
     }
 
     public function hasAvailableCredits(string $actionKey, int $quantity = 1): bool

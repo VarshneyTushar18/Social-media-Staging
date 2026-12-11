@@ -44,6 +44,13 @@ class CreditService
         $planRemaining = $unlimited ? null : max(0, $limit - $planUsed);
         $totalRemaining = $unlimited ? null : ($planRemaining + $topupRemaining);
 
+        $chargesBase = CreditUsageLog::query()
+            ->charges()
+            ->notRefunded()
+            ->where('user_id', $user->id)
+            ->when($user->plan_id, fn ($query) => $query->where('plan_id', $user->plan_id))
+            ->when($startedAt, fn ($query, $periodStart) => $query->where('created_at', '>=', $periodStart));
+
         return [
             'limit' => $unlimited ? null : max(0, $limit),
             'used' => $used,
@@ -52,12 +59,49 @@ class CreditService
             'started_at' => $startedAt,
             'expires_at' => $user->plan_expires_at,
             'plan_limit' => $unlimited ? null : max(0, $limit),
-            'plan_used' => $planUsed,
+            'plan_used' => $unlimited ? $used : $planUsed,
             'plan_remaining' => $planRemaining,
             'topup_remaining' => $topupRemaining,
             'total_remaining' => $totalRemaining,
             'low_balance' => ! $unlimited && $totalRemaining !== null && $totalRemaining <= $this->settings->lowBalanceThreshold(),
+            'charges_count' => (int) (clone $chargesBase)->count(),
+            'last_consumed_at' => (clone $chargesBase)->latest('id')->value('created_at'),
         ];
+    }
+
+    /**
+     * @return list<array{action_key: string, label: string, total: int}>
+     */
+    public function usageBreakdown(?User $user, int $limit = 8): array
+    {
+        if (! $user) {
+            return [];
+        }
+
+        $startedAt = $this->startedAt($user);
+        $registry = collect(credit_actions());
+
+        return CreditUsageLog::query()
+            ->ledgerEntries()
+            ->where('user_id', $user->id)
+            ->when($user->plan_id, fn ($query) => $query->where('plan_id', $user->plan_id))
+            ->when($startedAt, fn ($query, $periodStart) => $query->where('created_at', '>=', $periodStart))
+            ->selectRaw('action_key, SUM(amount) as total_amount')
+            ->groupBy('action_key')
+            ->orderByDesc('total_amount')
+            ->limit(max(1, $limit))
+            ->get()
+            ->map(function ($row) use ($registry): array {
+                $key = (string) $row->action_key;
+
+                return [
+                    'action_key' => $key,
+                    'label' => (string) ($registry->get($key)['label'] ?? str($key)->headline()),
+                    'total' => max(0, (int) $row->total_amount),
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     public function planLimit(?User $user, int $default = -1): int
@@ -189,6 +233,11 @@ class CreditService
             is_array($attributes['metadata'] ?? null) ? $attributes['metadata'] : [],
             $topupAllocations !== [] ? ['topup_allocations' => $topupAllocations] : [],
         );
+
+        $actorId = (int) (auth()->id() ?? 0);
+        if ($actorId > 0 && $user && $actorId !== (int) $user->id && ! array_key_exists('actor_user_id', $metadata)) {
+            $metadata['actor_user_id'] = $actorId;
+        }
 
         return CreditUsageLog::query()->create([
             'user_id' => $user?->id,

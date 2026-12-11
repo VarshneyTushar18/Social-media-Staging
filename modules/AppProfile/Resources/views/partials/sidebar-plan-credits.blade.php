@@ -1,7 +1,8 @@
 @auth
     @php($user = auth()->user())
-    @php($hasBillingAccess = $user?->hasActivePlan())
-    @php($plan = $user?->plan)
+    @php($billingUser = $user?->creditBillingUser())
+    @php($hasBillingAccess = $billingUser?->hasActivePlan())
+    @php($plan = $billingUser?->plan)
     @php($creditSummary = $user?->creditSummary() ?? ['limit' => null, 'used' => 0, 'remaining' => null, 'unlimited' => true])
     @php($creditLimit = is_numeric($creditSummary['limit'] ?? null) ? max(0, (int) $creditSummary['limit']) : null)
     @php($creditsUsed = max(0, (int) ($creditSummary['used'] ?? 0)))
@@ -72,7 +73,7 @@
             </div>
         @elseif ($creditSummary['unlimited'])
             <p class="mt-3 text-[11px] leading-5" style="color: var(--theme-muted-text-color);">
-                {{ __('This plan has no credit cap for the current period.') }}
+                {{ __(':used credits consumed this billing period (unlimited plan).', ['used' => number_format($creditsUsed)]) }}
             </p>
         @endif
     </div>

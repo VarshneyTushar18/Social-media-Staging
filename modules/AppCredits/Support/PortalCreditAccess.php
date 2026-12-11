@@ -13,7 +13,8 @@ class PortalCreditAccess
      * @var array<string, list<string>>
      */
     public const AGENT_ACTION_PREFIXES = [
-        'social' => ['ai_studio_%'],
+        'social' => ['ai_studio_%', 'ai_publishing_%'],
+        'seo' => ['seo_%'],
         'website' => ['website_builder_%'],
     ];
 
@@ -34,7 +35,7 @@ class PortalCreditAccess
         }
 
         if (! class_exists(AgencyOnboarding::class)) {
-            return false;
+            return $planOwner?->plan !== null;
         }
 
         $enabled = app(AgencyOnboarding::class)->enabledAgentsForProject($user);
@@ -45,7 +46,7 @@ class PortalCreditAccess
             }
         }
 
-        return false;
+        return $planOwner?->plan !== null;
     }
 
     /**
@@ -108,6 +109,34 @@ class PortalCreditAccess
      * @param  list<string>  $prefixes
      * @return array<string, string>
      */
+    public static function actionOptionsForFilter(string $agentFilter, array $prefixes): array
+    {
+        if ($agentFilter === 'all') {
+            return self::allActionOptions();
+        }
+
+        return self::actionOptionsForPrefixes($prefixes);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function allActionOptions(): array
+    {
+        return collect(self::fallbackActionLabels())
+            ->merge(
+                collect(credit_actions())->mapWithKeys(fn (array $definition, string $key): array => [
+                    $key => (string) ($definition['label'] ?? str($key)->headline()),
+                ])
+            )
+            ->sortKeys()
+            ->all();
+    }
+
+    /**
+     * @param  list<string>  $prefixes
+     * @return array<string, string>
+     */
     public static function actionOptionsForPrefixes(array $prefixes): array
     {
         $fromRegistry = collect(credit_actions())
@@ -124,7 +153,26 @@ class PortalCreditAccess
                 $key => (string) ($definition['label'] ?? $key),
             ]);
 
-        $defaults = [
+        return collect(self::fallbackActionLabels())
+            ->filter(function (string $label, string $key) use ($prefixes): bool {
+                foreach ($prefixes as $prefix) {
+                    if (self::keyMatchesPrefix($key, $prefix)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            })
+            ->merge($fromRegistry)
+            ->all();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected static function fallbackActionLabels(): array
+    {
+        return [
             'ai_studio_generate_captions' => __('Caption Generator'),
             'ai_studio_rss_rewrite' => __('RSS AI Rewrite'),
             'ai_studio_repurpose_content' => __('Repurpose'),
@@ -141,20 +189,13 @@ class PortalCreditAccess
             'website_builder_ai_edit' => __('Website Builder AI edit'),
             'website_builder_ai_edit_image' => __('Website Builder AI edit image regeneration'),
             'website_builder_ai_audit' => __('Website Builder AI site audit'),
+            'seo_health_check_ai' => __('SEO health check (AI interpret)'),
+            'ai_publishing_generate_content' => __('AI Publishing Caption Generation'),
+            'ai_publishing_generate_image' => __('AI Publishing Image Generation'),
+            'ai_studio_campaign_wizard' => __('Campaign wizard'),
+            'ai_studio_find_trends' => __('Trend finder'),
+            'ai_studio_competitor_watch' => __('Competitor watch'),
         ];
-
-        return collect($defaults)
-            ->filter(function (string $label, string $key) use ($prefixes): bool {
-                foreach ($prefixes as $prefix) {
-                    if (self::keyMatchesPrefix($key, $prefix)) {
-                        return true;
-                    }
-                }
-
-                return false;
-            })
-            ->merge($fromRegistry)
-            ->all();
     }
 
     public static function keyMatchesPrefix(string $key, string $prefix): bool

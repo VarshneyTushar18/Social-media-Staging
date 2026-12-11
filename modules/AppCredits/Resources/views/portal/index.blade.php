@@ -2,14 +2,22 @@
     @php
         $activeAction = request('action', '');
         $activeAgent = $agentFilter ?? request('agent', 'all');
-        $remainingCredits = ($creditSummary['unlimited'] ?? false) ? __('Unlimited') : number_format((int) ($creditSummary['remaining'] ?? 0));
-        $creditTotal = ($creditSummary['unlimited'] ?? false)
+        $workspacePeriodUsed = (int) ($workspaceCreditsUsed ?? $creditSummary['used'] ?? 0);
+        $isUnlimitedPlan = (bool) ($creditSummary['unlimited'] ?? false);
+        $remainingCredits = $isUnlimitedPlan ? __('Unlimited') : number_format((int) ($creditSummary['remaining'] ?? 0));
+        $creditTotal = $isUnlimitedPlan
             ? null
             : max(0, (int) ($creditSummary['used'] ?? 0) + (int) ($creditSummary['remaining'] ?? 0));
-        $creditUsedPercent = (! ($creditSummary['unlimited'] ?? false) && $creditTotal > 0)
+        $creditUsedPercent = (! $isUnlimitedPlan && $creditTotal > 0)
             ? min(100, max(0, round(((int) ($creditSummary['used'] ?? 0) / $creditTotal) * 100)))
             : 0;
-        $creditRemainingPercent = ($creditSummary['unlimited'] ?? false) ? 100 : max(0, 100 - $creditUsedPercent);
+        $creditRemainingPercent = $isUnlimitedPlan ? 0 : max(0, 100 - $creditUsedPercent);
+        $balanceHeadline = $isUnlimitedPlan
+            ? number_format($workspacePeriodUsed)
+            : $remainingCredits;
+        $balanceSubline = $isUnlimitedPlan
+            ? __('Credits used this billing period')
+            : __('Top-up balance').': '.number_format((int) $creditTopupRemaining);
         $creditMetrics = [
             [
                 'label' => __('Entries'),
@@ -21,8 +29,10 @@
             ],
             [
                 'label' => __('Credits used'),
-                'value' => number_format($creditsUsed),
-                'detail' => __('Total credits consumed in this filter.'),
+                'value' => number_format($activeAgent === 'all' ? $workspacePeriodUsed : $creditsUsed),
+                'detail' => $activeAgent === 'all'
+                    ? __('Workspace total for the current plan period.')
+                    : __('Total credits consumed in this filter.'),
                 'icon' => 'fa-solid fa-bolt',
                 'tone' => 'rgba(245, 158, 11, 0.12)',
                 'color' => 'rgb(217, 119, 6)',
@@ -62,6 +72,9 @@
                             </div>
                             <p class="max-w-3xl text-sm leading-7 sm:text-[15px]" style="color: var(--theme-muted-text-color);">
                                 {{ __('Track credit spending, remaining balance, top-up packs, and usage across all agents from one place.') }}
+                                @if ($workspaceOwner && auth()->id() && (int) $workspaceOwner->id !== (int) auth()->id())
+                                    {{ __('Billing is tied to :owner’s plan.', ['owner' => $workspaceOwner->name ?: $workspaceOwner->username]) }}
+                                @endif
                             </p>
                         </div>
                     </div>
@@ -90,24 +103,33 @@
                     <div class="flex items-start justify-between gap-4">
                         <div>
                             <p class="text-[11px] font-semibold uppercase tracking-[0.2em]" style="color: var(--theme-muted-text-color);">{{ __('Credit balance') }}</p>
-                            <h2 class="mt-3 text-3xl font-semibold tracking-[-0.05em]" style="color: var(--theme-header-text-color);">{{ $remainingCredits }}</h2>
-                            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Top-up balance') }}: {{ number_format((int) $creditTopupRemaining) }}</p>
+                            <h2 class="mt-3 text-3xl font-semibold tracking-[-0.05em]" style="color: var(--theme-header-text-color);">{{ $balanceHeadline }}</h2>
+                            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ $balanceSubline }}</p>
+                            @if (! $isUnlimitedPlan)
+                                <p class="mt-1 text-xs" style="color: var(--theme-muted-text-color);">{{ __('Remaining') }}: {{ $remainingCredits }}</p>
+                            @endif
                         </div>
                         <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style="background: rgba(var(--theme-accent-rgb), 0.10); color: var(--theme-accent-color);">
                             <i class="fa-solid fa-coins text-lg"></i>
                         </span>
                     </div>
 
-                    <div class="mt-5 h-2.5 overflow-hidden rounded-full" style="background: rgba(var(--theme-border-color-rgb), 0.45);">
-                        <div
-                            class="h-full rounded-full transition-all"
-                            style="width: {{ $creditRemainingPercent }}%; background: {{ $creditSummary['low_balance'] ?? false ? 'rgb(245, 158, 11)' : 'linear-gradient(90deg, var(--theme-accent-color), color-mix(in srgb, var(--theme-accent-color) 72%, #22c55e))' }};"
-                        ></div>
-                    </div>
-                    <div class="mt-2 flex items-center justify-between text-xs" style="color: var(--theme-muted-text-color);">
-                        <span>{{ ($creditSummary['unlimited'] ?? false) ? __('Unlimited access') : __('Remaining balance') }}</span>
-                        <span>{{ ($creditSummary['unlimited'] ?? false) ? __('No cap') : $creditRemainingPercent.'%' }}</span>
-                    </div>
+                    @if (! $isUnlimitedPlan)
+                        <div class="mt-5 h-2.5 overflow-hidden rounded-full" style="background: rgba(var(--theme-border-color-rgb), 0.45);">
+                            <div
+                                class="h-full rounded-full transition-all"
+                                style="width: {{ $creditRemainingPercent }}%; background: {{ $creditSummary['low_balance'] ?? false ? 'rgb(245, 158, 11)' : 'linear-gradient(90deg, var(--theme-accent-color), color-mix(in srgb, var(--theme-accent-color) 72%, #22c55e))' }};"
+                            ></div>
+                        </div>
+                        <div class="mt-2 flex items-center justify-between text-xs" style="color: var(--theme-muted-text-color);">
+                            <span>{{ __('Remaining balance') }}</span>
+                            <span>{{ $creditRemainingPercent.'%' }}</span>
+                        </div>
+                    @else
+                        <p class="mt-5 rounded-xl border px-3 py-2.5 text-xs leading-6" style="border-color: rgba(var(--theme-border-color-rgb), 0.55); color: var(--theme-muted-text-color);">
+                            {{ __('Unlimited plan — consumption is recorded for reporting. Filter by agent or action below to audit activity.') }}
+                        </p>
+                    @endif
                 </div>
             </div>
         </x-ui.card>
@@ -128,6 +150,23 @@
                 </x-ui.card>
             @endforeach
         </section>
+
+        @if (! empty($usageBreakdown))
+            <x-ui.card class="space-y-4">
+                <div>
+                    <p class="text-[11px] font-semibold uppercase tracking-[0.16em]" style="color: var(--theme-muted-text-color);">{{ __('Top consumption') }}</p>
+                    <h3 class="mt-2 text-lg font-semibold tracking-[-0.03em]" style="color: var(--theme-header-text-color);">{{ __('Current billing period') }}</h3>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    @foreach ($usageBreakdown as $row)
+                        <div class="rounded-xl border px-4 py-3" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
+                            <p class="truncate text-sm font-medium" style="color: var(--theme-header-text-color);">{{ $row['label'] }}</p>
+                            <p class="mt-1 text-2xl font-semibold tabular-nums" style="color: var(--theme-accent-color);">{{ number_format((int) $row['total']) }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </x-ui.card>
+        @endif
 
         @if ($canBuyMoreCredits && $creditPacks->isNotEmpty())
             <x-ui.card id="credit-packs" class="space-y-5">
@@ -246,7 +285,7 @@
             </x-ui.datatable-shell>
         @endif
 
-        <x-ui.datatable-shell :title="__('Usage log')" :info="__('Each row represents credits consumed by one AI Studio action.')">
+        <x-ui.datatable-shell :title="__('Usage log')" :info="__('Each row represents credits consumed across SEO, social, website builder, and other agents.')">
             <x-ui.table class="rounded-none border-0 shadow-none">
                 <x-ui.table-head>
                     <x-ui.table-cell head>{{ __('Action') }}</x-ui.table-cell>
@@ -265,7 +304,7 @@
                                         <i class="fa-solid fa-bolt"></i>
                                     </span>
                                     <div class="space-y-1">
-                                        <p class="font-semibold" style="color: var(--theme-header-text-color);">{{ $actionOptions[$log->action_key] ?? $log->action_key }}</p>
+                                        <p class="font-semibold" style="color: var(--theme-header-text-color);">{{ ($actionLabels ?? $actionOptions)[$log->action_key] ?? str($log->action_key)->headline() }}</p>
                                         @if ($log->feature)
                                             <p class="text-xs" style="color: var(--theme-muted-text-color);">{{ $log->feature }}</p>
                                         @endif
@@ -285,16 +324,26 @@
                                 @endif
                             </x-ui.table-cell>
                             <x-ui.table-cell>
-                                <p class="text-xs leading-6" style="color: var(--theme-muted-text-color);">
-                                    {{ collect((array) $log->metadata)->map(fn ($value, $key) => $key.': '.(is_array($value) ? implode(', ', array_map('strval', $value)) : (is_scalar($value) || $value === null ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))))->implode(' • ') ?: '—' }}
-                                </p>
+                                @php
+                                    $metadata = collect((array) $log->metadata)->except(['topup_allocations', 'actor_user_id']);
+                                    $actorUserId = (int) data_get($log->metadata, 'actor_user_id', 0);
+                                @endphp
+                                <div class="space-y-1 text-xs leading-6" style="color: var(--theme-muted-text-color);">
+                                    @if ($actorUserId > 0)
+                                        <p>{{ __('Team member #:id', ['id' => $actorUserId]) }}</p>
+                                    @endif
+                                    @if ($log->ai_model)
+                                        <p>{{ __('Model: :model', ['model' => $log->ai_model]) }}</p>
+                                    @endif
+                                    <p>{{ $metadata->map(fn ($value, $key) => $key.': '.(is_array($value) ? implode(', ', array_map('strval', $value)) : (is_scalar($value) || $value === null ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))))->implode(' • ') ?: '—' }}</p>
+                                </div>
                             </x-ui.table-cell>
                             <x-ui.table-cell>{{ $log->created_at?->format('Y-m-d H:i:s') }}</x-ui.table-cell>
                         </x-ui.table-row>
                     @empty
                         <x-ui.table-row>
                             <x-ui.table-cell colspan="6" class="py-10">
-                                <x-ui.empty icon="fa-solid fa-coins" :title="__('No credit usage logged yet.')" :description="__('AI Studio usage entries will appear here after credit-consuming actions run.')" />
+                                <x-ui.empty icon="fa-solid fa-coins" :title="__('No credit usage logged yet.')" :description="__('Run SEO, publishing, website builder, or AI Studio actions to see consumption here.')" />
                             </x-ui.table-cell>
                         </x-ui.table-row>
                     @endforelse

@@ -4,9 +4,10 @@
         : number_format((int) ($credits['remaining'] ?? 0));
     $usagePercent = min(100, max(0, (int) ($credits['usage_percent'] ?? 0)));
     $displayName = $user?->name ?: $user?->username ?: __('there');
-    $accessLabel = $user?->isInPlanTrial() ? __('Trial') : __('Live');
-    $accessDetail = $user?->isInPlanTrial()
-        ? __('Trial ends :date', ['date' => $user?->trialEndsAt()?->format('M j, Y') ?: __('soon')])
+    $billingAccount = $billingUser ?? $user;
+    $accessLabel = $billingAccount?->isInPlanTrial() ? __('Trial') : __('Live');
+    $accessDetail = $billingAccount?->isInPlanTrial()
+        ? __('Trial ends :date', ['date' => $billingAccount?->trialEndsAt()?->format('M j, Y') ?: __('soon')])
         : $planExpiryLabel;
 @endphp
 
@@ -77,7 +78,9 @@
                 >
                     <dt class="text-[11px] font-semibold uppercase tracking-[0.14em]" style="color: var(--theme-muted-text-color);">{{ __('Workspace') }}</dt>
                     <dd class="mt-1.5 text-base font-semibold tracking-[-0.02em]" style="color: var(--theme-success-color);">{{ __('Operational') }}</dd>
-                    <dd class="mt-0.5 text-xs leading-5" style="color: var(--theme-muted-text-color);">{{ __('Billing and limits are in sync') }}</dd>
+                    <dd class="mt-0.5 text-xs leading-5" style="color: var(--theme-muted-text-color);">
+                        {{ ! empty($usesWorkspaceBilling) ? __('Usage billed to workspace owner') : __('Billing and limits are in sync') }}
+                    </dd>
                 </div>
             </dl>
         </section>
@@ -139,6 +142,16 @@
                     <p class="mt-2 text-[11px] leading-5" style="color: var(--theme-muted-text-color);">
                         {{ __('Usage is tracked for reporting; your plan does not enforce a spending cap.') }}
                     </p>
+                    @if (! empty($usageBreakdown))
+                        <ul class="mt-3 space-y-1.5 border-t pt-3 text-[11px]" style="border-color: rgba(var(--theme-border-color-rgb), 0.45); color: var(--theme-muted-text-color);">
+                            @foreach ($usageBreakdown as $row)
+                                <li class="flex items-center justify-between gap-2">
+                                    <span class="truncate">{{ $row['label'] }}</span>
+                                    <span class="shrink-0 font-semibold tabular-nums" style="color: var(--theme-header-text-color);">{{ number_format((int) $row['total']) }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
                 @else
                     <div class="flex items-end justify-between gap-3">
                         <div>
