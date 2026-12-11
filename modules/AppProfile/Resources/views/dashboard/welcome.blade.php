@@ -159,10 +159,16 @@
             </div>
 
             @if (! empty($canViewPortalCredits) && ! empty($portalCreditsUrl))
-                <x-ui.button :href="$portalCreditsUrl" variant="outline" size="sm" class="mt-5 w-full justify-center" wire:navigate>
-                    <i class="fa-solid fa-chart-line"></i>
+                <a
+                    href="{{ $portalCreditsUrl }}"
+                    wire:navigate
+                    class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-80"
+                    style="color: var(--theme-accent);"
+                >
+                    <i class="fa-solid fa-chart-line text-[13px] opacity-80"></i>
                     {{ __('View credit activity') }}
-                </x-ui.button>
+                    <i class="fa-solid fa-arrow-right text-[10px] opacity-70"></i>
+                </a>
             @endif
         </aside>
     </div>
