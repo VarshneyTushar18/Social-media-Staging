@@ -18,7 +18,7 @@ THEME=guest/default npm run build
 php artisan view:clear
 php artisan config:cache
 php artisan route:cache
-php artisan view:cache
+php artisan view:cache   # omit if guest auth pages error after theme head changes; use view:clear only
 pm2 restart digierp-queue
 ```
 

@@ -9,6 +9,12 @@
     $siteFaviconType = site_favicon_type($siteFavicon);
     $siteTitle = trim((string) $gaOptions->get('website_title', ''));
     $siteTitle = $siteTitle !== '' ? $siteTitle : config('site.title', config('app.name', 'Laravel'));
+    $bunnyFontHref = theme_bunny_font_href('guest');
+    $cardRadius = theme_setting('card_radius', 'guest', 14);
+    $inputRadius = theme_setting('input_radius', 'guest', 10);
+    $buttonRadius = theme_setting('button_radius', 'guest', 12);
+    $pageMaxWidth = theme_setting('page_max_width', 'guest', '120rem');
+    $sectionSpacing = theme_setting('section_spacing', 'guest', '5rem');
 @endphp
 
 <title>
@@ -31,7 +37,6 @@
 <link rel="apple-touch-icon" href="{{ $siteFavicon }}">
 
 <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
-@php($bunnyFontHref = theme_bunny_font_href('guest'))
 @if ($bunnyFontHref)
     <link rel="preload" as="style" href="{{ $bunnyFontHref }}" fetchpriority="high">
     <link href="{{ $bunnyFontHref }}" rel="stylesheet">
@@ -41,13 +46,6 @@
 @include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/regular.css')])
 @include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/brands.css')])
 @include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/flags/flag-icon.css'), 'preload' => false])
-@php
-    $cardRadius = theme_setting('card_radius', 'guest', 14);
-    $inputRadius = theme_setting('input_radius', 'guest', 10);
-    $buttonRadius = theme_setting('button_radius', 'guest', 12);
-    $pageMaxWidth = theme_setting('page_max_width', 'guest', '120rem');
-    $sectionSpacing = theme_setting('section_spacing', 'guest', '5rem');
-@endphp
 <style>
     :root,
     html[data-theme-resolved='dark'] {
