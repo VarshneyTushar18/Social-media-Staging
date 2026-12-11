@@ -2510,10 +2510,10 @@ class PublishingCalendar extends Component
         if (! is_array($permissions) || $permissions === []) {
             $role = (string) ($member->pivot?->role ?? 'member');
             $permissions = match ($role) {
-                'owner' => ['team.manage', 'member.manage', 'post.approve', 'post.publish', 'chat.manage', 'chat.participate'],
-                'admin' => ['member.manage', 'post.approve', 'post.publish', 'chat.manage', 'chat.participate'],
-                'editor' => ['post.create', 'chat.participate'],
-                default => ['post.create', 'chat.participate'],
+                'owner' => ['team.manage', 'member.manage', 'post.approve', 'post.publish'],
+                'admin' => ['member.manage', 'post.approve', 'post.publish'],
+                'editor' => ['post.create'],
+                default => ['post.create'],
             };
         }
 

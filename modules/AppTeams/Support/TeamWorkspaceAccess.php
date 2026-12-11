@@ -433,18 +433,27 @@ class TeamWorkspaceAccess
         // to registry defaults. An explicit empty array means "all configurable
         // modules disabled" and must be preserved.
         if (! is_array($modules)) {
-            return collect(array_merge(
+            return self::normalizeModuleList(array_merge(
                 TeamPermissionRegistry::defaultEnabledModuleKeys(),
                 $alwaysEnabledModules
-            ))
-                ->unique()
-                ->values()
-                ->all();
+            ));
         }
 
-        return collect(array_merge($modules, $alwaysEnabledModules))
+        return self::normalizeModuleList(array_merge($modules, $alwaysEnabledModules));
+    }
+
+    /**
+     * @param  array<int, mixed>  $modules
+     * @return array<int, string>
+     */
+    public static function normalizeModuleList(array $modules): array
+    {
+        static $retired = ['chat'];
+
+        return collect($modules)
             ->filter()
             ->map(fn ($module) => (string) $module)
+            ->reject(fn (string $module) => in_array($module, $retired, true))
             ->unique()
             ->values()
             ->all();

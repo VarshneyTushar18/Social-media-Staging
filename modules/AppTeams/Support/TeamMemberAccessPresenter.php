@@ -69,10 +69,6 @@ class TeamMemberAccessPresenter
             $tags[] = __('CHANNELS: VIEW');
         }
 
-        if (in_array('chat.participate', $permissions, true)) {
-            $tags[] = __('PARTICIPATE IN CHAT');
-        }
-
         if (in_array('member.manage', $permissions, true)) {
             $tags[] = __('MANAGE MEMBERS AND ROLES');
         }

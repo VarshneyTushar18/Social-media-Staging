@@ -49,9 +49,7 @@ class OwnedTeamService
     {
         $enabledAgents = TeamAgentModuleCatalog::defaultEnabledAgentsForUser($user);
         $moduleAccess = TeamAgentModuleCatalog::moduleAccessForEnabledAgents($user, $enabledAgents);
-        $enabledModules = $moduleAccess['registry'];
-        $enabledModules[] = 'chat';
-        $enabledModules = array_values(array_unique($enabledModules));
+        $enabledModules = TeamWorkspaceAccess::normalizeModuleList($moduleAccess['registry']);
 
         $attributes = [
             'name' => trim($name),
@@ -156,7 +154,6 @@ class OwnedTeamService
                     'member.manage',
                     'post.approve',
                     'post.publish',
-                    'chat.manage',
                 ], JSON_UNESCAPED_UNICODE),
             ],
         ]);
