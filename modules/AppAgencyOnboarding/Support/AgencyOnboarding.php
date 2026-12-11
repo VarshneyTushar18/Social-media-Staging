@@ -4,6 +4,7 @@ namespace Modules\AppAgencyOnboarding\Support;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Modules\AdminPlans\Models\AdminPlan;
 use Modules\AdminUser\Models\User;
@@ -208,7 +209,6 @@ class AgencyOnboarding
             return;
         }
 
-        $allAgents = array_keys(AgentCatalog::all());
         $selected = $this->projectSelectedByUser($user);
 
         if ($selected !== null && ! $selected->isSetupComplete()) {
@@ -233,7 +233,7 @@ class AgencyOnboarding
             'industry' => 'other',
             'monthly_budget' => 'flexible',
             'brand_tone' => 'professional',
-            'enabled_agents' => $allAgents,
+            'enabled_agents' => AgentCatalog::liveKeys(),
             'active_agent' => 'social',
             'setup_completed_at' => now(),
         ]);
@@ -571,8 +571,10 @@ class AgencyOnboarding
             $project->save();
         }
 
-        $validKeys = array_keys(AgentCatalog::all());
-        $selected = array_values(array_unique(array_intersect($validated['selected_agents'], $validKeys)));
+        $selected = array_values(array_unique(array_intersect(
+            $validated['selected_agents'],
+            AgentCatalog::liveKeys(),
+        )));
 
         if ($selected === []) {
             throw new \InvalidArgumentException(__('Choose at least one agent.'));
@@ -804,9 +806,7 @@ class AgencyOnboarding
 
     public function maxSelectableAgents(User $user): int
     {
-        $catalogCount = count(AgentCatalog::all());
-
-        return max(1, $catalogCount);
+        return max(1, count(AgentCatalog::liveKeys()));
     }
 
     /**
@@ -816,7 +816,7 @@ class AgencyOnboarding
      */
     public function agentsSelectableForSetup(User $user): array
     {
-        return array_keys(AgentCatalog::all());
+        return AgentCatalog::liveKeys();
     }
 
     /**
@@ -824,7 +824,22 @@ class AgencyOnboarding
      */
     public function defaultSetupSelectedAgents(): array
     {
-        return array_keys(AgentCatalog::all());
+        return AgentCatalog::liveKeys();
+    }
+
+    public function shouldShowAgentNavItem(string $agentKey): bool
+    {
+        $user = auth()->user();
+
+        if ($user === null || ! $this->isComplete($user)) {
+            return false;
+        }
+
+        if (AgentCatalog::isPreview($agentKey)) {
+            return AgentCatalog::get($agentKey) !== null;
+        }
+
+        return in_array($agentKey, $this->enabledAgentsForProject($user), true);
     }
 
     /**
@@ -839,8 +854,9 @@ class AgencyOnboarding
         }
 
         $stored = array_values(array_filter((array) $project->enabled_agents));
+        $live = array_values(array_intersect($stored, AgentCatalog::liveKeys()));
 
-        return $stored !== [] ? array_values(array_intersect($stored, $defaults)) : $defaults;
+        return $live !== [] ? array_values(array_intersect($live, $defaults)) : $defaults;
     }
 
     /**
@@ -860,7 +876,7 @@ class AgencyOnboarding
             return ['social'];
         }
 
-        $validKeys = array_keys(AgentCatalog::all());
+        $validKeys = AgentCatalog::liveKeys();
         $enabled = array_values(array_unique(array_intersect(
             array_values(array_filter((array) $project->enabled_agents)),
             $validKeys,
@@ -973,6 +989,10 @@ class AgencyOnboarding
             return false;
         }
 
+        if (AgentCatalog::isPreview($agentKey)) {
+            return false;
+        }
+
         if (! $user->hasActivePlan() && ! $user->isSuperAdmin()) {
             return false;
         }
@@ -987,7 +1007,10 @@ class AgencyOnboarding
         }
 
         $active = (string) ($project->active_agent ?: 'social');
-        $enabled = array_values(array_filter((array) $project->enabled_agents));
+        $enabled = array_values(array_intersect(
+            array_values(array_filter((array) $project->enabled_agents)),
+            AgentCatalog::liveKeys(),
+        ));
 
         if ($enabled !== [] && ! in_array($active, $enabled, true)) {
             $active = (string) $enabled[0];
@@ -1171,6 +1194,61 @@ class AgencyOnboarding
         ];
     }
 
+    /**
+     * @return array{
+     *     current_key: string,
+     *     current: array<string, mixed>,
+     *     agents: \Illuminate\Support\Collection<int, array<string, mixed>>
+     * }|null
+     */
+    public function headerAgentSwitcherContext(?User $user = null): ?array
+    {
+        $user ??= auth()->user();
+
+        if ($user === null || ! $this->isComplete($user) || $this->isMainHubRequest()) {
+            return null;
+        }
+
+        $currentKey = $this->currentAgentContext($user);
+
+        if ($currentKey === 'main' || ! AgentCatalog::isLive($currentKey)) {
+            return null;
+        }
+
+        $agents = collect($this->enabledAgentsForProject($user))
+            ->filter(fn (string $key): bool => AgentCatalog::isLive($key))
+            ->map(function (string $key): ?array {
+                $agent = AgentCatalog::get($key);
+
+                if ($agent === null || ! Route::has(AgentCatalog::primaryRoute($key))) {
+                    return null;
+                }
+
+                return array_merge($agent, [
+                    'key' => $key,
+                    'route_name' => AgentCatalog::primaryRoute($key),
+                ]);
+            })
+            ->filter()
+            ->values();
+
+        if ($agents->count() <= 1) {
+            return null;
+        }
+
+        $current = AgentCatalog::get($currentKey);
+
+        if ($current === null) {
+            return null;
+        }
+
+        return [
+            'current_key' => $currentKey,
+            'current' => $current,
+            'agents' => $agents,
+        ];
+    }
+
     public function beginAdditionalProject(User $user): void
     {
         $this->clearOnboardingProjectSession();
@@ -1194,7 +1272,7 @@ class AgencyOnboarding
     public function finalizeAdditionalProject(User $user, AgencyProject $project, ?array $selectedAgents = null): AgencyProject
     {
         $template = $this->latestCompletedProject($user);
-        $validKeys = array_keys(AgentCatalog::all());
+        $validKeys = AgentCatalog::liveKeys();
 
         if (is_array($selectedAgents) && $selectedAgents !== []) {
             $selected = array_values(array_unique(array_intersect($selectedAgents, $validKeys)));
@@ -1214,7 +1292,7 @@ class AgencyOnboarding
         }
 
         if ($selected === []) {
-            $selected = array_slice($validKeys, 0, 1);
+            $selected = ['social'];
         }
 
         $activeAgent = in_array('social', $selected, true) ? 'social' : (string) $selected[0];
@@ -1287,6 +1365,10 @@ class AgencyOnboarding
 
         if (! request()->routeIs('portal.*', 'dashboard', 'dashboard.*')) {
             return true;
+        }
+
+        if ($sectionKey === 'agent-coming-soon') {
+            return $this->isMainHubRequest();
         }
 
         if ($sectionKey === 'workspace') {

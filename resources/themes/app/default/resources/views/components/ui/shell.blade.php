@@ -78,10 +78,12 @@
         ? route('portal.dashboard')
         : route('dashboard');
     $agencyProjectContext = null;
+    $agencyAgentSwitcherContext = null;
 
     if ($shellArea === 'user' && auth()->check() && ! $onAgencyOnboarding && class_exists(\Modules\AppAgencyOnboarding\Support\AgencyOnboarding::class)) {
-        $agencyProjectContext = app(\Modules\AppAgencyOnboarding\Support\AgencyOnboarding::class)
-            ->sidebarProjectContext(auth()->user());
+        $onboardingShell = app(\Modules\AppAgencyOnboarding\Support\AgencyOnboarding::class);
+        $agencyProjectContext = $onboardingShell->sidebarProjectContext(auth()->user());
+        $agencyAgentSwitcherContext = $onboardingShell->headerAgentSwitcherContext(auth()->user());
     }
 
     $impersonatorId = session('impersonator_id');
@@ -828,7 +830,7 @@
             @unless ($hideSidebar)
             <x-layout.sidebar :sections="$sidebarSections" :home-href="$sidebarHomeRoute">
                 <x-slot:footer>
-                    <div class="space-y-3">
+                    <div class="space-y-2">
                         @if ($shellArea === 'user' && auth()->check() && view()->exists('appprofile::partials.sidebar-plan-credits'))
                             @include('appprofile::partials.sidebar-plan-credits')
                         @endif
@@ -838,7 +840,7 @@
                                 :href="$dashboardSwitch['route']"
                                 variant="outline"
                                 wire:navigate
-                                x-bind:class="sidebarContentVisible ? 'w-full justify-center' : 'h-10 w-10 justify-center px-0'"
+                                x-bind:class="sidebarContentVisible ? 'h-9 w-full justify-center !text-xs' : 'h-10 w-10 justify-center px-0'"
                                 title="{{ __($dashboardSwitch['label']) }}"
                             >
                                 <i class="fa-solid fa-arrow-right-arrow-left"></i>
@@ -887,6 +889,7 @@
                         :header-items-end="$headerItemsEnd"
                         :boxed-layout="$isBoxedLayout"
                         :agency-project-context="$agencyProjectContext"
+                        :agency-agent-switcher-context="$agencyAgentSwitcherContext"
                     >
                         <x-slot:start>
                             @unless ($hideSidebar)

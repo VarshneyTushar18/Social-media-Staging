@@ -70,7 +70,7 @@
                             $linkClass .= $isDisabled ? ' cursor-default opacity-60' : '';
                             $linkClass .= $isActive ? ' '.$agentActivePillClass.' font-semibold' : ' '.$agentInactiveRowClass;
                             $iconWrapStyle = $isActive
-                                ? 'background-color: rgba(255,255,255,0.14); color: #fff;'
+                                ? 'background-color: rgba(127,127,127,0.16); color: currentColor;'
                                 : 'background-color: rgba(var(--theme-border-color-rgb), 0.08); color: var(--theme-sidebar-text-color);';
                         @endphp
 
@@ -153,6 +153,8 @@
                         $icon = str_starts_with($iconKey, 'fa-')
                             ? $iconKey
                             : ($icons[$iconKey] ?? $icons['dashboard']);
+                        $agentAccent = filled($item['agent_color'] ?? '') ? (string) $item['agent_color'] : null;
+                        $agentShort = filled($item['agent_short'] ?? '') ? (string) $item['agent_short'] : null;
                     @endphp
 
                     @if ($hasChildren && $isAgentItem)
@@ -169,14 +171,20 @@
                                         : 'h-10 rounded-xl pl-[7px] pr-0 {{ $agentParentLeafActive ? '' : 'text-slate-600 dark:text-slate-300' }}'"
                                     title="{{ __($item['label']) }}"
                                 >
-                                    <span class="absolute left-[7px] top-1/2 inline-flex h-[1.875rem] w-[1.875rem] -translate-y-1/2 items-center justify-center rounded-lg border border-transparent transition-colors duration-100"
-                                        @if ($agentParentIconAccent)
-                                            style="background-color: rgba(255,255,255,0.14); color: #fff;"
+                                    <span class="absolute left-[7px] top-1/2 inline-flex h-[1.875rem] w-[1.875rem] -translate-y-1/2 items-center justify-center rounded-lg border border-transparent text-[10px] font-bold transition-colors duration-100"
+                                        @if ($agentParentIconAccent && $agentAccent)
+                                            style="background: {{ $agentAccent }}; color: #fff;"
+                                        @elseif ($agentParentIconAccent)
+                                            style="background-color: rgba(127,127,127,0.16); color: currentColor;"
                                         @endif
                                         @class([
-                                            'dark:bg-[color:rgba(var(--theme-accent-rgb),0.12)] dark:text-[var(--theme-accent)]' => $agentParentIconAccent,
+                                            'text-inherit' => $agentParentIconAccent && ! $agentAccent,
                                         ])>
-                                        <i class="{{ $icon }} fa-fw text-[16px] leading-none"></i>
+                                        @if ($agentAccent && $agentShort && ($isCurrent || $agentParentIconAccent))
+                                            {{ $agentShort }}
+                                        @else
+                                            <i class="{{ $icon }} fa-fw text-[16px] leading-none"></i>
+                                        @endif
                                     </span>
                                     <span class="min-w-0 truncate text-[13.5px] {{ $agentParentLeafActive ? 'font-semibold' : $agentParentLabelClass }} tracking-[0.005em]"
                                         x-cloak
@@ -278,39 +286,54 @@
                         <a
                             href="{{ $isDisabled ? '#' : ($item['route'] ?? '#') }}"
                             @if (! $isDisabled && ! empty($item['route'])) wire:navigate @endif
-                            class="group relative flex items-center transition-colors duration-150 {{ $isDisabled ? 'cursor-default opacity-60' : '' }} {{ $agentLeafActive ? $agentActivePillClass : '' }}"
+                            class="group relative flex min-w-0 items-center gap-1 transition-colors duration-150 {{ $isDisabled ? 'cursor-default' : '' }} {{ $agentLeafActive ? $agentActivePillClass : '' }}"
                             x-bind:class="sidebarContentVisible
-                                ? '{{ $isCurrent && ! $isAgentItem ? 'h-10 rounded-xl pl-[45px] pr-3 text-slate-950 dark:text-white' : 'h-10 rounded-[0.7rem] pl-[45px] pr-3' }} {{ $agentLeafActive ? 'font-semibold' : ($isCurrent ? ($isAgentItem ? '' : '') : $agentInactiveRowClass) }}'
+                                ? '{{ $isCurrent && ! $isAgentItem ? 'h-10 rounded-xl pl-[45px] pr-2 text-slate-950 dark:text-white' : 'h-10 rounded-[0.7rem] pl-[45px] pr-2' }} {{ $agentLeafActive ? 'font-semibold' : ($isCurrent ? ($isAgentItem ? '' : '') : $agentInactiveRowClass) }}'
                                 : '{{ $isCurrent ? 'h-10 rounded-none bg-transparent pl-[7px] pr-0 '.($isAgentItem ? 'text-slate-600 dark:text-slate-300' : 'text-slate-950 shadow-none ring-0 dark:text-white') : 'h-10 rounded-none bg-transparent pl-[7px] pr-0 text-slate-600 shadow-none ring-0 dark:text-slate-300' }}'"
-                            title="{{ __($item['label']) }}"
+                            title="{{ trim(__($item['label']).(! empty($item['suffix']) ? ' · '.$item['suffix'] : '')) }}"
                         >
                                 <span class="absolute left-[7px] top-1/2 inline-flex h-[1.875rem] w-[1.875rem] -translate-y-1/2 items-center justify-center rounded-lg border border-transparent transition-colors duration-100"
                                     x-bind:class="sidebarContentVisible
                                     ? '{{ $agentLeafActive ? '' : ($isCurrent ? 'shadow-[0_10px_18px_-16px_rgba(var(--theme-accent-rgb),0.32)]' : 'bg-transparent text-slate-500 group-hover:border-[color:rgba(var(--theme-accent-rgb),0.16)] group-hover:bg-[color:rgba(var(--theme-accent-rgb),0.12)] group-hover:text-[var(--theme-accent)] dark:text-slate-300 dark:group-hover:border-[color:rgba(var(--theme-accent-rgb),0.22)] dark:group-hover:bg-[color:rgba(var(--theme-accent-rgb),0.16)] dark:group-hover:text-[var(--theme-accent)]') }}'
                                     : '{{ $isCurrent ? 'bg-[var(--theme-accent)] text-white shadow-[0_10px_18px_-14px_rgba(var(--theme-accent-rgb),0.65)] dark:bg-[var(--theme-accent)] dark:text-white' : 'bg-transparent text-slate-600 group-hover:text-slate-900 dark:text-slate-200 dark:group-hover:text-white' }}'"
-                                @if ($agentLeafActive)
-                                    style="background-color: rgba(255,255,255,0.14); color: #fff;"
+                                @if ($agentLeafActive && $agentAccent)
+                                    style="background: {{ $agentAccent }}; color: #fff;"
+                                @elseif ($agentLeafActive)
+                                    style="background-color: rgba(127,127,127,0.16); color: currentColor;"
                                 @elseif ($isCurrent && ! $isAgentItem)
                                     x-bind:style="sidebarContentVisible ? 'border-color: rgba(var(--theme-accent-rgb), 0.16); background-color: rgba(var(--theme-accent-rgb), 0.12); color: var(--theme-accent);' : ''"
                                 @endif
                                 @class([
-                                    'dark:bg-[color:rgba(var(--theme-accent-rgb),0.12)] dark:text-[var(--theme-accent)]' => $agentLeafActive,
+                                    'text-inherit' => $agentLeafActive && ! $agentAccent,
+                                    'text-[10px] font-bold' => $agentLeafActive && $agentAccent && $agentShort,
                                 ])>
-                                <i class="{{ $icon }} fa-fw text-[16px] leading-none"></i>
+                                @if ($agentLeafActive && $agentAccent && $agentShort)
+                                    {{ $agentShort }}
+                                @else
+                                    <i class="{{ $icon }} fa-fw text-[16px] leading-none"></i>
+                                @endif
                             </span>
-                            <span class="min-w-0 flex-1 truncate text-[13.5px] tracking-[0.005em] {{ $agentLeafActive || ($isCurrent && $isAgentItem) ? 'font-semibold' : 'font-medium' }} {{ $isCurrent && ! $isAgentItem ? 'text-slate-950 dark:text-white' : '' }}"
+                            <span class="min-w-0 flex-1 truncate text-[13.5px] tracking-[0.005em] {{ $isDisabled ? 'text-slate-500 dark:text-slate-400' : '' }} {{ $agentLeafActive || ($isCurrent && $isAgentItem) ? 'font-semibold' : 'font-medium' }} {{ $isCurrent && ! $isAgentItem ? 'text-slate-950 dark:text-white' : '' }}"
                                 x-cloak
                                 x-show="sidebarContentVisible"
                                 x-transition:enter="transition ease-out duration-140"
                                 x-transition:enter-start="opacity-0 -translate-x-1.5"
                                 x-transition:enter-end="opacity-100 translate-x-0">{{ __($item['label']) }}</span>
                             @if (! empty($item['suffix']))
-                                <span class="text-[12px] text-slate-400 group-hover:text-slate-500"
+                                <span
+                                    @class([
+                                        'ml-auto shrink-0 whitespace-nowrap rounded-md border px-1.5 py-px text-[9px] font-semibold uppercase leading-none tracking-[0.12em]' => $isDisabled,
+                                        'text-[12px] text-slate-400 group-hover:text-slate-500' => ! $isDisabled,
+                                    ])
+                                    @if ($isDisabled)
+                                        style="border-color: color-mix(in srgb, var(--theme-border-color) 78%, transparent 22%); background: color-mix(in srgb, var(--theme-muted-text-color) 10%, var(--theme-sidebar-bg) 90%); color: var(--theme-muted-text-color);"
+                                    @endif
                                     x-cloak
                                     x-show="sidebarContentVisible"
                                     x-transition:enter="transition ease-out duration-120"
                                     x-transition:enter-start="opacity-0"
-                                    x-transition:enter-end="opacity-100">{{ $item['suffix'] }}</span>
+                                    x-transition:enter-end="opacity-100"
+                                >{{ $item['suffix'] }}</span>
                             @endif
                         </a>
                     @endif

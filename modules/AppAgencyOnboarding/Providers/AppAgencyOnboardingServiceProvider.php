@@ -4,6 +4,7 @@ namespace Modules\AppAgencyOnboarding\Providers;
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Modules\AppAgencyOnboarding\Http\Middleware\RedirectPreviewAgentRoutes;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 
@@ -17,14 +18,21 @@ class AppAgencyOnboardingServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Route::aliasMiddleware('portal.agent.preview', RedirectPreviewAgentRoutes::class);
+
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadRoutesFrom(__DIR__.'/../Routes/web.php');
         $this->loadViewsFrom(__DIR__.'/../Resources/views', 'appagencyonboarding');
 
-        register_user_sidebar_section('agents', __('Agents'), 8);
+        register_user_sidebar_section('agents', __('Tools'), 8);
+        register_user_sidebar_section('agent-coming-soon', __('Coming soon'), 9);
 
         foreach ($this->enabledAgentSidebarItems() as $item) {
             register_user_sidebar_item('agents', $item);
+        }
+
+        foreach ($this->previewAgentSidebarItems() as $item) {
+            register_user_sidebar_item('agent-coming-soon', $item);
         }
 
         $this->registerPlanPermissions();
@@ -60,9 +68,9 @@ class AppAgencyOnboardingServiceProvider extends ServiceProvider
                     default => 'fa-solid fa-robot',
                 },
                 'order' => match ($key) {
-                    'seo' => 20,
-                    'email' => 30,
-                    'website' => 40,
+                    'website' => 20,
+                    'seo' => 30,
+                    'email' => 40,
                     default => 50,
                 },
                 'visible' => fn () => $this->projectHasAgent($key),
@@ -81,6 +89,42 @@ class AppAgencyOnboardingServiceProvider extends ServiceProvider
                         'visible' => fn () => app(AgencyOnboarding::class)->currentAgentContext() === $key,
                     ],
                 ],
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function previewAgentSidebarItems(): array
+    {
+        $onboarding = app(AgencyOnboarding::class);
+        $items = [];
+
+        foreach (AgentCatalog::previewKeys() as $key) {
+            $agent = AgentCatalog::get($key);
+
+            if ($agent === null) {
+                continue;
+            }
+
+            $items[] = [
+                'key' => 'agent.preview.'.$key,
+                'agent_key' => $key,
+                'label' => (string) $agent['label'],
+                'icon' => match ($key) {
+                    'email' => 'fa-solid fa-envelope',
+                    'seo' => 'fa-solid fa-magnifying-glass-chart',
+                    'website' => 'fa-solid fa-globe',
+                    default => 'fa-solid fa-robot',
+                },
+                'order' => match ($key) {
+                    'email' => 40,
+                    default => 50,
+                },
+                'visible' => fn (): bool => $onboarding->shouldShowAgentNavItem($key),
             ];
         }
 
