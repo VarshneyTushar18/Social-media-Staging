@@ -29,29 +29,12 @@
         ] : null,
     ];
 @endphp
-<div class="space-y-6 px-4 pb-6 pt-4 sm:px-5 xl:px-6">
-    <section class="overflow-hidden rounded-[1.6rem] border px-5 py-5 sm:px-6 xl:px-7" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background:
-        radial-gradient(circle at top right, rgba(59,130,246,0.10), transparent 32%),
-        radial-gradient(circle at left center, rgba(16,185,129,0.08), transparent 26%),
-        color-mix(in srgb, var(--theme-surface-overlay) 96%, transparent);">
-        <div class="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-            <div class="max-w-3xl">
-                <div class="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em]" style="border-color: rgba(var(--theme-border-color-rgb), 0.6); color: var(--theme-muted-text-color); background-color: color-mix(in srgb, var(--theme-surface-base) 72%, transparent);">
-                    <span class="inline-flex h-2 w-2 rounded-full" style="background-color: var(--theme-accent);"></span>
-                    {{ __('Team workspace') }}
-                </div>
-                <h1 class="mt-4 text-[1.9rem] font-semibold tracking-[-0.05em] sm:text-[2.2rem]" style="color: var(--theme-header-text-color);">{{ __('Teams') }}</h1>
-                <p class="mt-3 max-w-2xl text-sm leading-7 sm:text-[0.98rem]" style="color: var(--theme-muted-text-color);">
-                    @if ($team)
-                        {{ __('Managing :team — roles, invites, approvals, and collaboration for this workspace.', ['team' => $team->name]) }}
-                    @else
-                        {{ __('Create your own team if your plan allows it, or ask an owner to add you from their team.') }}
-                    @endif
-                </p>
-            </div>
-
-            <div class="flex w-full flex-col items-stretch gap-3 xl:max-w-xl xl:items-end">
-                <div class="flex flex-wrap gap-2 xl:justify-end">
+<div class="space-y-3 px-3 pb-4 pt-2 sm:px-4 xl:px-5">
+    <header class="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 class="truncate text-base font-semibold tracking-[-0.03em] sm:text-lg" style="color: var(--theme-header-text-color);">
+            {{ __('Teams for :project', ['project' => $activeProjectName ?? __('your workspace')]) }}
+        </h1>
+        <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
                     @if ($canCreateOwnedTeam ?? false)
                         <x-ui.modal
                             width="md"
@@ -172,18 +155,16 @@
                         </x-slot:footer>
                     </x-ui.modal>
                     @endif
-                </div>
-            </div>
         </div>
-    </section>
+    </header>
 
     @if ($errorMessage)
         <x-ui.alert inline variant="danger" :description="$errorMessage" />
     @endif
 
-    @include('appteams::partials.teams-directory')
-
     @if (! $team)
+        @include('appteams::partials.teams-directory')
+
         <section class="grid gap-4 {{ ($canCreateOwnedTeam ?? false) ? 'xl:grid-cols-2' : 'xl:grid-cols-1' }}">
             @if ($canCreateOwnedTeam ?? false)
                 <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
@@ -220,6 +201,10 @@
         </section>
     @else
         @php($isMemberLayout = ! in_array((string) $currentUserTeamRole, ['owner', 'admin'], true))
+        @php($teamsDirectoryTabsAttached = ! $isMemberLayout)
+
+        @include('appteams::partials.teams-directory')
+
         @if (! $isMemberLayout)
         <div
             wire:key="teams-owner-tabs-{{ (int) ($team?->id ?? 0) }}"
@@ -307,18 +292,18 @@
                     }
                 }
             }"
-            class="space-y-4"
+            class="space-y-3"
         >
-            <div class="flex flex-wrap gap-2">
-                <button type="button" x-on:click="setTeamsTab('overview')" class="rounded-full border px-4 py-2 text-sm font-semibold transition" :style="teamsTab === 'overview' ? 'border-color: rgba(59,130,246,0.28); background-color: rgba(59,130,246,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Overview') }}</button>
-                <button type="button" x-on:click="setTeamsTab('members')" class="rounded-full border px-4 py-2 text-sm font-semibold transition" :style="teamsTab === 'members' ? 'border-color: rgba(59,130,246,0.28); background-color: rgba(59,130,246,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Members') }}</button>
+            <div class="-mt-px flex flex-wrap gap-1.5 rounded-b-xl border border-t-0 px-3 py-2 sm:gap-2 sm:px-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
+                <button type="button" x-on:click="setTeamsTab('overview')" class="rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm" :style="teamsTab === 'overview' ? 'border-color: rgba(59,130,246,0.28); background-color: rgba(59,130,246,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Overview') }}</button>
+                <button type="button" x-on:click="setTeamsTab('members')" class="rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm" :style="teamsTab === 'members' ? 'border-color: rgba(59,130,246,0.28); background-color: rgba(59,130,246,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Members') }}</button>
                 @if ($chatEnabled)
-                    <button type="button" x-on:click="setTeamsTab('chat')" class="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition" :style="teamsTab === 'chat' ? 'border-color: rgba(16,185,129,0.28); background-color: rgba(16,185,129,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">
+                    <button type="button" x-on:click="setTeamsTab('chat')" class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm" :style="teamsTab === 'chat' ? 'border-color: rgba(16,185,129,0.28); background-color: rgba(16,185,129,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">
                         <span>{{ __('Chat') }}</span>
                         <span x-cloak x-show="unreadChatCount > 0" x-text="unreadChatCount > 99 ? '99+' : unreadChatCount" class="inline-flex min-w-[1.2rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none" style="background-color: rgba(225,29,72,0.14); color: rgb(225,29,72);"></span>
                     </button>
                 @endif
-                <button type="button" x-on:click="setTeamsTab('approvals')" class="rounded-full border px-4 py-2 text-sm font-semibold transition" :style="teamsTab === 'approvals' ? 'border-color: rgba(245,158,11,0.28); background-color: rgba(245,158,11,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Approvals') }}</button>
+                <button type="button" x-on:click="setTeamsTab('approvals')" class="rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm" :style="teamsTab === 'approvals' ? 'border-color: rgba(245,158,11,0.28); background-color: rgba(245,158,11,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Approvals') }}</button>
             </div>
 
         <div class="grid gap-4" style="grid-template-columns: minmax(0, 1fr);">
