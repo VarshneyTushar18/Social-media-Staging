@@ -235,6 +235,7 @@
     }
 
     html {
+        --app-shell-header-height: 79px;
         scrollbar-width: thin;
         scrollbar-color: rgba(var(--theme-border-color-rgb), 0.9) color-mix(in srgb, var(--theme-surface-soft) 88%, transparent);
     }

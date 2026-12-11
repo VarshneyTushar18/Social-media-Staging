@@ -27,7 +27,7 @@ final class SeoAuditLimitGuard
             throw new RuntimeException(__('Workspace owner not found.'));
         }
 
-        $limit = (int) $owner->planLimit('seo_audits_per_month', -1);
+        $limit = SeoPlanLimits::auditsPerMonth($owner);
         if ($limit === -1) {
             return;
         }
@@ -44,7 +44,7 @@ final class SeoAuditLimitGuard
             throw new RuntimeException(__('Workspace owner not found.'));
         }
 
-        $limit = (int) $owner->planLimit('seo_ai_runs_per_month', -1);
+        $limit = SeoPlanLimits::aiRunsPerMonth($owner);
         if ($limit === -1) {
             return;
         }

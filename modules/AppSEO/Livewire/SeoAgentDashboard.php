@@ -11,6 +11,7 @@ use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 use Modules\AppSEO\Support\SeoAiBilling;
 use Modules\AppSEO\Support\SeoAuditLimitGuard;
+use Modules\AppSEO\Support\SeoPlanLimits;
 use Modules\AppSEO\Support\SeoWorkspaceOwner;
 use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
 use Modules\AppWebsiteBuilder\Support\WebsiteAuditRunner;
@@ -72,6 +73,7 @@ class SeoAgentDashboard extends Component
             'agent' => AgentCatalog::get('seo') ?? [],
             'auditHistory' => WebsiteOverviewMetrics::recentAuditHistory($user),
             'aiCost' => $owner ? $billing->costPreview($owner) : 0,
+            'aiCostLabel' => $owner ? $this->aiCostLabel($billing->costPreview($owner)) : __('0 credits'),
             'aiRunsRemaining' => $this->aiRunsRemainingLabel($owner),
             'nonAiRemaining' => $this->nonAiRemainingLabel($owner),
         ])->layout(theme_view('layouts.app', 'app'), [
@@ -86,7 +88,7 @@ class SeoAgentDashboard extends Component
         if (! $owner) {
             return null;
         }
-        $limit = (int) $owner->planLimit('seo_ai_runs_per_month', -1);
+        $limit = SeoPlanLimits::aiRunsPerMonth($owner);
         if ($limit === -1) {
             return __('Unlimited AI runs');
         }
@@ -100,13 +102,22 @@ class SeoAgentDashboard extends Component
         if (! $owner) {
             return null;
         }
-        $limit = (int) $owner->planLimit('seo_audits_per_month', -1);
+        $limit = SeoPlanLimits::auditsPerMonth($owner);
         if ($limit === -1) {
             return null;
         }
         $used = SeoAuditLimitGuard::nonAiAuditCountThisCalendarMonth($owner);
 
         return __(':left non-AI audits left this month', ['left' => max(0, $limit - $used)]);
+    }
+
+    protected function aiCostLabel(int $cost): string
+    {
+        if ($cost === 1) {
+            return __('1 credit');
+        }
+
+        return __(':count credits', ['count' => $cost]);
     }
 
     protected function guardAgent(): void

@@ -84,17 +84,6 @@ class AppSEOServiceProvider extends ServiceProvider
                 && in_array('seo', app(AgencyOnboarding::class)->enabledAgentsForProject(auth()->user()), true),
         ]);
 
-        register_user_sidebar_item('workspace', [
-            'label' => __('Keywords'),
-            'key' => 'seo.workspace.keywords',
-            'route_name' => 'portal.agents.seo.keywords',
-            'active_when' => ['portal.agents.seo.keywords'],
-            'icon' => 'fa-solid fa-key',
-            'order' => 10,
-            'agent_contexts' => ['seo'],
-            'visible' => fn (): bool => AgentCatalog::isLive('seo')
-                && in_array('seo', app(AgencyOnboarding::class)->enabledAgentsForProject(auth()->user()), true),
-        ]);
     }
 
     /**

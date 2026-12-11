@@ -1,13 +1,15 @@
-<div class="space-y-6">
+<div class="space-y-6 min-w-0">
     @php
         $projectName = $project?->name ?? __('Project');
     @endphp
 
-    <x-ui.sub-header
-        :eyebrow="$projectName.' / '.__('SEO')"
-        :title="__('SEO health check')"
-        :description="__('Technical signals plus AI interpretation. Cached public fetches are free.')"
-    />
+    <div class="min-w-0 scroll-mt-[calc(var(--app-shell-header-height,79px)+0.75rem)] pt-2 sm:pt-3">
+        <x-ui.sub-header
+            :eyebrow="$projectName.' / '.__('SEO')"
+            :title="__('SEO health check')"
+            :description="__('Technical signals plus AI interpretation. Cached public fetches are free.')"
+        />
+    </div>
 
     @if (session('success'))
         <x-ui.alert variant="success" :description="session('success')" inline />
@@ -16,7 +18,7 @@
     <x-ui.card class="p-6 sm:p-8 space-y-4">
         <x-ui.input wire:model="auditUrl" :label="__('Website URL')" placeholder="https://example.com" />
         <p class="text-sm" style="color: var(--theme-muted-text-color);">
-            {{ __('AI cost: :credits credits per successful run.', ['credits' => $aiCost]) }}
+            {{ __('AI cost: :credits per successful run.', ['credits' => $aiCostLabel]) }}
             @if ($aiRunsRemaining)
                 · {{ $aiRunsRemaining }}
             @endif
