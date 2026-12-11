@@ -24,6 +24,21 @@ if (area === 'app' && name === 'default') {
 }
 
 export default defineConfig({
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks(id) {
+                    if (id.includes('node_modules/highcharts')) {
+                        return 'highcharts';
+                    }
+
+                    if (id.includes('image-editor')) {
+                        return 'image-editor';
+                    }
+                },
+            },
+        },
+    },
     plugins: [
         tailwindcss(),
         laravel({

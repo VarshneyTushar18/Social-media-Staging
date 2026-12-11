@@ -34,8 +34,12 @@
     <link rel="apple-touch-icon" href="{{ $siteFavicon }}">
 @endif
 
-<link rel="preconnect" href="https://fonts.bunny.net">
-<link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800|instrument-sans:400,500,600,700|plus-jakarta-sans:400,500,600,700,800|manrope:400,500,600,700,800|outfit:400,500,600,700,800|sora:400,500,600,700,800|space-grotesk:400,500,600,700|public-sans:400,500,600,700,800|ibm-plex-sans:400,500,600,700|dm-sans:400,500,600,700,800" rel="stylesheet" />
+<link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+@php($bunnyFontHref = theme_bunny_font_href('app'))
+@if ($bunnyFontHref)
+    <link rel="preload" as="style" href="{{ $bunnyFontHref }}" fetchpriority="high">
+    <link href="{{ $bunnyFontHref }}" rel="stylesheet">
+@endif
 @php
     $cardRadius = theme_setting('card_radius', 'app', 14);
     $inputRadius = theme_setting('input_radius', 'app', 10);
@@ -361,65 +365,11 @@
 @if (filled(theme_setting('custom_js', 'app')))
     <script>{!! theme_setting('custom_js', 'app') !!}</script>
 @endif
-<link rel="stylesheet" href="{{ theme_shared_asset('plugins/fontawesome/css/fontawesome.css') }}">
-<link rel="stylesheet" href="{{ theme_shared_asset('plugins/fontawesome/css/solid.css') }}">
-<link rel="stylesheet" href="{{ theme_shared_asset('plugins/fontawesome/css/regular.css') }}">
-<link rel="stylesheet" href="{{ theme_shared_asset('plugins/fontawesome/css/brands.css') }}">
-<link rel="stylesheet" href="{{ theme_shared_asset('plugins/flags/flag-icon.css') }}">
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/fontawesome.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/solid.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/regular.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/brands.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/flags/flag-icon.css'), 'preload' => false])
 @livewireStyles
-<script src="{{ theme_shared_asset('plugins/highcharts/highcharts.js') }}"></script>
-<script>
-    (() => {
-        if (window.StackpostsHighcharts || !window.Highcharts) {
-            return;
-        }
 
-        const cssVar = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-
-        window.StackpostsHighcharts = {
-            lib: window.Highcharts,
-            render: (elOrId, options = {}) => {
-                const element = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
-
-                if (!element) {
-                    return null;
-                }
-
-                return window.Highcharts.chart(element, window.Highcharts.merge({
-                    chart: {
-                        backgroundColor: 'transparent',
-                        style: {
-                            fontFamily: cssVar('--theme-font-sans', 'Inter, sans-serif'),
-                        },
-                    },
-                    title: { text: null },
-                    credits: { enabled: false },
-                    xAxis: {
-                        labels: {
-                            style: {
-                                color: cssVar('--theme-muted-text-color', '#64748b'),
-                            },
-                        },
-                    },
-                    yAxis: {
-                        title: { text: null },
-                        labels: {
-                            style: {
-                                color: cssVar('--theme-muted-text-color', '#64748b'),
-                            },
-                        },
-                    },
-                    legend: {
-                        itemStyle: {
-                            color: cssVar('--theme-header-text-color', '#0f172a'),
-                        },
-                    },
-                }, options));
-            },
-        };
-
-        window.dispatchEvent(new CustomEvent('stackposts:highcharts-ready'));
-    })();
-</script>
-
-{!! theme_vite('app', ['assets/js/app.js', 'resources/themes/shared/js/highcharts.js', 'resources/themes/shared/js/image-editor.js']) !!}
+{!! theme_vite('app', theme_vite_entry_points('app')) !!}
