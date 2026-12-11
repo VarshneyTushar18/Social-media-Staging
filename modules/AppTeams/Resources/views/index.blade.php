@@ -201,9 +201,6 @@
         </section>
     @else
         @php($isMemberLayout = ! in_array((string) $currentUserTeamRole, ['owner', 'admin'], true))
-        @php($teamsDirectoryTabsAttached = ! $isMemberLayout)
-
-        @include('appteams::partials.teams-directory')
 
         @if (! $isMemberLayout)
         <div
@@ -294,7 +291,14 @@
             }"
             class="space-y-3"
         >
-            <div class="-mt-px flex flex-wrap gap-1.5 rounded-b-xl border border-t-0 px-3 py-2 sm:gap-2 sm:px-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
+            <div
+                class="overflow-visible rounded-xl border"
+                style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);"
+            >
+                @php($teamsDirectoryEmbedded = true)
+                @include('appteams::partials.teams-directory')
+
+                <div class="flex flex-wrap gap-1.5 border-t px-3 py-2.5 sm:gap-2 sm:px-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
                 <button type="button" x-on:click="setTeamsTab('overview')" class="rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm" :style="teamsTab === 'overview' ? 'border-color: rgba(59,130,246,0.28); background-color: rgba(59,130,246,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Overview') }}</button>
                 <button type="button" x-on:click="setTeamsTab('members')" class="rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm" :style="teamsTab === 'members' ? 'border-color: rgba(59,130,246,0.28); background-color: rgba(59,130,246,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Members') }}</button>
                 @if ($chatEnabled)
@@ -304,6 +308,7 @@
                     </button>
                 @endif
                 <button type="button" x-on:click="setTeamsTab('approvals')" class="rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm" :style="teamsTab === 'approvals' ? 'border-color: rgba(245,158,11,0.28); background-color: rgba(245,158,11,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Approvals') }}</button>
+                </div>
             </div>
 
         <div class="grid gap-4" style="grid-template-columns: minmax(0, 1fr);">
@@ -547,6 +552,8 @@
         </div>
         </div>
         @else
+        @include('appteams::partials.teams-directory')
+
         @php($currentMember = $team->members->firstWhere('id', $user->id))
         @php($currentPermissions = $currentMember ? ($memberPermissions[$currentMember->id] ?? []) : [])
         <div class="grid gap-4 sm:grid-cols-2 {{ $chatEnabled ? 'xl:grid-cols-3' : 'xl:grid-cols-2' }}">

@@ -6,13 +6,17 @@
     $directoryUser = $user ?? auth()->user();
     $workspaceAdmin = (bool) ($isWorkspaceAdmin ?? false);
     $selectedTeamId = (int) (($teamModel ?? $team ?? null)?->id ?? 0);
+    $embedded = (bool) ($teamsDirectoryEmbedded ?? false);
 @endphp
 
 @if ($teamsList->isNotEmpty())
-    <section
-        class="overflow-hidden border {{ ($teamsDirectoryTabsAttached ?? false) ? 'rounded-t-xl border-b-0' : 'rounded-xl' }}"
-        style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);"
-    >
+    @unless ($embedded)
+        <section
+            class="overflow-visible rounded-xl border"
+            style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);"
+        >
+    @endunless
+
         @if ($workspaceAdmin)
             <div class="flex items-center justify-end border-b px-3 py-1.5 sm:px-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
                 <p class="text-[11px] font-medium uppercase tracking-[0.14em]" style="color: var(--theme-muted-text-color);">{{ __('Workspace admin') }}</p>
@@ -39,9 +43,9 @@
                     $teamStatus = strtolower(trim((string) ($directoryTeam->status ?? 'active')));
                     $showStatusBadge = $teamStatus !== '' && $teamStatus !== 'active';
                 @endphp
-                <li wire:key="teams-directory-{{ $directoryTeam->id }}">
+                <li wire:key="teams-directory-{{ $directoryTeam->id }}" class="relative">
                     <div
-                        class="group flex min-h-12 flex-wrap items-center gap-2 px-3 py-2 sm:min-h-[3.25rem] sm:flex-nowrap sm:gap-3 sm:px-4 {{ $isSelected ? 'relative' : '' }}"
+                        class="group flex min-h-12 flex-wrap items-center gap-2 px-3 py-2 sm:min-h-[3.25rem] sm:flex-nowrap sm:gap-3 sm:px-4"
                         style="{{ $isSelected ? 'background-color: rgba(var(--theme-accent-rgb), 0.07); box-shadow: inset 3px 0 0 var(--theme-accent);' : '' }}"
                     >
                         <a
@@ -86,8 +90,8 @@
                             </div>
                         @endif
 
-                        <div class="ml-auto shrink-0 sm:ml-0">
-                            <x-ui.dropdown-menu align="right" width="auto" class="min-w-[11rem]">
+                        <div class="relative z-20 ml-auto shrink-0 sm:ml-0">
+                            <x-ui.dropdown-menu align="right" width="auto" :position="$loop->last && $embedded ? 'above' : 'below'" class="min-w-[11rem]">
                                 <x-slot:trigger>
                                     <x-ui.button type="button" variant="outline" size="sm" class="!px-2.5 !py-1.5">
                                         <span class="sr-only sm:not-sr-only">{{ __('Actions') }}</span>
@@ -131,7 +135,10 @@
                 </li>
             @endforeach
         </ul>
-    </section>
+
+    @unless ($embedded)
+        </section>
+    @endunless
 
     @include('appteams::partials.teams-directory-members-modal')
     @include('appteams::partials.teams-directory-edit-modal')
