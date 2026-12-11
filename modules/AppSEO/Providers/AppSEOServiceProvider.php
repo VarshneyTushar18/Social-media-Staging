@@ -18,6 +18,44 @@ class AppSEOServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../Routes/web.php');
         $this->loadViewsFrom(__DIR__.'/../Resources/views', 'appseo');
 
+        register_plan_permission([
+            'key' => 'seo_limits',
+            'label' => __('SEO audit limits'),
+            'type' => 'config',
+            'order' => 185,
+            'fields' => [
+                [
+                    'key' => 'seo_ai_runs_per_month',
+                    'label' => __('AI SEO runs / calendar month'),
+                    'type' => 'number',
+                    'default' => 10,
+                    'description' => __('Counts successful billable AI SEO runs for the workspace owner. -1 = unlimited. Applies even when credits are unlimited.'),
+                ],
+                [
+                    'key' => 'seo_audits_per_month',
+                    'label' => __('Non-AI audits / calendar month'),
+                    'type' => 'number',
+                    'default' => 30,
+                    'description' => __('Persisted technical audits without AI. Cache hits are free and not counted. -1 = unlimited.'),
+                ],
+                [
+                    'key' => 'seo_audit_pages_per_run',
+                    'label' => __('Pages per audit run'),
+                    'type' => 'number',
+                    'default' => 1,
+                    'description' => __('Reserved for multi-page crawls (v1 enforces 1 URL).'),
+                ],
+            ],
+        ]);
+
+        register_credit_action([
+            'key' => 'seo_health_check_ai',
+            'label' => __('SEO health check (AI interpret)'),
+            'default_cost' => 1,
+            'order' => 45,
+            'description' => __('Credits charged after a successful AI interpretation of an SEO audit.'),
+        ]);
+
         if (! class_exists(AgencyOnboarding::class)) {
             return;
         }
@@ -29,8 +67,8 @@ class AppSEOServiceProvider extends ServiceProvider
             'route_name' => AgentCatalog::primaryRoute('seo'),
             'active_when' => ['portal.agents.seo.*'],
             'icon' => 'fa-solid fa-magnifying-glass-chart',
-            'order' => 20,
-            'visible' => fn (): bool => $this->projectHasSeoAgent(),
+            'order' => 30,
+            'visible' => fn (): bool => app(AgencyOnboarding::class)->shouldShowAgentNavItem('seo'),
             'children' => $this->seoChildren(),
         ]);
 
@@ -42,7 +80,8 @@ class AppSEOServiceProvider extends ServiceProvider
             'icon' => 'fa-solid fa-chart-pie',
             'order' => 5,
             'agent_contexts' => ['seo'],
-            'visible' => fn (): bool => $this->projectHasSeoAgent(),
+            'visible' => fn (): bool => AgentCatalog::isLive('seo')
+                && in_array('seo', app(AgencyOnboarding::class)->enabledAgentsForProject(auth()->user()), true),
         ]);
 
         register_user_sidebar_item('workspace', [
@@ -53,19 +92,9 @@ class AppSEOServiceProvider extends ServiceProvider
             'icon' => 'fa-solid fa-key',
             'order' => 10,
             'agent_contexts' => ['seo'],
-            'visible' => fn (): bool => $this->projectHasSeoAgent(),
+            'visible' => fn (): bool => AgentCatalog::isLive('seo')
+                && in_array('seo', app(AgencyOnboarding::class)->enabledAgentsForProject(auth()->user()), true),
         ]);
-    }
-
-    protected function projectHasSeoAgent(): bool
-    {
-        $user = auth()->user();
-
-        if ($user === null) {
-            return false;
-        }
-
-        return in_array('seo', app(AgencyOnboarding::class)->enabledAgentsForProject($user), true);
     }
 
     /**
