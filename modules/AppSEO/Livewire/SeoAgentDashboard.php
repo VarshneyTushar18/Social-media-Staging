@@ -33,6 +33,8 @@ class SeoAgentDashboard extends Component
 
     public ?string $auditReportGeneratedAt = null;
 
+    public bool $forceFreshAudit = false;
+
     public function mount(): void
     {
         $this->guardAgent();
@@ -82,7 +84,7 @@ class SeoAgentDashboard extends Component
         try {
             @set_time_limit(90);
             $owner = SeoWorkspaceOwner::resolve($user) ?? $user;
-            $payload = $runner->run($user, $this->auditUrl, (string) Str::uuid());
+            $payload = $runner->run($user, $this->auditUrl, (string) Str::uuid(), $this->forceFreshAudit);
             $run = $payload['run'] ?? null;
             if ($run instanceof WebsiteAuditRun) {
                 $this->applyAuditRun($run, scroll: true);
@@ -92,9 +94,7 @@ class SeoAgentDashboard extends Component
                 $this->auditReportGeneratedAt = now()->format('M d, Y H:i');
             }
 
-            session()->flash('success', ($payload['from_cache'] ?? false)
-                ? __('Cached public audit data (no charge, no monthly use).')
-                : __('SEO health check complete.'));
+            session()->flash('success', $this->auditSuccessMessage($payload));
 
         } catch (RuntimeException $exception) {
             $this->addError('auditUrl', $exception->getMessage());
@@ -179,6 +179,22 @@ class SeoAgentDashboard extends Component
         if ($project && $project->active_agent !== 'seo') {
             $project->forceFill(['active_agent' => 'seo'])->save();
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected function auditSuccessMessage(array $payload): string
+    {
+        if (! empty($payload['from_recent_run'])) {
+            return __('Showing your latest report for this URL (same score, no new charge). Use “Run fresh audit” to scan again.');
+        }
+
+        if (! empty($payload['from_cache']) && empty($payload['from_recent_run'])) {
+            return __('Cached public audit data (no charge, no monthly use).');
+        }
+
+        return __('SEO health check complete.');
     }
 
     protected function restoreAuditRunFromStorage(int $runId): void

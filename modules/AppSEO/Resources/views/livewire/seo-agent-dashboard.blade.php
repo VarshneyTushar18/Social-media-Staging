@@ -37,6 +37,10 @@
                     · {{ $nonAiRemaining }}
                 @endif
             </p>
+            <label class="flex cursor-pointer items-center gap-2 text-sm" style="color: var(--theme-muted-text-color);">
+                <input type="checkbox" wire:model.live="forceFreshAudit" class="rounded border-slate-300 text-[var(--theme-accent)] focus:ring-[var(--theme-accent)]" wire:loading.attr="disabled" wire:target="runSeoAudit" />
+                {{ __('Run fresh audit (new scan, may use a credit)') }}
+            </label>
             <x-ui.button type="button" wire:click="runSeoAudit" wire:loading.attr="disabled" wire:target="runSeoAudit" class="min-w-[12rem]">
                 <span wire:loading.remove wire:target="runSeoAudit">
                     <i class="fa-solid fa-heart-pulse mr-2 text-[11px]"></i>

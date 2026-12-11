@@ -109,7 +109,9 @@
             <h2 class="mt-1 break-all text-lg font-semibold tracking-tight sm:text-xl" style="color: var(--theme-header-text-color);">
                 {{ $auditResult['target_label'] ?? '' }}
             </h2>
-            <p class="mt-0.5 text-xs" style="color: var(--theme-muted-text-color);">{{ __('Your site quality score') }}</p>
+            <p class="mt-0.5 text-xs" style="color: var(--theme-muted-text-color);">
+                {{ __('Site quality score (from automated checks — stable for the same page snapshot)') }}
+            </p>
         </div>
         <div class="flex shrink-0 items-center gap-2 self-start sm:self-center">
             @if (! empty($auditRunId))
@@ -166,7 +168,7 @@
                     <span class="mt-1 text-[10px] font-bold uppercase tracking-wider" style="color: var(--theme-muted-text-color);">/ 100</span>
                 </div>
             </div>
-            <p class="mt-3 text-[11px] font-semibold uppercase tracking-wide" style="color: var(--theme-muted-text-color);">{{ __('Site score') }}</p>
+                    <p class="mt-3 text-[11px] font-semibold uppercase tracking-wide" style="color: var(--theme-muted-text-color);">{{ __('Technical score') }}</p>
         </div>
 
         <div class="flex min-w-0 flex-col justify-center gap-3">

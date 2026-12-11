@@ -36,6 +36,8 @@ class WebsiteAudit extends Component
 
     public string $deleteAuditLabel = '';
 
+    public bool $forceFreshAudit = false;
+
     public function mount(): void
     {
         $this->guardWebsiteAgent();
@@ -173,7 +175,7 @@ class WebsiteAudit extends Component
                 @set_time_limit(90);
             }
 
-            $payload = $runner->run($user, $this->auditUrl, (string) \Illuminate\Support\Str::uuid());
+            $payload = $runner->run($user, $this->auditUrl, (string) \Illuminate\Support\Str::uuid(), $this->forceFreshAudit);
             $this->auditResult = $payload['result'];
             $run = $payload['run'] ?? null;
             if ($run instanceof WebsiteAuditRun) {
@@ -182,9 +184,11 @@ class WebsiteAudit extends Component
                     ?? now()->format('M d, Y H:i');
             }
 
-            $message = ($payload['from_cache'] ?? false)
-                ? __('Loaded cached public audit data. No limits consumed.')
-                : __('Website audit complete.');
+            $message = ! empty($payload['from_recent_run'])
+                ? __('Showing your latest report for this URL (same score, no new charge).')
+                : (($payload['from_cache'] ?? false)
+                    ? __('Loaded cached public audit data. No limits consumed.')
+                    : __('Website audit complete.'));
 
             session()->flash('success', $message);
         } catch (ValidationException $exception) {
