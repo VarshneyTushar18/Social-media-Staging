@@ -88,12 +88,12 @@ final class GooglePageSpeedClient
             'fetched_at' => now()->toIso8601String(),
             'categories' => $categories,
             'vitals' => [
-                'fcp' => data_get($json, 'lighthouseResult.audits.first-contentful-paint.displayValue'),
-                'lcp' => data_get($json, 'lighthouseResult.audits.largest-contentful-paint.displayValue'),
-                'tbt' => data_get($json, 'lighthouseResult.audits.total-blocking-time.displayValue'),
-                'cls' => data_get($json, 'lighthouseResult.audits.cumulative-layout-shift.displayValue'),
-                'speed_index' => data_get($json, 'lighthouseResult.audits.speed-index.displayValue'),
-                'tti' => data_get($json, 'lighthouseResult.audits.interactive.displayValue'),
+                'fcp' => $this->auditDisplayValue($json, 'first-contentful-paint'),
+                'lcp' => $this->auditDisplayValue($json, 'largest-contentful-paint'),
+                'tbt' => $this->auditDisplayValue($json, 'total-blocking-time'),
+                'cls' => $this->auditDisplayValue($json, 'cumulative-layout-shift'),
+                'speed_index' => $this->auditDisplayValue($json, 'speed-index'),
+                'tti' => $this->auditDisplayValue($json, 'interactive'),
             ],
             'opportunities' => $this->extractOpportunities($json),
             'psi_web_url' => 'https://pagespeed.web.dev/analysis?url='.rawurlencode($normalized).'&form_factor='.($strategy === 'desktop' ? 'desktop' : 'mobile'),
@@ -105,13 +105,35 @@ final class GooglePageSpeedClient
      */
     protected function categoryScore(array $json, string $key): ?int
     {
-        $raw = data_get($json, "lighthouseResult.categories.{$key}.score");
+        $categories = data_get($json, 'lighthouseResult.categories');
+
+        if (! is_array($categories)) {
+            return null;
+        }
+
+        $raw = $categories[$key]['score'] ?? null;
 
         if (! is_numeric($raw)) {
             return null;
         }
 
         return max(0, min(100, (int) round((float) $raw * 100)));
+    }
+
+    /**
+     * @param  array<string, mixed>  $json
+     */
+    protected function auditDisplayValue(array $json, string $auditId): ?string
+    {
+        $audits = data_get($json, 'lighthouseResult.audits');
+
+        if (! is_array($audits) || ! isset($audits[$auditId]['displayValue'])) {
+            return null;
+        }
+
+        $value = trim((string) $audits[$auditId]['displayValue']);
+
+        return $value !== '' ? $value : null;
     }
 
     /**

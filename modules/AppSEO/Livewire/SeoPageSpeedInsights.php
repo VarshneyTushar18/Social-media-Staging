@@ -55,6 +55,7 @@ class SeoPageSpeedInsights extends Component
             }
 
             $this->report = $payload;
+            $this->js('document.getElementById("pagespeed-report")?.scrollIntoView({ behavior: "smooth", block: "start" })');
         } catch (RuntimeException $exception) {
             $this->addError('auditUrl', $exception->getMessage());
         } catch (Throwable $exception) {
