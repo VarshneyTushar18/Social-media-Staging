@@ -75,16 +75,19 @@ class CreditTopupService
         ]);
     }
 
-    public function consume(User $user, int $amount, array $meta = []): int
+    /**
+     * @return list<array{lot_id: int, amount: int}>
+     */
+    public function consume(User $user, int $amount, array $meta = []): array
     {
         $amount = max(0, $amount);
         if ($amount === 0) {
-            return 0;
+            return [];
         }
 
-        $consumed = 0;
+        $allocations = [];
 
-        DB::transaction(function () use ($user, $amount, $meta, &$consumed): void {
+        DB::transaction(function () use ($user, $amount, $meta, &$allocations): void {
             $remainingToConsume = $amount;
             $lots = $this->baseAvailableLots($user)->lockForUpdate()->get();
 
@@ -116,12 +119,59 @@ class CreditTopupService
                     ]),
                 ]);
 
+                $allocations[] = ['lot_id' => (int) $lot->id, 'amount' => $take];
                 $remainingToConsume -= $take;
-                $consumed += $take;
             }
         });
 
-        return $consumed;
+        return $allocations;
+    }
+
+    /**
+     * @param  list<array{lot_id: int, amount: int}>  $allocations
+     */
+    public function restoreAllocations(User $user, array $allocations, array $meta = []): void
+    {
+        if ($allocations === []) {
+            return;
+        }
+
+        DB::transaction(function () use ($user, $allocations, $meta): void {
+            foreach ($allocations as $allocation) {
+                $lotId = (int) ($allocation['lot_id'] ?? 0);
+                $restore = max(0, (int) ($allocation['amount'] ?? 0));
+                if ($lotId <= 0 || $restore <= 0) {
+                    continue;
+                }
+
+                $lot = CreditTopupLedger::query()
+                    ->whereKey($lotId)
+                    ->where('user_id', $user->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $lot) {
+                    continue;
+                }
+
+                $lot->forceFill(['remaining' => (int) $lot->remaining + $restore])->save();
+
+                CreditTopupLedger::query()->create([
+                    'user_id' => $user->id,
+                    'credit_pack_id' => $lot->credit_pack_id,
+                    'payment_history_id' => null,
+                    'type' => 'refund_restore',
+                    'amount' => $restore,
+                    'remaining' => 0,
+                    'expires_at' => null,
+                    'metadata' => array_filter([
+                        'target_lot_id' => $lotId,
+                        'action_key' => $meta['action_key'] ?? null,
+                        'refund_for' => $meta['refund_for'] ?? null,
+                    ]),
+                ]);
+            }
+        });
     }
 
     public function totalConsumed(?User $user): int

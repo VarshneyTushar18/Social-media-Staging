@@ -46,7 +46,7 @@ class UsageIndex extends Component
         $logs = (clone $baseQuery)->latest('id')->paginate(20);
         $metrics = [
             'entries' => (clone $baseQuery)->count(),
-            'credits' => (int) (clone $baseQuery)->sum('amount'),
+            'credits' => max(0, (int) (clone $baseQuery)->ledgerEntries()->sum('amount')),
             'users' => (clone $baseQuery)->distinct('user_id')->count('user_id'),
             'actions' => (clone $baseQuery)->distinct('action_key')->count('action_key'),
         ];

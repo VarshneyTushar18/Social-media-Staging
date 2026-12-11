@@ -3,8 +3,11 @@
 namespace Modules\AppCredits\Support;
 
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use Modules\AdminUser\Models\User;
 use Modules\AppCredits\Models\CreditUsageLog;
+use RuntimeException;
 
 class CreditService
 {
@@ -64,6 +67,7 @@ class CreditService
         }
 
         $value = $user->planLimit('credits_usage_limit', $default);
+
         return is_numeric($value) ? (int) round((float) $value) : $default;
     }
 
@@ -73,11 +77,12 @@ class CreditService
             return 0;
         }
 
-        return (int) CreditUsageLog::query()
+        return max(0, (int) CreditUsageLog::query()
+            ->ledgerEntries()
             ->where('user_id', $user->id)
             ->when($user->plan_id, fn ($query) => $query->where('plan_id', $user->plan_id))
             ->when($this->startedAt($user), fn ($query, $startedAt) => $query->where('created_at', '>=', $startedAt))
-            ->sum('amount');
+            ->sum('amount'));
     }
 
     public function canConsume(?User $user, string $actionKey, int $quantity = 1, ?int $unitCost = null): bool
@@ -116,7 +121,21 @@ class CreditService
         }
 
         $value = $user->planLimit($planKey, $fallback);
+
         return max(0, is_numeric($value) ? (int) round((float) $value) : $fallback);
+    }
+
+    public function findChargeByIdempotency(?User $user, string $idempotencyKey): ?CreditUsageLog
+    {
+        if (! $user || trim($idempotencyKey) === '') {
+            return null;
+        }
+
+        return CreditUsageLog::query()
+            ->where('user_id', $user->id)
+            ->where('idempotency_key', $idempotencyKey)
+            ->charges()
+            ->first();
     }
 
     public function consume(?User $user, string $actionKey, array $attributes = []): CreditUsageLog
@@ -124,6 +143,15 @@ class CreditService
         $quantity = max(1, (int) ($attributes['quantity'] ?? 1));
         $unitCost = max(0, (int) ($attributes['unit_cost'] ?? $this->costFor($user, $actionKey)));
         $amount = max(0, (int) ($attributes['amount'] ?? ($unitCost * $quantity)));
+        $idempotencyKey = trim((string) ($attributes['idempotency_key'] ?? ''));
+
+        if ($user && $idempotencyKey !== '') {
+            $existing = $this->findChargeByIdempotency($user, $idempotencyKey);
+            if ($existing !== null) {
+                return $existing;
+            }
+        }
+
         $summary = $this->summary($user);
 
         if (
@@ -138,7 +166,9 @@ class CreditService
         $before = $summary['unlimited'] ? null : (int) ($summary['remaining'] ?? 0);
         $after = $summary['unlimited'] ? null : ((int) ($summary['remaining'] ?? 0) - $amount);
 
-        if (! $summary['unlimited'] && $user) {
+        $topupAllocations = [];
+
+        if (! $summary['unlimited'] && $user && $amount > 0) {
             $topupRemaining = (int) ($summary['topup_remaining'] ?? 0);
             $planRemaining = (int) ($summary['plan_remaining'] ?? 0);
             $topupSpend = $this->settings->spendPriority() === 'topup_first'
@@ -146,7 +176,7 @@ class CreditService
                 : min(max(0, $amount - $planRemaining), $topupRemaining);
 
             if ($topupSpend > 0) {
-                $this->topups->consume($user, $topupSpend, [
+                $topupAllocations = $this->topups->consume($user, $topupSpend, [
                     'action_key' => $actionKey,
                     'feature' => $attributes['feature'] ?? null,
                     'quantity' => $attributes['quantity'] ?? 1,
@@ -155,10 +185,17 @@ class CreditService
             }
         }
 
+        $metadata = array_merge(
+            is_array($attributes['metadata'] ?? null) ? $attributes['metadata'] : [],
+            $topupAllocations !== [] ? ['topup_allocations' => $topupAllocations] : [],
+        );
+
         return CreditUsageLog::query()->create([
             'user_id' => $user?->id,
             'plan_id' => $user?->plan_id,
             'action_key' => $actionKey,
+            'entry_type' => CreditUsageLog::ENTRY_CHARGE,
+            'idempotency_key' => $idempotencyKey !== '' ? $idempotencyKey : null,
             'feature' => $attributes['feature'] ?? null,
             'amount' => $amount,
             'unit_cost' => $unitCost,
@@ -166,8 +203,62 @@ class CreditService
             'credits_before' => $before,
             'credits_after' => $summary['unlimited'] ? null : max(0, $after),
             'is_unlimited' => (bool) $summary['unlimited'],
-            'metadata' => $attributes['metadata'] ?? [],
+            'metadata' => $metadata,
+            'ai_provider' => $attributes['ai_provider'] ?? null,
+            'ai_model' => $attributes['ai_model'] ?? null,
+            'input_tokens' => $attributes['input_tokens'] ?? null,
+            'output_tokens' => $attributes['output_tokens'] ?? null,
+            'estimated_usd_cost' => $attributes['estimated_usd_cost'] ?? null,
         ]);
+    }
+
+    public function refund(CreditUsageLog $charge, string $reason = ''): CreditUsageLog
+    {
+        if (! $charge->isCharge()) {
+            throw new InvalidArgumentException('Only charge rows can be refunded.');
+        }
+
+        if ($charge->isRefunded()) {
+            return $charge->refunds()->first();
+        }
+
+        $user = $charge->user;
+        if (! $user) {
+            throw new RuntimeException('Charge has no user.');
+        }
+
+        return DB::transaction(function () use ($charge, $reason, $user): CreditUsageLog {
+            $allocations = (array) data_get($charge->metadata, 'topup_allocations', []);
+            if ($allocations !== []) {
+                $this->topups->restoreAllocations($user, $allocations, [
+                    'action_key' => $charge->action_key,
+                    'refund_for' => $charge->id,
+                ]);
+            }
+
+            $summary = $this->summary($user);
+            $before = $summary['unlimited'] ? null : (int) ($summary['remaining'] ?? 0);
+            $refundAmount = -1 * abs((int) $charge->amount);
+            $after = $summary['unlimited'] ? null : $before + abs((int) $charge->amount);
+
+            return CreditUsageLog::query()->create([
+                'user_id' => $charge->user_id,
+                'plan_id' => $charge->plan_id,
+                'action_key' => $charge->action_key,
+                'entry_type' => CreditUsageLog::ENTRY_REFUND,
+                'related_usage_log_id' => $charge->id,
+                'feature' => $charge->feature,
+                'amount' => $refundAmount,
+                'unit_cost' => $charge->unit_cost,
+                'quantity' => $charge->quantity,
+                'credits_before' => $before,
+                'credits_after' => $summary['unlimited'] ? null : $after,
+                'is_unlimited' => (bool) $summary['unlimited'],
+                'metadata' => array_filter([
+                    'reason' => $reason !== '' ? $reason : null,
+                ]),
+            ]);
+        });
     }
 
     protected function planUsed(User $user, ?int $used = null): int

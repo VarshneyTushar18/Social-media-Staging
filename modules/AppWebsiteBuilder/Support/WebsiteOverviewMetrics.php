@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Schema;
 use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppCredits\Models\CreditUsageLog;
+use Modules\AppTeams\Support\TeamWorkspaceAccess;
 use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
@@ -232,15 +233,17 @@ class WebsiteOverviewMetrics
 
         if ($planOwner !== null && Schema::hasTable('credit_usage_logs')) {
             $usedByAction = CreditUsageLog::query()
+                ->ledgerEntries()
                 ->where('user_id', (int) $planOwner->id)
                 ->whereIn('action_key', array_keys($keys))
                 ->selectRaw('action_key, SUM(amount) as total')
                 ->groupBy('action_key')
                 ->pluck('total', 'action_key')
-                ->map(fn ($total): int => (int) $total)
+                ->map(fn ($total): int => max(0, (int) $total))
                 ->all();
 
             $legacyWebsiteImages = (int) CreditUsageLog::query()
+                ->ledgerEntries()
                 ->where('user_id', (int) $planOwner->id)
                 ->where('action_key', 'ai_studio_generate_image')
                 ->where('feature', 'website-builder.image')

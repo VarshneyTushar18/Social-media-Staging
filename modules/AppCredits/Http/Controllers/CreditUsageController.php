@@ -51,7 +51,7 @@ class CreditUsageController extends Controller
 
         $summaryQuery = clone $query;
         $entriesCount = (clone $summaryQuery)->count();
-        $creditsUsed = (int) (clone $summaryQuery)->sum('amount');
+        $creditsUsed = max(0, (int) (clone $summaryQuery)->ledgerEntries()->sum('amount'));
         $actionsCount = (clone $summaryQuery)->distinct('action_key')->count('action_key');
         $topupLedger = CreditTopupLedger::query()
             ->where('user_id', $planOwner?->id)
