@@ -21,6 +21,31 @@
         @endif
 
         <form wire:submit.prevent="register" class="flex flex-col gap-6">
+            <div class="space-y-3">
+                <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('I am signing up as') }}</p>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <label
+                        class="cursor-pointer rounded-2xl border px-4 py-4 transition"
+                        style="border-color: {{ $signup_account_type === 'individual' ? 'rgba(var(--theme-accent-rgb), 0.55)' : 'rgba(var(--theme-border-color-rgb), 0.55)' }}; background: {{ $signup_account_type === 'individual' ? 'rgba(var(--theme-accent-rgb), 0.08)' : 'rgba(var(--theme-surface-overlay-rgb), 0.35)' }};"
+                    >
+                        <input type="radio" class="sr-only" name="signup_account_type" value="individual" wire:model.live="signup_account_type">
+                        <span class="block text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Individual') }}</span>
+                        <span class="mt-1 block text-xs leading-5" style="color: var(--theme-muted-text-color);">{{ __('Personal brand, freelancer, or solo marketer') }}</span>
+                    </label>
+                    <label
+                        class="cursor-pointer rounded-2xl border px-4 py-4 transition"
+                        style="border-color: {{ $signup_account_type === 'agency' ? 'rgba(var(--theme-accent-rgb), 0.55)' : 'rgba(var(--theme-border-color-rgb), 0.55)' }}; background: {{ $signup_account_type === 'agency' ? 'rgba(var(--theme-accent-rgb), 0.08)' : 'rgba(var(--theme-surface-overlay-rgb), 0.35)' }};"
+                    >
+                        <input type="radio" class="sr-only" name="signup_account_type" value="agency" wire:model.live="signup_account_type">
+                        <span class="block text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Agency') }}</span>
+                        <span class="mt-1 block text-xs leading-5" style="color: var(--theme-muted-text-color);">{{ __('Client workspaces, teams, and multi-project delivery') }}</span>
+                    </label>
+                </div>
+                @if ($errors->first('signup_account_type'))
+                    <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('signup_account_type') }}</p>
+                @endif
+            </div>
+
             <div class="grid gap-5 md:grid-cols-2">
                 <x-ui.input
                     class="md:col-span-2"

@@ -12,6 +12,7 @@ use Modules\AppAffiliate\Support\AffiliateService;
 use Modules\AdminUser\Concerns\ProfileValidationRules;
 use Modules\AdminUser\Models\User;
 use Modules\AdminUser\Support\PersonalTeamProvisioner;
+use Modules\AdminUser\Support\SignupAccountType;
 
 class CreateNewUser implements CreatesNewUsers
 {
@@ -30,6 +31,7 @@ class CreateNewUser implements CreatesNewUsers
             'timezone' => ['required', 'string', 'timezone:all', Rule::in(timezone_options())],
             'accept_terms' => ['accepted'],
             'password' => $this->passwordRules(),
+            'signup_account_type' => ['sometimes', 'string', Rule::in(SignupAccountType::values())],
         ];
 
         Validator::make($input, $rules)->validate();
@@ -45,6 +47,9 @@ class CreateNewUser implements CreatesNewUsers
                 'plan_id' => $defaultSignupPlan?->id,
                 'plan_started_at' => $defaultSignupPlan ? now() : null,
                 'plan_expires_at' => null,
+                'signup_account_type' => SignupAccountType::isValid($input['signup_account_type'] ?? null)
+                    ? (string) $input['signup_account_type']
+                    : SignupAccountType::Agency,
                 'referral_code' => $this->affiliate->generateReferralCode((string) $input['username']),
                 'referred_by_user_id' => $this->affiliate->referredByUserIdFromSession(),
                 'password' => $input['password'],
@@ -62,6 +67,7 @@ class CreateNewUser implements CreatesNewUsers
                     'username' => $user->username,
                     'team' => $team->name,
                     'plan' => $defaultSignupPlan?->name,
+                    'signup_account_type' => $user->signup_account_type,
                 ],
             ]);
 

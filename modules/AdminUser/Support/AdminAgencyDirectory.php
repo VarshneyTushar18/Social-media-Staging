@@ -50,7 +50,7 @@ class AdminAgencyDirectory
             return false;
         }
 
-        return ! $user->isTeamProvisionedMember();
+        return ! $user->isTeamProvisionedMember() && $user->signedUpAsAgency();
     }
 
     /**

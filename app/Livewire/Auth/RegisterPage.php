@@ -13,6 +13,7 @@ use Livewire\Component;
 use Modules\AdminUser\Actions\Fortify\CreateNewUser;
 use Modules\AdminUser\Concerns\ProfileValidationRules;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AdminUser\Support\SignupAccountType;
 
 #[Title('Register')]
 class RegisterPage extends Component
@@ -35,6 +36,8 @@ class RegisterPage extends Component
     public bool $accept_terms = false;
 
     public string $captchaToken = '';
+
+    public string $signup_account_type = SignupAccountType::Agency;
 
     public function mount(): void
     {
@@ -96,6 +99,7 @@ class RegisterPage extends Component
             'accept_terms' => ['accepted'],
             'password' => $this->passwordRules(),
             'password_confirmation' => ['required', 'string'],
+            'signup_account_type' => ['required', 'string', Rule::in(SignupAccountType::values())],
         ];
     }
 
