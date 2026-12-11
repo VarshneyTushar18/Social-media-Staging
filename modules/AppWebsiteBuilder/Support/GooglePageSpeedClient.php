@@ -59,12 +59,19 @@ final class GooglePageSpeedClient
         $normalized = $this->snapshots->assertSafePublicUrl($url);
         $strategy = $strategy === 'desktop' ? 'desktop' : 'mobile';
 
-        $response = Http::timeout(45)->get('https://www.googleapis.com/pagespeedonline/v5/runPagespeed', [
+        // PSI expects repeated `category=` query keys; a PHP array becomes category[0]=… and only Performance runs.
+        $query = http_build_query([
             'url' => $normalized,
             'key' => $key,
             'strategy' => $strategy,
-            'category' => ['performance', 'accessibility', 'best-practices', 'seo'],
-        ]);
+        ], '', '&', PHP_QUERY_RFC3986);
+        foreach (['performance', 'accessibility', 'best-practices', 'seo'] as $category) {
+            $query .= '&category='.rawurlencode($category);
+        }
+
+        $response = Http::timeout(45)->get(
+            'https://www.googleapis.com/pagespeedonline/v5/runPagespeed?'.$query
+        );
 
         if (! $response->successful()) {
             return null;
