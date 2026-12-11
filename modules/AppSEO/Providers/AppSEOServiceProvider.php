@@ -72,18 +72,6 @@ class AppSEOServiceProvider extends ServiceProvider
             'children' => $this->seoChildren(),
         ]);
 
-        register_user_sidebar_item('workspace', [
-            'label' => __('Dashboard'),
-            'key' => 'seo.workspace.dashboard',
-            'route_name' => 'portal.agents.seo.dashboard',
-            'active_when' => ['portal.agents.seo.dashboard'],
-            'icon' => 'fa-solid fa-chart-pie',
-            'order' => 5,
-            'agent_contexts' => ['seo'],
-            'visible' => fn (): bool => AgentCatalog::isLive('seo')
-                && in_array('seo', app(AgencyOnboarding::class)->enabledAgentsForProject(auth()->user()), true),
-        ]);
-
     }
 
     /**
@@ -103,6 +91,12 @@ class AppSEOServiceProvider extends ServiceProvider
                 'route_name' => 'portal.agents.seo.overview',
                 'active_when' => ['portal.agents.seo.overview'],
                 'order' => 10,
+            ],
+            [
+                'label' => __('Health check'),
+                'route_name' => 'portal.agents.seo.dashboard',
+                'active_when' => ['portal.agents.seo.dashboard'],
+                'order' => 20,
             ],
         ]);
     }
