@@ -3,70 +3,110 @@
 namespace Modules\AppSEO\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
+use Modules\AppSEO\Support\SeoAiBilling;
+use Modules\AppSEO\Support\SeoAuditLimitGuard;
+use Modules\AppSEO\Support\SeoWorkspaceOwner;
+use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
+use Modules\AppWebsiteBuilder\Support\WebsiteAuditRunner;
+use Modules\AppWebsiteBuilder\Support\WebsiteOverviewMetrics;
+use RuntimeException;
+use Throwable;
 
 #[Title('SEO dashboard')]
 class SeoAgentDashboard extends Component
 {
-    public bool $showNewAuditModal = false;
+    public string $auditUrl = '';
 
-    public string $auditSiteName = '';
+    /** @var array<string, mixed>|null */
+    public ?array $auditResult = null;
+
+    public ?int $auditRunId = null;
 
     public function mount(): void
     {
         $this->guardAgent();
     }
 
-    public function openNewAudit(): void
+    public function runSeoAudit(WebsiteAuditRunner $runner, SeoAiBilling $billing): void
     {
-        $this->auditSiteName = '';
-        $this->showNewAuditModal = true;
-    }
+        $user = auth()->user();
+        abort_unless($user, 403);
 
-    public function closeNewAudit(): void
-    {
-        $this->showNewAuditModal = false;
-        $this->auditSiteName = '';
         $this->resetErrorBag();
-    }
+        $this->validate(['auditUrl' => ['required', 'string', 'max:2048']]);
 
-    public function startAudit(): void
-    {
-        $this->validate([
-            'auditSiteName' => ['required', 'string', 'min:2', 'max:120'],
-        ]);
+        try {
+            @set_time_limit(90);
+            $owner = SeoWorkspaceOwner::resolve($user) ?? $user;
+            $payload = $runner->run($user, $this->auditUrl, (string) Str::uuid());
+            $this->auditResult = $payload['result'];
+            $run = $payload['run'] ?? null;
+            $this->auditRunId = $run instanceof WebsiteAuditRun ? (int) $run->id : null;
 
-        $name = $this->auditSiteName;
-        $this->closeNewAudit();
-
-        session()->flash('success', __('Audit for :name is queued. Full crawls and scoring will run here in an upcoming release.', [
-            'name' => $name,
-        ]));
+            session()->flash('success', ($payload['from_cache'] ?? false)
+                ? __('Cached public audit data (no charge, no monthly use).')
+                : __('SEO health check complete.'));
+        } catch (RuntimeException $exception) {
+            $this->addError('auditUrl', $exception->getMessage());
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->addError('auditUrl', __('Could not complete the audit.'));
+        }
     }
 
     public function render(): View
     {
         $this->syncAgentContext();
-
-        $onboarding = app(AgencyOnboarding::class);
-        $agent = AgentCatalog::get('seo') ?? [];
+        $user = auth()->user();
+        $owner = SeoWorkspaceOwner::resolve($user) ?? $user;
+        $billing = app(SeoAiBilling::class);
 
         return view('appseo::livewire.seo-agent-dashboard', [
-            'project' => $onboarding->activeProject(auth()->user()),
-            'agent' => $agent,
-            'metrics' => [
-                'audits' => '0',
-                'keywords' => '0',
-                'briefs' => '0',
-            ],
+            'project' => app(AgencyOnboarding::class)->activeProject($user),
+            'agent' => AgentCatalog::get('seo') ?? [],
+            'auditHistory' => WebsiteOverviewMetrics::recentAuditHistory($user),
+            'aiCost' => $owner ? $billing->costPreview($owner) : 0,
+            'aiRunsRemaining' => $this->aiRunsRemainingLabel($owner),
+            'nonAiRemaining' => $this->nonAiRemainingLabel($owner),
         ])->layout(theme_view('layouts.app', 'app'), [
             'shellArea' => 'user',
             'hideSidebar' => false,
             'title' => __('SEO dashboard'),
         ]);
+    }
+
+    protected function aiRunsRemainingLabel($owner): ?string
+    {
+        if (! $owner) {
+            return null;
+        }
+        $limit = (int) $owner->planLimit('seo_ai_runs_per_month', -1);
+        if ($limit === -1) {
+            return __('Unlimited AI runs');
+        }
+        $used = SeoAuditLimitGuard::billableAiSeoRunsThisCalendarMonth($owner);
+
+        return __(':left AI runs left this month', ['left' => max(0, $limit - $used)]);
+    }
+
+    protected function nonAiRemainingLabel($owner): ?string
+    {
+        if (! $owner) {
+            return null;
+        }
+        $limit = (int) $owner->planLimit('seo_audits_per_month', -1);
+        if ($limit === -1) {
+            return null;
+        }
+        $used = SeoAuditLimitGuard::nonAiAuditCountThisCalendarMonth($owner);
+
+        return __(':left non-AI audits left this month', ['left' => max(0, $limit - $used)]);
     }
 
     protected function guardAgent(): void

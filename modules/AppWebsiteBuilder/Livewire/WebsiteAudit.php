@@ -11,6 +11,7 @@ use Modules\AdminSettings\Support\OptionStore;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
+use Modules\AppWebsiteBuilder\Support\WebsiteAuditRunner;
 use Modules\AppWebsiteBuilder\Support\WebsiteAuditService;
 use Modules\AppWebsiteBuilder\Support\WebsiteOverviewMetrics;
 use Modules\AppWebsiteBuilder\Support\WebsitePublishConfig;
@@ -153,7 +154,7 @@ class WebsiteAudit extends Component
         }
     }
 
-    public function runWebsiteAudit(WebsiteAuditService $auditor): void
+    public function runWebsiteAudit(WebsiteAuditRunner $runner): void
     {
         $user = auth()->user();
         abort_unless($user, 403);
@@ -167,51 +168,25 @@ class WebsiteAudit extends Component
             'auditUrl' => ['required', 'string', 'max:2048'],
         ]);
 
-        $actionKey = 'website_builder_ai_audit';
-        $options = app(OptionStore::class);
-        $aiEnabled = (string) $options->get('ai_content_status', '1') === '1'
-            && trim((string) $options->get('ai_openai_api_key', '')) !== '';
-
         try {
             if (function_exists('set_time_limit')) {
                 @set_time_limit(90);
             }
 
-            if ($aiEnabled && function_exists('credit_service')) {
-                credit_service()->ensureCanConsume($user, $actionKey);
-            }
-
-            $ownedSite = $this->resolveBuilderSiteFromUrl($this->auditUrl, $user);
-
-            $this->auditResult = $ownedSite
-                ? $auditor->auditBuilderSite($ownedSite)
-                : $auditor->auditExternalUrl($this->auditUrl);
-
-            if ($this->auditResult['used_ai'] ?? false) {
-                if (function_exists('consume_credits')) {
-                    consume_credits($user, $actionKey, [
-                        'feature' => 'website-builder.audit',
-                        'source' => $ownedSite ? 'builder' : 'external',
-                    ]);
-                }
-            }
-
-            if (Schema::hasTable('website_audit_runs')) {
-                $onboarding = app(AgencyOnboarding::class);
-                $project = $onboarding->activeProject($user);
-
-                $run = WebsiteAuditRun::query()->create([
-                    'owner_user_id' => (int) $user->id,
-                    'agency_project_id' => $project?->id,
-                    'result' => $this->auditResult,
-                ]);
-
+            $payload = $runner->run($user, $this->auditUrl, (string) \Illuminate\Support\Str::uuid());
+            $this->auditResult = $payload['result'];
+            $run = $payload['run'] ?? null;
+            if ($run instanceof WebsiteAuditRun) {
                 $this->auditRunId = (int) $run->id;
                 $this->auditReportGeneratedAt = $run->created_at?->format('M d, Y H:i')
                     ?? now()->format('M d, Y H:i');
             }
 
-            session()->flash('success', __('Website audit complete.'));
+            $message = ($payload['from_cache'] ?? false)
+                ? __('Loaded cached public audit data. No limits consumed.')
+                : __('Website audit complete.');
+
+            session()->flash('success', $message);
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (RuntimeException $exception) {
