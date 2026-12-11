@@ -12,12 +12,14 @@
     />
 
     <x-ui.card class="space-y-5 p-6 sm:p-8">
-        <div class="max-w-xl space-y-4">
+        <div wire:loading.class="pointer-events-none opacity-50" wire:target="runWebsiteAudit" class="max-w-xl space-y-4 transition-opacity duration-200">
             <x-ui.input
                 wire:model="auditUrl"
                 :label="__('Website URL')"
                 placeholder="https://example.com"
                 autocomplete="off"
+                wire:loading.attr="disabled"
+                wire:target="runWebsiteAudit"
             />
             @error('auditUrl')
                 <p class="text-sm font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
@@ -28,14 +30,20 @@
                 wire:click="runWebsiteAudit"
                 wire:loading.attr="disabled"
                 wire:target="runWebsiteAudit"
+                class="min-w-[12rem]"
             >
                 <span wire:loading.remove wire:target="runWebsiteAudit">
                     <i class="fa-solid fa-wand-magic-sparkles mr-2 text-[11px]"></i>
                     {{ __('Run audit') }}
                 </span>
-                <span wire:loading wire:target="runWebsiteAudit">{{ __('Analysing…') }}</span>
+                <span wire:loading.flex wire:target="runWebsiteAudit" class="inline-flex items-center gap-2">
+                    <x-ui.spinner size="sm" tone="white" />
+                    {{ __('Please wait…') }}
+                </span>
             </x-ui.button>
         </div>
+
+        @include('appwebsitebuilder::partials.audit-run-progress-panel', ['wireTarget' => 'runWebsiteAudit'])
     </x-ui.card>
 
     @if (is_array($auditResult))

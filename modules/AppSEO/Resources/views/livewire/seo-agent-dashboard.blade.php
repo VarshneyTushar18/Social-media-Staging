@@ -15,30 +15,45 @@
         <x-ui.alert variant="success" :description="session('success')" inline />
     @endif
 
-    <x-ui.card class="p-6 sm:p-8 space-y-4">
-        <x-ui.input wire:model="auditUrl" :label="__('Website URL')" placeholder="https://example.com" autocomplete="off" />
-        @error('auditUrl')
-            <p class="text-sm font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
-        @enderror
-        <p class="text-sm" style="color: var(--theme-muted-text-color);">
-            {{ __('AI cost: :credits per successful run.', ['credits' => $aiCostLabel]) }}
-            @if ($aiRunsRemaining)
-                · {{ $aiRunsRemaining }}
-            @endif
-            @if ($nonAiRemaining)
-                · {{ $nonAiRemaining }}
-            @endif
-        </p>
-        <x-ui.button type="button" wire:click="runSeoAudit" wire:loading.attr="disabled" wire:target="runSeoAudit">
-            <span wire:loading.remove wire:target="runSeoAudit">
-                <i class="fa-solid fa-heart-pulse mr-2 text-[11px]"></i>
-                {{ __('Run health check') }}
-            </span>
-            <span wire:loading wire:target="runSeoAudit">{{ __('Analysing…') }}</span>
-        </x-ui.button>
+    <x-ui.card class="relative p-6 sm:p-8 space-y-4">
+        <div wire:loading.class="pointer-events-none opacity-50" wire:target="runSeoAudit" class="space-y-4 transition-opacity duration-200">
+            <x-ui.input
+                wire:model="auditUrl"
+                :label="__('Website URL')"
+                placeholder="https://example.com"
+                autocomplete="off"
+                wire:loading.attr="disabled"
+                wire:target="runSeoAudit"
+            />
+            @error('auditUrl')
+                <p class="text-sm font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
+            @enderror
+            <p class="text-sm" style="color: var(--theme-muted-text-color);">
+                {{ __('AI cost: :credits per successful run.', ['credits' => $aiCostLabel]) }}
+                @if ($aiRunsRemaining)
+                    · {{ $aiRunsRemaining }}
+                @endif
+                @if ($nonAiRemaining)
+                    · {{ $nonAiRemaining }}
+                @endif
+            </p>
+            <x-ui.button type="button" wire:click="runSeoAudit" wire:loading.attr="disabled" wire:target="runSeoAudit" class="min-w-[12rem]">
+                <span wire:loading.remove wire:target="runSeoAudit">
+                    <i class="fa-solid fa-heart-pulse mr-2 text-[11px]"></i>
+                    {{ __('Run health check') }}
+                </span>
+                <span wire:loading.flex wire:target="runSeoAudit" class="inline-flex items-center gap-2">
+                    <x-ui.spinner size="sm" tone="white" />
+                    {{ __('Please wait…') }}
+                </span>
+            </x-ui.button>
+        </div>
+
+        @include('appwebsitebuilder::partials.audit-run-progress-panel', ['wireTarget' => 'runSeoAudit'])
     </x-ui.card>
 
     @if (is_array($auditResult))
+        <div wire:loading.class="pointer-events-none opacity-40" wire:target="runSeoAudit" class="transition-opacity duration-200">
         @include('appwebsitebuilder::partials.audit-result-report', [
             'auditResult' => $auditResult,
             'auditRunId' => $auditRunId,
@@ -47,6 +62,7 @@
             'showClose' => true,
             'closeAction' => 'clearAuditReport',
         ])
+        </div>
     @endif
 
     <x-ui.card class="p-6 sm:p-8 space-y-4">
