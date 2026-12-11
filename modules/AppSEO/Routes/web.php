@@ -5,7 +5,7 @@ use Modules\AppSEO\Livewire\SeoAgentDashboard;
 use Modules\AppSEO\Livewire\SeoAgentOverview;
 use Modules\AppSEO\Livewire\SeoKeywords;
 
-Route::middleware(['web', 'auth', 'portal.agent.preview:seo'])->group(function (): void {
+Route::middleware(['web', 'auth'])->group(function (): void {
     Route::livewire('portal/agents/seo', SeoAgentOverview::class)
         ->name('portal.agents.seo.overview');
     Route::livewire('portal/agents/seo/dashboard', SeoAgentDashboard::class)

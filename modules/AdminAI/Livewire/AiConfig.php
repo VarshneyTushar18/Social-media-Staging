@@ -95,6 +95,14 @@ class AiConfig extends Component
 
     public string $ai_code_model = 'gpt-5.4';
 
+    public string $ai_seo_status = '1';
+
+    public string $ai_seo_model = 'gpt-4o-mini';
+
+    public string $ai_model_prices = '{}';
+
+    public string $seo_google_pagespeed_api_key = '';
+
     public function boot(OptionStore $options, AiOptionCatalog $catalog): void
     {
         $this->options = $options;
@@ -152,9 +160,16 @@ class AiConfig extends Component
             'ai_code_status' => ['required', 'in:0,1'],
             'ai_code_provider' => ['required', Rule::in($this->catalog->values('provider'))],
             'ai_code_model' => ['required', 'string', 'max:120', Rule::in($this->modelValuesFor('code', $this->ai_code_provider))],
+            'ai_seo_status' => ['required', 'in:0,1'],
+            'ai_seo_model' => ['required', 'string', 'max:120'],
+            'ai_model_prices' => ['nullable', 'string', 'max:8000'],
+            'seo_google_pagespeed_api_key' => ['nullable', 'string', 'max:500'],
         ]);
 
         foreach ($validated as $key => $value) {
+            if ($key === 'seo_google_pagespeed_api_key' && is_string($value) && trim($value) !== '') {
+                $value = \Illuminate\Support\Facades\Crypt::encryptString(trim($value));
+            }
             $this->options->set($key, $value);
         }
 
@@ -204,6 +219,10 @@ class AiConfig extends Component
             'ai_code_status' => '1',
             'ai_code_provider' => 'openai',
             'ai_code_model' => 'gpt-5.4',
+            'ai_seo_status' => '1',
+            'ai_seo_model' => 'gpt-4o-mini',
+            'ai_model_prices' => '{}',
+            'seo_google_pagespeed_api_key' => '',
         ];
     }
 

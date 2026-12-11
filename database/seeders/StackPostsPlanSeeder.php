@@ -176,13 +176,27 @@ class StackPostsPlanSeeder extends Seeder
         $permissions['agent_email'] = true;
         $permissions['agent_website'] = true;
         $permissions['max_agents_per_project'] = 4;
+        $permissions = array_merge($permissions, $this->seoLimitPermissions(2, 5, 2));
 
         return $permissions;
     }
 
-    protected function starterPermissions(): array
+    /**
+     * @return array<string, int>
+     */
+    protected function seoLimitPermissions(int $aiRuns, int $audits, int $aiCreditCost): array
     {
         return [
+            'seo_ai_runs_per_month' => $aiRuns,
+            'seo_audits_per_month' => $audits,
+            'seo_audit_pages_per_run' => 1,
+            'credit_cost_seo_health_check_ai' => $aiCreditCost,
+        ];
+    }
+
+    protected function starterPermissions(): array
+    {
+        return array_merge([
             'credits_usage' => true,
             'credits_usage_limit' => 300,
             'ai_publishing_generate_content' => 1,
@@ -226,12 +240,12 @@ class StackPostsPlanSeeder extends Seeder
             'agent_email' => true,
             'agent_website' => true,
             'max_agents_per_project' => 4,
-        ];
+        ], $this->seoLimitPermissions(10, 30, 1));
     }
 
     protected function growthPermissions(): array
     {
-        return [
+        return array_merge([
             'credits_usage' => true,
             'credits_usage_limit' => 2000,
             'ai_publishing_generate_content' => 1,
@@ -275,12 +289,12 @@ class StackPostsPlanSeeder extends Seeder
             'agent_email' => true,
             'agent_website' => true,
             'max_agents_per_project' => 4,
-        ];
+        ], $this->seoLimitPermissions(40, 120, 1));
     }
 
     protected function agencyPermissions(): array
     {
-        return [
+        return array_merge([
             'credits_usage' => true,
             'credits_usage_limit' => -1,
             'ai_publishing_generate_content' => 1,
@@ -325,7 +339,7 @@ class StackPostsPlanSeeder extends Seeder
             'agent_email' => true,
             'agent_website' => true,
             'max_agents_per_project' => 4,
-        ];
+        ], $this->seoLimitPermissions(200, 500, 1));
     }
 
     protected function normalizePermissions(array $permissions): array
