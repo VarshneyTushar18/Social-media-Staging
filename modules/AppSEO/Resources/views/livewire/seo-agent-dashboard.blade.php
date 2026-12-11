@@ -16,7 +16,10 @@
     @endif
 
     <x-ui.card class="p-6 sm:p-8 space-y-4">
-        <x-ui.input wire:model="auditUrl" :label="__('Website URL')" placeholder="https://example.com" />
+        <x-ui.input wire:model="auditUrl" :label="__('Website URL')" placeholder="https://example.com" autocomplete="off" />
+        @error('auditUrl')
+            <p class="text-sm font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
+        @enderror
         <p class="text-sm" style="color: var(--theme-muted-text-color);">
             {{ __('AI cost: :credits per successful run.', ['credits' => $aiCostLabel]) }}
             @if ($aiRunsRemaining)
@@ -26,39 +29,78 @@
                 · {{ $nonAiRemaining }}
             @endif
         </p>
-        <x-ui.button type="button" wire:click="runSeoAudit" wire:loading.attr="disabled">
-            {{ __('Run health check') }}
+        <x-ui.button type="button" wire:click="runSeoAudit" wire:loading.attr="disabled" wire:target="runSeoAudit">
+            <span wire:loading.remove wire:target="runSeoAudit">
+                <i class="fa-solid fa-heart-pulse mr-2 text-[11px]"></i>
+                {{ __('Run health check') }}
+            </span>
+            <span wire:loading wire:target="runSeoAudit">{{ __('Analysing…') }}</span>
         </x-ui.button>
     </x-ui.card>
 
     @if (is_array($auditResult))
-        <x-ui.card class="p-6 sm:p-8 space-y-4">
-            <h2 class="text-lg font-semibold" style="color: var(--theme-header-text-color);">
-                {{ __('Score') }}: {{ (int) ($auditResult['score'] ?? 0) }}/100
-            </h2>
-            <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ e((string) ($auditResult['summary'] ?? '')) }}</p>
-            @if (! empty($auditResult['fixes']))
-                <ul class="space-y-2 text-sm">
-                    @foreach ($auditResult['fixes'] as $fix)
-                        <li wire:key="fix-{{ md5(json_encode($fix)) }}">
-                            <strong>{{ e((string) ($fix['area'] ?? '')) }}</strong>:
-                            {{ e((string) ($fix['issue'] ?? '')) }}
-                            — {{ e((string) ($fix['recommendation'] ?? '')) }}
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </x-ui.card>
+        @include('appwebsitebuilder::partials.audit-result-report', [
+            'auditResult' => $auditResult,
+            'auditRunId' => $auditRunId,
+            'sectionId' => 'seo-audit-report',
+            'generatedAt' => $auditReportGeneratedAt,
+            'showClose' => true,
+            'closeAction' => 'clearAuditReport',
+        ])
     @endif
 
-    @if (count($auditHistory ?? []) > 0)
-        <x-ui.card class="p-6">
-            <h2 class="text-base font-semibold mb-3" style="color: var(--theme-header-text-color);">{{ __('Recent audits') }}</h2>
-            <ul class="space-y-2 text-sm">
+    <x-ui.card class="p-6 sm:p-8 space-y-4">
+        <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Audit history') }}</h2>
+        @if (count($auditHistory ?? []) === 0)
+            <p class="text-sm" style="color: var(--theme-muted-text-color);">
+                {{ __('Past health checks for this project will appear here after you run an audit.') }}
+            </p>
+        @else
+            <ul
+                class="divide-y"
+                style="border-color: rgba(var(--theme-border-color-rgb), 0.4);"
+            >
                 @foreach ($auditHistory as $entry)
-                    <li wire:key="hist-{{ $entry['run_id'] }}">{{ e((string) ($entry['label'] ?? '')) }}</li>
+                    @php
+                        $historyRunId = (int) ($entry['run_id'] ?? 0);
+                        $historyScore = (int) ($entry['score'] ?? 0);
+                        $scoreColor = $historyScore >= 75 ? 'text-emerald-600' : ($historyScore >= 50 ? 'text-amber-600' : 'text-rose-600');
+                        $isActive = $historyRunId > 0 && (int) ($auditRunId ?? 0) === $historyRunId;
+                    @endphp
+                    <li
+                        wire:key="hist-{{ $historyRunId }}"
+                        class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between {{ $isActive ? 'rounded-lg bg-[color-mix(in_srgb,var(--theme-accent)_8%,transparent)] px-2 -mx-2' : '' }}"
+                    >
+                        <div class="min-w-0">
+                            <p class="break-all text-sm font-semibold" style="color: var(--theme-header-text-color);">
+                                {{ e((string) ($entry['target_label'] ?? __('Website'))) }}
+                            </p>
+                            <p class="mt-0.5 text-xs" style="color: var(--theme-muted-text-color);">
+                                {{ ! empty($entry['used_ai']) ? __('AI review') : __('Checklist review') }}
+                                @if (! empty($entry['created_at']))
+                                    · {{ $entry['created_at'] }}
+                                @endif
+                            </p>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-3">
+                            <div class="text-right">
+                                <p class="text-xl font-bold tabular-nums {{ $scoreColor }}">{{ $historyScore }}</p>
+                                <p class="text-[10px] font-semibold uppercase tracking-wide" style="color: var(--theme-muted-text-color);">{{ __('Score') }}</p>
+                            </div>
+                            @if ($historyRunId > 0)
+                                <x-ui.button
+                                    :href="route('portal.agents.seo.dashboard', ['run' => $historyRunId])"
+                                    variant="outline"
+                                    size="sm"
+                                    wire:navigate
+                                >
+                                    {{ __('View report') }}
+                                </x-ui.button>
+                            @endif
+                        </div>
+                    </li>
                 @endforeach
             </ul>
-        </x-ui.card>
-    @endif
+        @endif
+    </x-ui.card>
 </div>

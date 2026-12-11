@@ -6,6 +6,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
@@ -27,11 +28,47 @@ class SeoAgentDashboard extends Component
     /** @var array<string, mixed>|null */
     public ?array $auditResult = null;
 
+    #[Url(as: 'run', history: true, except: null)]
     public ?int $auditRunId = null;
+
+    public ?string $auditReportGeneratedAt = null;
 
     public function mount(): void
     {
         $this->guardAgent();
+
+        if ($this->auditRunId !== null && $this->auditRunId > 0) {
+            $this->restoreAuditRunFromStorage($this->auditRunId);
+        }
+    }
+
+    public function updatedAuditRunId(?int $runId): void
+    {
+        if ($runId === null || $runId < 1) {
+            $this->auditResult = null;
+            $this->auditReportGeneratedAt = null;
+
+            return;
+        }
+
+        $this->restoreAuditRunFromStorage($runId);
+    }
+
+    public function loadAuditRun(int $runId): void
+    {
+        $this->guardAgent();
+
+        $run = $this->findAuditRunForUser($runId);
+        abort_unless($run, 404);
+
+        $this->applyAuditRun($run, scroll: true);
+    }
+
+    public function clearAuditReport(): void
+    {
+        $this->auditResult = null;
+        $this->auditRunId = null;
+        $this->auditReportGeneratedAt = null;
     }
 
     public function runSeoAudit(WebsiteAuditRunner $runner, SeoAiBilling $billing): void
@@ -46,13 +83,19 @@ class SeoAgentDashboard extends Component
             @set_time_limit(90);
             $owner = SeoWorkspaceOwner::resolve($user) ?? $user;
             $payload = $runner->run($user, $this->auditUrl, (string) Str::uuid());
-            $this->auditResult = $payload['result'];
             $run = $payload['run'] ?? null;
-            $this->auditRunId = $run instanceof WebsiteAuditRun ? (int) $run->id : null;
+            if ($run instanceof WebsiteAuditRun) {
+                $this->applyAuditRun($run, scroll: true);
+            } else {
+                $this->auditResult = $payload['result'];
+                $this->auditRunId = null;
+                $this->auditReportGeneratedAt = now()->format('M d, Y H:i');
+            }
 
             session()->flash('success', ($payload['from_cache'] ?? false)
                 ? __('Cached public audit data (no charge, no monthly use).')
                 : __('SEO health check complete.'));
+
         } catch (RuntimeException $exception) {
             $this->addError('auditUrl', $exception->getMessage());
         } catch (Throwable $exception) {
@@ -136,5 +179,66 @@ class SeoAgentDashboard extends Component
         if ($project && $project->active_agent !== 'seo') {
             $project->forceFill(['active_agent' => 'seo'])->save();
         }
+    }
+
+    protected function restoreAuditRunFromStorage(int $runId): void
+    {
+        $run = $this->findAuditRunForUser($runId);
+
+        if ($run === null) {
+            $this->auditResult = null;
+            $this->auditRunId = null;
+            $this->auditReportGeneratedAt = null;
+
+            return;
+        }
+
+        $this->applyAuditRun($run, scroll: false);
+    }
+
+    protected function applyAuditRun(WebsiteAuditRun $run, bool $scroll = false): void
+    {
+        $result = $run->result;
+
+        if (! is_array($result)) {
+            $this->auditResult = null;
+            $this->auditRunId = null;
+            $this->auditReportGeneratedAt = null;
+
+            return;
+        }
+
+        $this->auditResult = $result;
+        $this->auditRunId = (int) $run->id;
+        $this->auditReportGeneratedAt = $run->created_at?->format('M d, Y H:i');
+        $label = trim((string) ($result['target_label'] ?? ''));
+        if ($label !== '' && trim($this->auditUrl) === '') {
+            $this->auditUrl = $label;
+        }
+
+        if ($scroll) {
+            $this->js('document.getElementById("seo-audit-report")?.scrollIntoView({ behavior: "smooth", block: "start" })');
+        }
+    }
+
+    protected function findAuditRunForUser(int $runId): ?WebsiteAuditRun
+    {
+        $user = auth()->user();
+
+        if ($user === null || ! Schema::hasTable('website_audit_runs')) {
+            return null;
+        }
+
+        $onboarding = app(AgencyOnboarding::class);
+        $project = $onboarding->activeProject($user);
+
+        return WebsiteAuditRun::query()
+            ->where('owner_user_id', (int) $user->id)
+            ->when(
+                $project !== null,
+                fn ($query) => $query->where('agency_project_id', $project->id),
+                fn ($query) => $query->whereNull('agency_project_id'),
+            )
+            ->find($runId);
     }
 }
