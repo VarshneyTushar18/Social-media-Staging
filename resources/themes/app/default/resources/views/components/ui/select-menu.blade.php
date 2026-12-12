@@ -46,10 +46,9 @@
         }
     }
 
-    $fieldAttributes = $attributes->except(['class'])->whereDoesntStartWith('wire:model');
 @endphp
 
-<x-ui.field :label="$label" :help="$help" :error="$error" {{ $fieldAttributes->merge(['class' => '']) }}>
+<x-ui.field :label="$label" :help="$help" :error="$error" {{ $attributes->only('class') }}>
     <div
         x-data="{
             open: false,
