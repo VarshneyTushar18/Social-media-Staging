@@ -388,7 +388,7 @@ if (! function_exists('auth_signup_enabled')) {
 if (! function_exists('auth_activation_email_enabled')) {
     function auth_activation_email_enabled(): bool
     {
-        return app(OptionStore::class)->get('auth_activation_email_new_user_status', '0') === '1';
+        return app(OptionStore::class)->get('auth_activation_email_new_user_status', '1') === '1';
     }
 }
 

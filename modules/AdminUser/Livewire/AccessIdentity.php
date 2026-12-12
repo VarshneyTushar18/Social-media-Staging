@@ -14,7 +14,7 @@ class AccessIdentity extends Component
 
     public string $auth_landing_page_status = '1';
     public string $auth_signup_page_status = '1';
-    public string $auth_activation_email_new_user_status = '0';
+    public string $auth_activation_email_new_user_status = '1';
     public string $auth_welcome_email_new_user_status = '0';
     public string $auth_user_change_email_status = '0';
     public string $auth_user_change_username_status = '0';
@@ -87,7 +87,7 @@ class AccessIdentity extends Component
         return [
             'auth_landing_page_status' => '1',
             'auth_signup_page_status' => '1',
-            'auth_activation_email_new_user_status' => '0',
+            'auth_activation_email_new_user_status' => '1',
             'auth_welcome_email_new_user_status' => '0',
             'auth_user_change_email_status' => '0',
             'auth_user_change_username_status' => '0',
