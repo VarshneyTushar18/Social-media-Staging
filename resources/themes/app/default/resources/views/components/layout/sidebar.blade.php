@@ -34,44 +34,48 @@
         class="flex h-full w-full flex-col border-r border-slate-300/70 bg-[var(--theme-sidebar-bg)] transition-[box-shadow] duration-[520ms] ease-[cubic-bezier(0.16,1,0.3,1)] dark:border-slate-800 dark:bg-[var(--theme-sidebar-bg)]"
         style="color: var(--theme-sidebar-text-color); border-color: var(--theme-border-color);"
     >
-        <div class="relative h-[76px] px-5 py-4" x-bind:class="sidebarPanelExpanded ? 'px-5 py-4' : 'px-3 py-4'">
+        <div class="relative flex items-center" style="min-height: 5.25rem; padding: 1rem 1.15rem;" x-bind:style="sidebarPanelExpanded ? 'min-height: 5.25rem; padding: 1rem 1.15rem;' : 'min-height: 5.25rem; padding: 1rem 0.65rem;'">
             <a
                 href="{{ $homeHref ?: route('portal.dashboard') }}"
                 wire:navigate
-                class="flex h-10 items-center rounded-[0.85rem] outline-none transition hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[var(--theme-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--theme-sidebar-bg)]"
+                class="flex w-full items-center rounded-[0.85rem] outline-none transition hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[var(--theme-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--theme-sidebar-bg)]"
                 x-bind:class="sidebarPanelExpanded ? 'justify-start' : 'justify-center'"
                 aria-label="{{ __('Open dashboard') }}"
             >
-                <div x-cloak x-show="sidebarContentVisible">
+                <div x-cloak x-show="sidebarContentVisible" class="flex w-full items-center">
                     <img
                         x-show="appearanceResolved !== 'dark'"
                         src="{{ $sidebarBrandDarkUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
-                        class="block h-8 w-auto max-w-none shrink-0"
+                        class="block shrink-0"
+                        style="height: 2.75rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
                     <img
                         x-show="appearanceResolved === 'dark'"
                         src="{{ $sidebarBrandLightUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
-                        class="block h-8 w-auto max-w-none shrink-0"
+                        class="block shrink-0"
+                        style="height: 2.75rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
                 </div>
 
-                <div x-cloak x-show="!sidebarContentVisible">
+                <div x-cloak x-show="!sidebarContentVisible" class="flex items-center justify-center">
                     <img
                         x-show="appearanceResolved !== 'dark'"
                         src="{{ $sidebarLogoDarkUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
-                        class="block h-8 w-8 max-w-none shrink-0"
+                        class="block shrink-0"
+                        style="height: 2.25rem; width: 2.25rem; object-fit: contain; object-position: center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
                     <img
                         x-show="appearanceResolved === 'dark'"
                         src="{{ $sidebarLogoLightUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
-                        class="block h-8 w-8 max-w-none shrink-0"
+                        class="block shrink-0"
+                        style="height: 2.25rem; width: 2.25rem; object-fit: contain; object-position: center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
                 </div>

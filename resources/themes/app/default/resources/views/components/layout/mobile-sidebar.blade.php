@@ -25,11 +25,11 @@
         style="z-index: 141; color: var(--theme-sidebar-text-color); border-color: var(--theme-border-color); background: var(--theme-sidebar-bg);"
         x-data="{ sidebarContentVisible: true, sidebarCollapsed: false, sidebarPanelExpanded: true }"
     >
-        <div class="relative h-[76px] px-5 py-4">
+        <div class="relative flex items-center" style="min-height: 5.25rem; padding: 1rem 1.15rem;">
             <a
                 href="{{ $homeHref ?: route('portal.dashboard') }}"
                 wire:navigate
-                class="flex h-10 items-center justify-start rounded-[0.85rem] outline-none transition hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[var(--theme-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--theme-sidebar-bg)]"
+                class="flex w-full items-center justify-start rounded-[0.85rem] outline-none transition hover:opacity-85 focus-visible:ring-2 focus-visible:ring-[var(--theme-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--theme-sidebar-bg)]"
                 aria-label="{{ __('Open dashboard') }}"
                 x-on:click="sidebarOpen = false"
             >
@@ -37,14 +37,16 @@
                     x-show="appearanceResolved !== 'dark'"
                     src="{{ $sidebarBrandDarkUrl }}"
                     alt="{{ config('app.name', 'Stackposts') }}"
-                    class="block h-8 w-auto max-w-none shrink-0"
+                    class="block shrink-0"
+                    style="height: 2.75rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                     onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                 >
                 <img
                     x-show="appearanceResolved === 'dark'"
                     src="{{ $sidebarBrandLightUrl }}"
                     alt="{{ config('app.name', 'Stackposts') }}"
-                    class="block h-8 w-auto max-w-none shrink-0"
+                    class="block shrink-0"
+                    style="height: 2.75rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                     onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                 >
             </a>
