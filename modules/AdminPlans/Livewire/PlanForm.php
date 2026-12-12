@@ -62,7 +62,11 @@ class PlanForm extends Component
 
     public function save(): void
     {
-        $validated = $this->validate($this->rules());
+        $this->form['name'] = trim((string) ($this->form['name'] ?? ''));
+        $this->form['slug'] = trim((string) ($this->form['slug'] ?? ''));
+        $this->form['desc'] = trim((string) ($this->form['desc'] ?? ''));
+
+        $validated = $this->validate($this->rules(), $this->messages());
         $isDefaultSignupPlan = (bool) $validated['form']['default_signup_plan'];
         $isFreePlan = (bool) $validated['form']['free_plan'];
         $isEnabled = (bool) $validated['form']['status'];
@@ -187,21 +191,63 @@ class PlanForm extends Component
 
     protected function rules(): array
     {
-        return [
-            'form.name' => ['required', 'string', 'max:255', Rule::unique('plans', 'name')->ignore($this->plan?->id)],
-            'form.slug' => ['nullable', 'string', 'max:255', Rule::unique('plans', 'slug')->ignore($this->plan?->id)],
+        return array_merge([
+            'form.name' => ['required', 'string', 'min:2', 'max:255', 'regex:/\p{L}/u', Rule::unique('plans', 'name')->ignore($this->plan?->id)],
+            'form.slug' => ['nullable', 'string', 'max:255', 'alpha_dash:ascii', Rule::unique('plans', 'slug')->ignore($this->plan?->id)],
             'form.status' => ['required', Rule::in(['0', '1'])],
             'form.featured' => ['required', Rule::in(['0', '1'])],
-            'form.currency' => ['required', Rule::in(CurrencyCatalog::codes())],
-            'form.price' => ['nullable', 'numeric', 'min:0'],
+            'form.currency' => ['required', 'string', Rule::in(CurrencyCatalog::codes())],
+            'form.price' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99', 'decimal:0,2'],
             'form.type' => ['required', Rule::in(['1', '2', '3'])],
             'form.free_plan' => ['required', Rule::in(['0', '1'])],
             'form.default_signup_plan' => ['required', Rule::in(['0', '1'])],
-            'form.trial_day' => ['nullable', 'integer', 'min:-1'],
-            'form.position' => ['nullable', 'integer', 'min:0'],
-            'form.desc' => ['nullable', 'string'],
+            'form.trial_day' => ['nullable', 'integer', 'min:-1', 'max:3650'],
+            'form.position' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'form.desc' => ['nullable', 'string', 'max:5000'],
             'permissionsState' => ['nullable', 'array'],
+        ], $this->permissionRules());
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'form.name.regex' => __('The plan name must contain at least one letter.'),
+            'form.slug.alpha_dash' => __('The slug may only contain letters, numbers, dashes, and underscores.'),
+            'form.price.decimal' => __('The price may have at most 2 decimal places.'),
+            'permissionsState.*.*.min' => __('Enter a value of at least :min.'),
+            'permissionsState.*.*.numeric' => __('Enter a valid number.'),
         ];
+    }
+
+    protected function permissionRules(): array
+    {
+        $rules = [];
+
+        foreach ($this->permissionSchema()->definitions() as $definition) {
+            $sectionKey = (string) ($definition['key'] ?? '');
+            $type = $definition['type'] ?? 'toggle';
+
+            if ($sectionKey === '' || $type === 'toggle') {
+                continue;
+            }
+
+            foreach ($definition['fields'] ?? [] as $field) {
+                $path = 'permissionsState.'.$sectionKey.'.'.$field['key'];
+                $fieldType = $field['type'] ?? 'boolean';
+
+                if ($fieldType === 'number') {
+                    $min = $sectionKey === 'credits_usage' && $field['key'] !== 'credits_usage_limit' ? 0 : -1;
+                    $rules[$path] = ['nullable', 'numeric', 'min:'.$min, 'max:1000000000'];
+                } elseif ($fieldType === 'choice') {
+                    $rules[$path] = ['nullable', Rule::in(collect($field['options'] ?? [])->pluck('value')->map(fn ($value) => (string) $value)->all())];
+                } elseif ($fieldType === 'checkbox_list') {
+                    $rules[$path] = ['nullable', 'array'];
+                    $rules[$path.'.*'] = [Rule::in(collect($field['options'] ?? [])->pluck('key')->map(fn ($value) => (string) $value)->all())];
+                }
+            }
+        }
+
+        return $rules;
     }
 
     protected function uniqueSlug(string $value, ?AdminPlan $plan = null): string

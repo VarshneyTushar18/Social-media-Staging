@@ -33,11 +33,24 @@ class ResetPasswordPage extends Component
 
     public function resetPassword()
     {
+        $this->email = trim($this->email);
+
+        if (trim($this->token) === '' || strlen($this->token) > 255) {
+            $this->addError('email', __('This password reset link is invalid. Request a new one.'));
+
+            return null;
+        }
+
         $validated = $this->validate([
-            'token' => ['required', 'string'],
-            'email' => ['required', 'string', 'email'],
+            'token' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email:rfc', 'max:255'],
             'password' => $this->passwordRules(),
             'password_confirmation' => ['required', 'string'],
+        ], [
+            'email.required' => __('Enter your email address.'),
+            'email.email' => __('Enter a valid email address.'),
+            'email.max' => __('Email must be 255 characters or fewer.'),
+            'password_confirmation.required' => __('Confirm your new password.'),
         ]);
 
         if (function_exists('captcha_enabled') && captcha_enabled()) {

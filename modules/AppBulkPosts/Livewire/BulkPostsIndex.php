@@ -44,14 +44,41 @@ class BulkPostsIndex extends Component
 
     public function save(): mixed
     {
+        abort_unless($this->bulkPostsEnabled(), 404);
+
+        if (is_string($this->interval_minutes)) {
+            $this->interval_minutes = trim($this->interval_minutes);
+        }
+
+        $this->campaign_id = trim($this->campaign_id);
+
         $validated = $this->validate([
-            'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
-            'interval_minutes' => ['nullable', 'integer', 'min:1'],
-            'account_ids' => ['required', 'array', 'min:1'],
-            'account_ids.*' => ['integer'],
-            'campaign_id' => ['nullable', 'integer'],
-            'label_ids' => ['nullable', 'array'],
-            'label_ids.*' => ['integer'],
+            'csv_file' => ['required', 'file', 'extensions:csv,txt', 'mimes:csv,txt', 'max:10240'],
+            'interval_minutes' => ['nullable', 'integer', 'min:1', 'max:43200'],
+            'account_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'account_ids.*' => ['integer', 'min:1', 'distinct'],
+            'campaign_id' => ['nullable', 'integer', 'min:1'],
+            'label_ids' => ['nullable', 'array', 'max:100'],
+            'label_ids.*' => ['integer', 'min:1', 'distinct'],
+        ], [
+            'csv_file.required' => __('Choose a CSV file to import.'),
+            'csv_file.file' => __('Upload a valid CSV file.'),
+            'csv_file.extensions' => __('The file must be a .csv file.'),
+            'csv_file.mimes' => __('The file must be a .csv file.'),
+            'csv_file.max' => __('The CSV file must be 10 MB or smaller.'),
+            'interval_minutes.integer' => __('Interval must be a whole number of minutes.'),
+            'interval_minutes.min' => __('Interval must be at least 1 minute.'),
+            'interval_minutes.max' => __('Interval must be 43200 minutes (30 days) or less.'),
+            'account_ids.required' => __('Select at least one channel.'),
+            'account_ids.min' => __('Select at least one channel.'),
+            'account_ids.max' => __('Select 200 channels or fewer.'),
+            'account_ids.*.integer' => __('Select channels from the list.'),
+            'account_ids.*.min' => __('Select channels from the list.'),
+            'campaign_id.integer' => __('Choose a campaign from the list.'),
+            'campaign_id.min' => __('Choose a campaign from the list.'),
+            'label_ids.max' => __('Select 100 labels or fewer.'),
+            'label_ids.*.integer' => __('Select labels from the list.'),
+            'label_ids.*.min' => __('Select labels from the list.'),
         ]);
 
         $workspaceOwnerUserId = $this->workspaceOwnerUserId();
@@ -72,6 +99,18 @@ class BulkPostsIndex extends Component
             ->map(fn ($id) => (int) $id)
             ->values()
             ->all();
+
+        if ($accountIds === []) {
+            $this->addError('account_ids', __('Select at least one channel you can publish to.'));
+
+            return null;
+        }
+
+        if (filled($validated['campaign_id'] ?? null) && ! $campaignId) {
+            $this->addError('campaign_id', __('Choose a campaign from the list.'));
+
+            return null;
+        }
 
         $batch = $this->csvService->import($validated['csv_file'], auth()->user(), [
             'account_ids' => $accountIds,

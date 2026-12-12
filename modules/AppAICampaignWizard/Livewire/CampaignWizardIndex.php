@@ -6,6 +6,8 @@ use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AdminUser\Models\Team;
@@ -32,7 +34,9 @@ class CampaignWizardIndex extends Component
     public string $language = 'en';
     public string $tone = 'professional';
     public array $selectedAccountIds = [];
+    #[Locked]
     public array $result = [];
+    #[Locked]
     public int $draftsCreated = 0;
 
     public function mount(): void
@@ -51,7 +55,14 @@ class CampaignWizardIndex extends Component
     {
         abort_unless($this->campaignWizardAvailable(), 404);
 
-        $validated = $this->validate($this->rules());
+        $this->trimInputs();
+        $validated = $this->validate($this->rules(), $this->messages());
+
+        if ($this->selectedAccounts()->isEmpty()) {
+            $this->addError('selectedAccountIds', __('Select at least one connected channel.'));
+
+            return;
+        }
 
         try {
             $planOwner = $this->aiStudioPlanOwner();
@@ -132,12 +143,13 @@ class CampaignWizardIndex extends Component
             return;
         }
 
+        $this->trimInputs();
         $validated = $this->validate([
             'campaignName' => ['required', 'string', 'max:120'],
             'startDate' => ['required', 'date'],
-            'selectedAccountIds' => ['required', 'array', 'min:1'],
-            'selectedAccountIds.*' => ['integer'],
-        ]);
+            'selectedAccountIds' => ['required', 'array', 'min:1', 'max:50'],
+            'selectedAccountIds.*' => ['integer', 'min:1'],
+        ], $this->messages());
 
         $accounts = $this->selectedAccounts();
 
@@ -279,19 +291,65 @@ class CampaignWizardIndex extends Component
     protected function rules(): array
     {
         $languageCodes = collect(world_languages())->pluck('code')->map(fn ($code) => (string) $code)->all();
+        $toneValues = collect($this->toneOptions())
+            ->pluck('value')
+            ->push((string) $this->aiStudioSetting('default_tone', 'professional'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
 
         return [
             'campaignName' => ['required', 'string', 'max:120'],
             'campaignGoal' => ['required', 'string', 'max:2000'],
             'offer' => ['nullable', 'string', 'max:1200'],
             'audience' => ['required', 'string', 'max:1200'],
-            'startDate' => ['required', 'date'],
+            'startDate' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now($this->currentTimezone())->toDateString()],
             'days' => ['required', 'integer', 'min:3', 'max:31'],
-            'language' => ['required', 'string', 'max:12', 'in:'.implode(',', $languageCodes)],
-            'tone' => ['required', 'string', 'max:40'],
-            'selectedAccountIds' => ['required', 'array', 'min:1'],
-            'selectedAccountIds.*' => ['integer'],
+            'language' => ['required', 'string', 'max:12', Rule::in($languageCodes)],
+            'tone' => ['required', 'string', 'max:40', Rule::in($toneValues)],
+            'selectedAccountIds' => ['required', 'array', 'min:1', 'max:50'],
+            'selectedAccountIds.*' => ['integer', 'min:1'],
         ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'campaignName.required' => __('Enter a campaign name.'),
+            'campaignName.max' => __('Campaign name must be 120 characters or fewer.'),
+            'campaignGoal.required' => __('Describe the campaign goal.'),
+            'campaignGoal.max' => __('Campaign goal must be 2000 characters or fewer.'),
+            'offer.max' => __('Offer must be 1200 characters or fewer.'),
+            'audience.required' => __('Describe the target audience.'),
+            'audience.max' => __('Audience must be 1200 characters or fewer.'),
+            'startDate.required' => __('Choose a start date.'),
+            'startDate.date_format' => __('Choose a valid start date.'),
+            'startDate.date' => __('Choose a valid start date.'),
+            'startDate.after_or_equal' => __('Start date cannot be in the past.'),
+            'days.required' => __('Enter the number of campaign days.'),
+            'days.integer' => __('Campaign days must be a whole number.'),
+            'days.min' => __('Campaign must run at least :min days.'),
+            'days.max' => __('Campaign can run at most :max days.'),
+            'language.in' => __('Choose a valid language.'),
+            'tone.in' => __('Choose a valid tone.'),
+            'selectedAccountIds.required' => __('Select at least one connected channel.'),
+            'selectedAccountIds.min' => __('Select at least one connected channel.'),
+            'selectedAccountIds.max' => __('Too many channels selected.'),
+            'selectedAccountIds.*.integer' => __('One or more selected channels are invalid.'),
+            'selectedAccountIds.*.min' => __('One or more selected channels are invalid.'),
+        ];
+    }
+
+    protected function trimInputs(): void
+    {
+        $this->campaignName = preg_replace('/\s+/', ' ', trim($this->campaignName)) ?? '';
+        $this->campaignGoal = trim($this->campaignGoal);
+        $this->offer = trim($this->offer);
+        $this->audience = trim($this->audience);
+        $this->startDate = trim($this->startDate);
+        $this->language = trim($this->language);
+        $this->tone = trim($this->tone);
     }
 
     protected function accounts(): Collection

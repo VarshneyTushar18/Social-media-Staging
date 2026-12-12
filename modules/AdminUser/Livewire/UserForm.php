@@ -5,6 +5,7 @@ namespace Modules\AdminUser\Livewire;
 use App\Support\Storage\StorageDriverManager;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Modules\AdminPlans\Models\AdminPlan;
@@ -70,7 +71,11 @@ class UserForm extends Component
     {
         $user = $this->userRecord();
 
-        $validated = $this->validate($this->rules());
+        foreach (['name', 'username', 'email', 'locale', 'timezone'] as $field) {
+            $this->form[$field] = trim((string) ($this->form[$field] ?? ''));
+        }
+
+        $validated = $this->validate($this->rules(), $this->messages());
         $isSuperAdmin = (bool) $validated['form']['is_super_admin'];
 
         $defaultSignupPlan = null;
@@ -229,23 +234,42 @@ class UserForm extends Component
 
     protected function rules(): array
     {
+        $user = $this->userRecord();
+
         $passwordRules = $this->userId
-            ? ['nullable', 'string', 'min:8', 'same:password_confirmation']
-            : ['required', 'string', 'min:8', 'same:password_confirmation'];
+            ? ['nullable', 'string', 'min:8', 'max:255', Password::default(), 'same:password_confirmation']
+            : ['required', 'string', 'min:8', 'max:255', Password::default(), 'same:password_confirmation'];
+
+        $nameChanged = ! $user || (string) ($this->form['name'] ?? '') !== (string) $user->name;
+        $usernameChanged = ! $user || (string) ($this->form['username'] ?? '') !== (string) $user->username;
 
         return [
-            'form.name' => ['required', 'string', 'max:255'],
-            'form.username' => ['required', 'string', 'max:255', Rule::unique('users', 'username')->ignore($this->userId)],
-            'form.email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->userId)],
-            'form.locale' => ['nullable', 'string', 'max:10'],
+            'form.name' => $nameChanged
+                ? ['required', 'string', 'min:2', 'max:255', 'regex:/\p{L}/u']
+                : ['required', 'string', 'max:255'],
+            'form.username' => $usernameChanged
+                ? ['required', 'string', 'min:3', 'max:50', 'alpha_dash:ascii', Rule::unique('users', 'username')->ignore($this->userId)]
+                : ['required', 'string', 'max:255', Rule::unique('users', 'username')->ignore($this->userId)],
+            'form.email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($this->userId)],
+            'form.locale' => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})*$/'],
             'form.timezone' => ['required', 'string', 'timezone:all', Rule::in(timezone_options())],
-            'form.role_id' => ['nullable', 'integer', Rule::exists('admin_roles', 'id')],
+            'form.role_id' => ['nullable', 'integer', 'min:1', Rule::exists('admin_roles', 'id')],
             'form.is_super_admin' => ['required', 'boolean'],
-            'form.plan_id' => ['nullable', 'integer', Rule::exists('plans', 'id')],
+            'form.plan_id' => ['nullable', 'integer', 'min:1', Rule::exists('plans', 'id')],
             'form.plan_expires_at' => ['nullable', 'date'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'password' => $passwordRules,
-            'password_confirmation' => $this->userId ? ['nullable', 'string', 'min:8'] : ['required', 'string', 'min:8'],
+            'password_confirmation' => $this->userId ? ['nullable', 'string', 'max:255'] : ['required', 'string', 'max:255'],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'form.name.regex' => __('The name must contain at least one letter.'),
+            'form.username.alpha_dash' => __('The username may only contain letters, numbers, dashes, and underscores.'),
+            'form.locale.regex' => __('Select a valid language.'),
+            'password.same' => __('The password confirmation does not match.'),
         ];
     }
 

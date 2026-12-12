@@ -13,6 +13,7 @@ use Modules\AppSEO\Support\SeoSavedSitesAccess;
 use Modules\AppSEO\Support\SeoSiteDirectory;
 use Modules\AppSEO\Support\SeoSitesSchedule;
 use Modules\AppSEO\Support\SeoWorkspaceOwner;
+use Modules\AppWebsiteBuilder\Support\WebsiteUrlInput;
 use RuntimeException;
 
 #[Title('SEO sites')]
@@ -31,10 +32,14 @@ class SeoSitesIndex extends Component
     {
         $this->guardAgent();
         $this->resetErrorBag();
+        $this->url = WebsiteUrlInput::normalize($this->url);
+        $this->label = preg_replace('/\s+/', ' ', trim($this->label)) ?? '';
         $this->validate([
-            'url' => ['required', 'string', 'max:2048'],
+            'url' => WebsiteUrlInput::rules(),
             'label' => ['nullable', 'string', 'max:120'],
-        ]);
+        ], array_merge(WebsiteUrlInput::messages('url'), [
+            'label.max' => __('Label must be 120 characters or fewer.'),
+        ]));
 
         $user = auth()->user();
         abort_unless($user, 403);

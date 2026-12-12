@@ -47,6 +47,10 @@ class AccessIdentity extends Component
 
     public function save(): void
     {
+        foreach (array_keys($this->stateKeys()) as $key) {
+            $this->{$key} = trim((string) $this->{$key});
+        }
+
         $validated = $this->validate([
             'auth_landing_page_status' => ['required', 'in:0,1'],
             'auth_signup_page_status' => ['required', 'in:0,1'],
@@ -57,17 +61,22 @@ class AccessIdentity extends Component
             'auth_two_factor_authentication_status' => ['required', 'in:0,1'],
 
             'auth_facebook_login_status' => ['required', 'in:0,1'],
-            'auth_facebook_login_app_id' => ['nullable', 'string', 'max:255'],
-            'auth_facebook_login_app_secret' => ['nullable', 'string', 'max:255'],
-            'auth_facebook_login_app_version' => ['nullable', 'string', 'max:50'],
+            'auth_facebook_login_app_id' => ['nullable', 'required_if:auth_facebook_login_status,1', 'string', 'max:255', 'not_regex:/\s/'],
+            'auth_facebook_login_app_secret' => ['nullable', 'required_if:auth_facebook_login_status,1', 'string', 'max:255', 'not_regex:/\s/'],
+            'auth_facebook_login_app_version' => ['nullable', 'string', 'max:50', 'regex:/^v\d+(?:\.\d+)?$/'],
 
             'auth_google_login_status' => ['required', 'in:0,1'],
-            'auth_google_login_client_id' => ['nullable', 'string', 'max:255'],
-            'auth_google_login_client_secret' => ['nullable', 'string', 'max:255'],
+            'auth_google_login_client_id' => ['nullable', 'required_if:auth_google_login_status,1', 'string', 'max:255', 'not_regex:/\s/'],
+            'auth_google_login_client_secret' => ['nullable', 'required_if:auth_google_login_status,1', 'string', 'max:255', 'not_regex:/\s/'],
 
             'auth_x_login_status' => ['required', 'in:0,1'],
-            'auth_x_login_client_id' => ['nullable', 'string', 'max:255'],
-            'auth_x_login_client_secret' => ['nullable', 'string', 'max:255'],
+            'auth_x_login_client_id' => ['nullable', 'required_if:auth_x_login_status,1', 'string', 'max:255', 'not_regex:/\s/'],
+            'auth_x_login_client_secret' => ['nullable', 'required_if:auth_x_login_status,1', 'string', 'max:255', 'not_regex:/\s/'],
+        ], [
+            '*.required_if' => __('This field is required when the provider is enabled.'),
+            '*.not_regex' => __('This value may not contain spaces.'),
+            'auth_facebook_login_app_version.regex' => __('Use a Graph API version like v22.0.'),
+            '*.in' => __('Select a valid option.'),
         ]);
 
         foreach ($validated as $key => $value) {

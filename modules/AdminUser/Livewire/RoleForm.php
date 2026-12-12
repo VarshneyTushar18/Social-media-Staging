@@ -39,12 +39,32 @@ class RoleForm extends Component
     {
         $role = $this->roleRecord();
 
+        foreach (['name', 'slug', 'description'] as $field) {
+            $this->form[$field] = trim((string) ($this->form[$field] ?? ''));
+        }
+
+        $allowedPermissions = collect(AdminPermissionCatalog::groups())
+            ->flatMap(fn (array $group) => collect($group['permissions'] ?? [])->pluck('key'))
+            ->merge($role?->permissions ?? [])
+            ->filter(fn ($key) => is_string($key) && $key !== '')
+            ->unique()
+            ->values()
+            ->all();
+
         $validated = $this->validate([
-            'form.name' => ['required', 'string', 'max:255', Rule::unique('admin_roles', 'name')->ignore($this->roleId)],
-            'form.slug' => ['nullable', 'string', 'max:255', Rule::unique('admin_roles', 'slug')->ignore($this->roleId)],
-            'form.description' => ['nullable', 'string'],
+            'form.name' => ['required', 'string', 'min:2', 'max:255', 'regex:/\p{L}/u', Rule::unique('admin_roles', 'name')->ignore($this->roleId)],
+            'form.slug' => ['nullable', 'string', 'max:255', 'alpha_dash:ascii', Rule::unique('admin_roles', 'slug')->ignore($this->roleId)],
+            'form.description' => ['nullable', 'string', 'max:5000'],
             'selectedPermissions' => ['nullable', 'array'],
-            'selectedPermissions.*' => ['string'],
+            'selectedPermissions.*' => ['string', 'max:255', Rule::in($allowedPermissions)],
+        ], [
+            'form.name.regex' => __('The role name must contain at least one letter.'),
+            'form.slug.alpha_dash' => __('The slug may only contain letters, numbers, dashes, and underscores.'),
+            'selectedPermissions.*.in' => __('One or more selected permissions are not valid.'),
+        ], [
+            'form.name' => __('Role name'),
+            'form.slug' => __('Slug'),
+            'form.description' => __('Description'),
         ]);
 
         $payload = [

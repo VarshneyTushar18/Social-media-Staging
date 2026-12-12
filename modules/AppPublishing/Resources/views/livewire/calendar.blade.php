@@ -2834,7 +2834,7 @@
                                 <p class="text-sm" style="color: var(--theme-muted-text-color);">
                                     {{ __('Track and report on your social marketing campaigns with the Campaign Planner, notes and more.') }}
                                 </p>
-                                <x-ui.select wire:model.defer="composer.campaign_id">
+                                <x-ui.select wire:model.defer="composer.campaign_id" :error="$errors->first('composer.campaign_id')">
                                     <option value="">{{ __('No campaign') }}</option>
                                     @foreach ($composerCampaigns as $campaign)
                                         <option value="{{ $campaign->id }}">{{ $campaign->name }}{{ $campaign->status !== 'active' ? ' ('.str($campaign->status)->headline().')' : '' }}</option>
@@ -2856,6 +2856,10 @@
                                     :placeholder="__('Search or pick labels...')"
                                     :empty-label="__('No matching labels found.')"
                                 />
+                                @php($composerLabelsError = (string) ($errors->first('composer.label_ids') ?: $errors->first('composer.label_ids.*')))
+                                @if ($composerLabelsError !== '')
+                                    <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $composerLabelsError }}</p>
+                                @endif
                             </div>
                         </div>
 
@@ -2962,8 +2966,9 @@
                                                     <template x-if="slotIndex === 0">
                                                         <div class="space-y-2.5">
                                                             <label class="text-sm font-medium" style="color: var(--theme-header-text-color);">{{ __('Schedule slot') }}</label>
-                                                            <template x-if="@js((string) $errors->first('composer.schedule_slots')) !== ''">
-                                                                <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('composer.schedule_slots') }}</p>
+                                                            @php($scheduleSlotsError = (string) ($errors->first('composer.schedule_slots') ?: $errors->first('composer.schedule_slots.*')))
+                                                            <template x-if="@js($scheduleSlotsError) !== ''">
+                                                                <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $scheduleSlotsError }}</p>
                                                             </template>
                                                         </div>
                                                     </template>

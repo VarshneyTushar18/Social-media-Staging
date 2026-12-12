@@ -53,17 +53,33 @@ class GroupWorkspace extends Component
         $user = auth()->user();
         $workspaceOwnerUserId = $this->workspaceOwnerUserId();
         $accessibleAccountIds = $this->accessibleAccountIds();
+        $this->name = preg_replace('/\s+/u', ' ', trim($this->name)) ?? '';
+        $this->description = trim($this->description);
+        $this->color = trim($this->color);
+
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['required', 'string', 'min:2', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'color' => ['required', 'string', 'max:24'],
+            'color' => ['required', 'string', 'max:24', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
             'groupStatus' => ['required', Rule::in(['active', 'inactive'])],
-            'accountIds' => ['nullable', 'array'],
+            'accountIds' => ['nullable', 'array', 'max:500'],
             'accountIds.*' => [
                 'integer',
+                'distinct',
                 Rule::in($accessibleAccountIds),
             ],
-        ], [], [
+        ], [
+            'name.required' => __('Enter a group name.'),
+            'name.min' => __('Group name must be at least 2 characters.'),
+            'name.max' => __('Group name must be 120 characters or fewer.'),
+            'description.max' => __('Description must be 1000 characters or fewer.'),
+            'color.required' => __('Choose an accent color.'),
+            'color.regex' => __('Choose a valid hex color, for example #2563eb.'),
+            'groupStatus.in' => __('Choose a status from the list.'),
+            'accountIds.max' => __('Select 500 accounts or fewer.'),
+            'accountIds.*.in' => __('Select accounts from your workspace.'),
+            'accountIds.*.integer' => __('Select accounts from your workspace.'),
+        ], [
             'groupStatus' => __('status'),
             'accountIds' => __('accounts'),
         ]);
@@ -160,14 +176,16 @@ class GroupWorkspace extends Component
         abort_unless($this->groupsEnabled(), 404);
 
         $baseQuery = $this->groupQuery()->withCount('accounts')->with('accounts');
+        $this->search = mb_substr($this->search, 0, 255);
+        $search = trim($this->search);
 
         $groups = (clone $baseQuery)
-            ->when($this->search !== '', function ($query): void {
-                $query->where(function ($nested): void {
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($nested) use ($search): void {
                     $nested
-                        ->where('name', 'like', '%'.$this->search.'%')
-                        ->orWhere('description', 'like', '%'.$this->search.'%')
-                        ->orWhere('slug', 'like', '%'.$this->search.'%');
+                        ->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('description', 'like', '%'.$search.'%')
+                        ->orWhere('slug', 'like', '%'.$search.'%');
                 });
             })
             ->when(in_array($this->statusFilter, ['active', 'inactive'], true), function ($query): void {

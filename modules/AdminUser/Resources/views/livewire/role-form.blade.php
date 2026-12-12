@@ -30,6 +30,10 @@
                     <div>
                         <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Module permissions') }}</p>
                         <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Choose what this role can view, create, edit, delete, or export per module.') }}</p>
+                        @php $permissionError = $errors->first('selectedPermissions') ?: $errors->first('selectedPermissions.*'); @endphp
+                        @if ($permissionError)
+                            <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $permissionError }}</p>
+                        @endif
                     </div>
 
                     <div class="grid gap-4">

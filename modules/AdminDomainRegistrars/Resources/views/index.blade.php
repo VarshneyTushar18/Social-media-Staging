@@ -10,8 +10,8 @@
                     :value="$domain_godaddy_env"
                 />
 
-                <x-ui.input wire:model="domain_godaddy_api_key" :label="__('API key')" autocomplete="off" />
-                <x-ui.input wire:model="domain_godaddy_api_secret" :label="__('API secret')" type="password" autocomplete="new-password" />
+                <x-ui.input wire:model="domain_godaddy_api_key" :label="__('API key')" autocomplete="off" :error="$errors->first('domain_godaddy_api_key')" />
+                <x-ui.input wire:model="domain_godaddy_api_secret" :label="__('API secret')" type="password" autocomplete="new-password" :error="$errors->first('domain_godaddy_api_secret')" />
             </x-theme.section-card>
 
             <x-theme.section-card :title="__('Namecheap')" body-class="space-y-5 p-6">
@@ -23,10 +23,10 @@
                     :value="$domain_namecheap_sandbox"
                 />
 
-                <x-ui.input wire:model="domain_namecheap_api_user" :label="__('API user')" autocomplete="off" />
-                <x-ui.input wire:model="domain_namecheap_api_key" :label="__('API key')" type="password" autocomplete="new-password" />
-                <x-ui.input wire:model="domain_namecheap_username" :label="__('Account username')" autocomplete="off" />
-                <x-ui.input wire:model="domain_namecheap_client_ip" :label="__('Client IP (whitelisted)')" placeholder="203.0.113.10" autocomplete="off" />
+                <x-ui.input wire:model="domain_namecheap_api_user" :label="__('API user')" autocomplete="off" :error="$errors->first('domain_namecheap_api_user')" />
+                <x-ui.input wire:model="domain_namecheap_api_key" :label="__('API key')" type="password" autocomplete="new-password" :error="$errors->first('domain_namecheap_api_key')" />
+                <x-ui.input wire:model="domain_namecheap_username" :label="__('Account username')" autocomplete="off" :error="$errors->first('domain_namecheap_username')" />
+                <x-ui.input wire:model="domain_namecheap_client_ip" :label="__('Client IP (whitelisted)')" placeholder="203.0.113.10" autocomplete="off" :error="$errors->first('domain_namecheap_client_ip')" />
             </x-theme.section-card>
 
             <x-theme.section-card :title="__('Hostinger')" body-class="space-y-5 p-6">
@@ -35,6 +35,7 @@
                     :label="__('API token')"
                     type="password"
                     autocomplete="new-password"
+                    :error="$errors->first('domain_hostinger_api_token')"
                 />
             </x-theme.section-card>
 
@@ -44,6 +45,7 @@
                     :label="__('API key')"
                     type="password"
                     autocomplete="new-password"
+                    :error="$errors->first('domain_namesilo_api_key')"
                 />
             </x-theme.section-card>
 

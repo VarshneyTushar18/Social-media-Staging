@@ -79,17 +79,35 @@ class CategoryForm extends Component
 
     public function save(): mixed
     {
+        $this->slug = trim($this->slug);
+        $this->icon = trim($this->icon);
+        $this->color = trim($this->color);
+        $this->sortOrder = trim($this->sortOrder);
+
+        if ($this->slug !== '') {
+            $this->slug = Str::slug($this->slug) ?: $this->slug;
+        }
+
         $validated = $this->validate([
             'nameTranslations' => ['required', 'array'],
             'nameTranslations.*' => ['nullable', 'string', 'max:255'],
             'descriptionTranslations' => ['nullable', 'array'],
-            'descriptionTranslations.*' => ['nullable', 'string'],
-            'slug' => ['nullable', 'string', 'max:255', Rule::unique('blog_categories', 'slug')->ignore($this->category?->id)],
-            'icon' => ['nullable', 'string', 'max:255'],
-            'color' => ['required', 'string', 'max:32'],
-            'sortOrder' => ['nullable', 'integer', 'min:0'],
+            'descriptionTranslations.*' => ['nullable', 'string', 'max:2000'],
+            'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('blog_categories', 'slug')->ignore($this->category?->id)],
+            'icon' => ['nullable', 'string', 'max:255', 'not_regex:/[<>"\'`]/'],
+            'color' => ['required', 'string', 'max:32', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
+            'sortOrder' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'status' => ['required', 'in:0,1'],
             'autoTranslateMissing' => ['nullable', 'boolean'],
+        ], [
+            'nameTranslations.*.max' => __('The name may not be greater than 255 characters.'),
+            'descriptionTranslations.*.max' => __('The description may not be greater than 2000 characters.'),
+            'slug.regex' => __('The slug may only contain lowercase letters, numbers, and single hyphens.'),
+            'slug.unique' => __('This slug is already used by another category.'),
+            'icon.not_regex' => __('The icon class contains invalid characters.'),
+            'color.regex' => __('The color must be a valid hex value such as #0f766e.'),
+            'sortOrder.integer' => __('The sort order must be a whole number.'),
+            'sortOrder.min' => __('The sort order must be 0 or greater.'),
         ]);
 
         $defaultLocale = $this->defaultLocale();
@@ -98,6 +116,20 @@ class CategoryForm extends Component
         if (($nameTranslations[$defaultLocale] ?? '') === '') {
             throw ValidationException::withMessages([
                 "nameTranslations.{$defaultLocale}" => __('The default language name is required.'),
+            ]);
+        }
+
+        $slug = Str::slug(trim(($validated['slug'] ?? '') ?: $nameTranslations[$defaultLocale]));
+
+        if ($slug === '') {
+            throw ValidationException::withMessages([
+                'slug' => __('Please enter a slug using letters, numbers, and hyphens.'),
+            ]);
+        }
+
+        if (BlogCategory::query()->where('slug', $slug)->when($this->category?->id, fn ($query, $id) => $query->whereKeyNot($id))->exists()) {
+            throw ValidationException::withMessages([
+                'slug' => __('This slug is already used by another category.'),
             ]);
         }
 
@@ -125,7 +157,7 @@ class CategoryForm extends Component
             'name_translations' => $nameTranslations,
             'description' => $descriptionTranslations[$defaultLocale] ?? null,
             'description_translations' => $descriptionTranslations,
-            'slug' => Str::slug(trim($validated['slug'] ?: $defaultName)),
+            'slug' => $slug,
             'icon' => trim((string) $validated['icon']) ?: null,
             'color' => trim((string) $validated['color']),
             'sort_order' => (int) ($validated['sortOrder'] ?? 0),

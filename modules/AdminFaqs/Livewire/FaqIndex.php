@@ -132,10 +132,10 @@ class FaqIndex extends Component
 
     public function saveForm(array $form): void
     {
-        $this->titleTranslations = $this->normalizeTranslationInput($form['titleTranslations'] ?? []);
-        $this->contentTranslations = $this->normalizeTranslationInput($form['contentTranslations'] ?? []);
-        $this->slug = Str::slug(trim((string) ($form['slug'] ?? '')));
-        $this->status = (string) ($form['status'] ?? '1');
+        $this->titleTranslations = $this->normalizeTranslationInput(is_array($form['titleTranslations'] ?? null) ? $form['titleTranslations'] : []);
+        $this->contentTranslations = $this->normalizeTranslationInput(is_array($form['contentTranslations'] ?? null) ? $form['contentTranslations'] : []);
+        $this->slug = Str::slug(trim(is_scalar($form['slug'] ?? null) ? (string) $form['slug'] : ''));
+        $this->status = is_scalar($form['status'] ?? null) ? (string) $form['status'] : '1';
         $this->autoTranslateMissing = (bool) ($form['autoTranslateMissing'] ?? true);
 
         $defaultLocale = $this->defaultLocale();
@@ -143,15 +143,19 @@ class FaqIndex extends Component
         $this->content = (string) ($this->contentTranslations[$defaultLocale] ?? '');
 
         $validated = $this->validate([
-            'title' => ['required', 'string', 'max:255'],
             'titleTranslations' => ['required', 'array'],
             'titleTranslations.*' => ['nullable', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', Rule::unique('faqs', 'slug')->ignore($this->faq?->id)],
-            'content' => ['required', 'string'],
+            'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('faqs', 'slug')->ignore($this->faq?->id)],
             'contentTranslations' => ['required', 'array'],
-            'contentTranslations.*' => ['nullable', 'string'],
+            'contentTranslations.*' => ['nullable', 'string', 'max:65535'],
             'status' => ['required', 'in:0,1'],
             'autoTranslateMissing' => ['nullable', 'boolean'],
+        ], [
+            'titleTranslations.*.max' => __('The title may not be greater than 255 characters.'),
+            'contentTranslations.*.max' => __('The content may not be greater than 65535 characters.'),
+            'slug.regex' => __('The slug may only contain lowercase letters, numbers, and single hyphens.'),
+            'slug.unique' => __('This slug is already used by another FAQ.'),
+            'status.in' => __('Please choose a valid status.'),
         ]);
 
         $titleTranslations = Faq::cleanTranslations($validated['titleTranslations'] ?? [], 255);
@@ -167,6 +171,20 @@ class FaqIndex extends Component
             throw ValidationException::withMessages([
                 "contentTranslations.{$defaultLocale}" => __('The default language content is required.'),
             ]);
+        }
+
+        $resolvedSlug = Str::slug(trim(($validated['slug'] ?? '') ?: $titleTranslations[$defaultLocale]));
+
+        if ($resolvedSlug === '') {
+            $this->addError('slug', __('Please enter a slug using letters, numbers, and hyphens.'));
+
+            return;
+        }
+
+        if ($this->slugExists($resolvedSlug)) {
+            $this->addError('slug', __('Slug ":slug" already exists.', ['slug' => $resolvedSlug]));
+
+            return;
         }
 
         if ($this->autoTranslateMissing) {
@@ -185,13 +203,6 @@ class FaqIndex extends Component
 
         $defaultTitle = $titleTranslations[$defaultLocale];
         $defaultContent = $contentTranslations[$defaultLocale];
-        $resolvedSlug = Str::slug(trim($validated['slug'] ?: $validated['title']));
-
-        if ($resolvedSlug !== '' && $this->slugExists($resolvedSlug)) {
-            $this->addError('slug', __('Slug ":slug" already exists.', ['slug' => $resolvedSlug]));
-
-            return;
-        }
 
         $payload = [
             'title' => $defaultTitle,
@@ -240,7 +251,7 @@ class FaqIndex extends Component
 
     public function render(): View
     {
-        $faqs = $this->filteredQuery()->paginate((int) $this->perPage);
+        $faqs = $this->filteredQuery()->paginate($this->perPageValue());
         $allFaqs = Faq::query()->get(['status']);
 
         return view('adminfaqs::livewire.index', [
@@ -266,7 +277,7 @@ class FaqIndex extends Component
     {
         if ($this->paginators['page'] ?? 1 > 1
             && $this->filteredQuery()
-                ->paginate((int) $this->perPage, ['*'], 'page', $this->getPage())
+                ->paginate($this->perPageValue(), ['*'], 'page', $this->getPage())
                 ->isEmpty()) {
             $this->previousPage();
         }
@@ -361,6 +372,13 @@ class FaqIndex extends Component
         ];
     }
 
+    protected function perPageValue(): int
+    {
+        return in_array($this->perPage, array_column($this->perPageOptions(), 'value'), true)
+            ? (int) $this->perPage
+            : 15;
+    }
+
     protected function perPageOptions(): array
     {
         return [
@@ -418,7 +436,7 @@ class FaqIndex extends Component
 
         foreach ($this->languages() as $language) {
             $code = strtolower((string) data_get($language, 'code', $this->defaultLocale()));
-            $normalized[$code] = trim((string) ($translations[$code] ?? ''));
+            $normalized[$code] = is_scalar($translations[$code] ?? null) ? trim((string) $translations[$code]) : '';
         }
 
         return $normalized;

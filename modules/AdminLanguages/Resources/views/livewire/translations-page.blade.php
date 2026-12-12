@@ -55,6 +55,7 @@
                         <div class="mt-4">
                             <x-ui.textarea
                                 wire:model.defer="translations.{{ $field }}"
+                                :error="$errors->first('translations.'.$field)"
                                 rows="3"
                             >{{ old("translations.{$field}", $translations[$field] ?? ($item['override'] ?? $item['value'])) }}</x-ui.textarea>
                         </div>

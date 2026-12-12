@@ -223,7 +223,9 @@ class AdminBlogController extends Controller
     {
         $validated = $request->validate([
             'prompt' => ['required', 'string', 'min:5', 'max:4000'],
-            'locale' => ['nullable', 'string', 'max:12'],
+            'locale' => ['nullable', 'string', 'max:12', 'regex:/^[a-zA-Z]{2,3}(?:[-_][A-Za-z0-9]{2,4})?$/'],
+        ], [
+            'locale.regex' => __('The selected language code is invalid.'),
         ]);
 
         try {
@@ -247,7 +249,7 @@ class AdminBlogController extends Controller
     {
         $validated = $request->validate([
             'prompt' => ['required', 'string', 'min:5', 'max:2000'],
-            'folder' => ['nullable', 'string'],
+            'folder' => ['nullable', 'string', 'max:64'],
         ]);
 
         $user = $request->user();
@@ -386,24 +388,37 @@ class AdminBlogController extends Controller
     {
         $defaultLocale = $this->defaultLocale();
 
+        if (is_string($request->input('slug')) && trim($request->input('slug')) !== '') {
+            $request->merge(['slug' => Str::slug(trim($request->input('slug'))) ?: trim($request->input('slug'))]);
+        }
+
         $validated = $request->validate([
-            'blog_category_id' => ['nullable', 'integer', Rule::exists('blog_categories', 'id')],
+            'blog_category_id' => ['nullable', 'integer', 'min:1', Rule::exists('blog_categories', 'id')],
             'title_translations' => ['required', 'array'],
             'title_translations.*' => ['nullable', 'string', 'max:255'],
             'excerpt_translations' => ['nullable', 'array'],
-            'excerpt_translations.*' => ['nullable', 'string'],
+            'excerpt_translations.*' => ['nullable', 'string', 'max:5000'],
             'content_translations' => ['required', 'array'],
-            'content_translations.*' => ['nullable', 'string'],
-            'slug' => ['nullable', 'string', 'max:255', Rule::unique('blogs', 'slug')->ignore($blog?->id)],
-            'thumbnail' => ['nullable', 'string'],
+            'content_translations.*' => ['nullable', 'string', 'max:65535'],
+            'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('blogs', 'slug')->ignore($blog?->id)],
+            'thumbnail' => ['nullable', 'string', 'max:2048'],
             'meta_title' => ['nullable', 'string', 'max:255'],
-            'meta_description' => ['nullable', 'string'],
-            'canonical_url' => ['nullable', 'url', 'max:2000'],
-            'og_image' => ['nullable', 'string'],
+            'meta_description' => ['nullable', 'string', 'max:1000'],
+            'canonical_url' => ['nullable', 'url:http,https', 'max:2000'],
+            'og_image' => ['nullable', 'string', 'max:2048'],
             'status' => ['required', 'boolean'],
-            'tag_ids' => ['nullable', 'array'],
-            'tag_ids.*' => ['integer', Rule::exists('blog_tags', 'id')],
+            'tag_ids' => ['nullable', 'array', 'max:100'],
+            'tag_ids.*' => ['integer', 'min:1', 'distinct', Rule::exists('blog_tags', 'id')],
             'auto_translate_missing' => ['nullable', 'boolean'],
+        ], [
+            'title_translations.*.max' => __('Each title may not be greater than 255 characters.'),
+            'excerpt_translations.*.max' => __('Each excerpt may not be greater than 5000 characters.'),
+            'content_translations.*.max' => __('Each content translation may not be greater than 65535 characters.'),
+            'slug.regex' => __('The slug may only contain lowercase letters, numbers, and single hyphens.'),
+            'slug.unique' => __('This slug is already used by another blog post.'),
+            'canonical_url.url' => __('The canonical URL must be a valid http or https URL.'),
+            'tag_ids.*.exists' => __('One or more selected tags no longer exist.'),
+            'blog_category_id.exists' => __('The selected category no longer exists.'),
         ]);
 
         $titleTranslations = Blog::cleanTranslations($validated['title_translations'] ?? [], 255);
@@ -419,6 +434,20 @@ class AdminBlogController extends Controller
         if (($contentTranslations[$defaultLocale] ?? '') === '') {
             throw ValidationException::withMessages([
                 "content_translations.{$defaultLocale}" => __('The default language content is required.'),
+            ]);
+        }
+
+        $slug = Str::slug(trim(($validated['slug'] ?? '') ?: $titleTranslations[$defaultLocale]));
+
+        if ($slug === '') {
+            throw ValidationException::withMessages([
+                'slug' => __('Please enter a slug using letters, numbers, and hyphens.'),
+            ]);
+        }
+
+        if (Blog::query()->where('slug', $slug)->when($blog?->id, fn ($query, $id) => $query->whereKeyNot($id))->exists()) {
+            throw ValidationException::withMessages([
+                'slug' => __('This slug is already used by another blog post.'),
             ]);
         }
 
@@ -448,7 +477,7 @@ class AdminBlogController extends Controller
             'excerpt_translations' => $excerptTranslations,
             'content' => $contentTranslations[$defaultLocale],
             'content_translations' => $contentTranslations,
-            'slug' => Str::slug(trim($validated['slug'] ?: $defaultTitle)),
+            'slug' => $slug,
             'thumbnail' => trim((string) ($validated['thumbnail'] ?? '')) ?: null,
             'meta_title' => trim((string) ($validated['meta_title'] ?? '')) ?: null,
             'meta_description' => trim((string) ($validated['meta_description'] ?? '')) ?: null,

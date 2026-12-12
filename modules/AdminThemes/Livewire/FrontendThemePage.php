@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AdminSettings\Support\OptionStore;
+use Modules\AdminThemes\Support\Theme;
 use Modules\AdminThemes\Support\ThemeRegistry;
 use Modules\AdminThemes\Support\ThemeSettings;
 
@@ -40,7 +41,9 @@ class FrontendThemePage extends Component
     {
         parse_str($payload, $input);
 
-        $tab = (string) ($input['tab'] ?? 'select-theme');
+        $tab = is_string($input['tab'] ?? null) && preg_match('/^[A-Za-z0-9_-]{1,50}$/', $input['tab']) === 1
+            ? $input['tab']
+            : 'select-theme';
 
         if (($input['intent'] ?? null) === 'import_settings') {
             $this->importFrontend($input, $tab);
@@ -52,19 +55,33 @@ class FrontendThemePage extends Component
         $selectedFrontendTheme = $this->themes->find('guest', $frontendThemeName);
         $frontendThemeSchema = $selectedFrontendTheme ? $this->themeSettings->schema($selectedFrontendTheme) : [];
 
-        $validated = Validator::make($input, [
+        $rules = [
             'frontend_theme' => [
                 'required',
                 'string',
                 Rule::in(array_keys($this->themes->forArea('guest'))),
             ],
+            'frontend_settings' => ['nullable', 'array'],
             'frontend_settings.custom_css' => isset($frontendThemeSchema['custom_css'])
                 ? ['nullable', 'string', 'max:20000']
                 : ['nullable'],
             'frontend_settings.custom_js' => isset($frontendThemeSchema['custom_js'])
                 ? ['nullable', 'string', 'max:10000']
                 : ['nullable'],
-        ])->validate();
+        ];
+
+        if ($selectedFrontendTheme && ($input['intent'] ?? null) !== 'reset_defaults') {
+            $rules = array_replace($this->themeSettings->validationRules($selectedFrontendTheme, 'frontend_settings'), $rules);
+        }
+
+        $validated = Validator::make(
+            $input,
+            $rules,
+            [
+                'frontend_theme.in' => __('Please choose an installed frontend theme.'),
+            ] + $this->themeSettings->validationMessages(),
+            $selectedFrontendTheme ? $this->themeSettings->validationAttributes($selectedFrontendTheme, 'frontend_settings') : [],
+        )->validate();
 
         $this->options->set(config('themes.areas.guest.option_key', 'frontend_theme'), $validated['frontend_theme']);
 
@@ -138,14 +155,16 @@ class FrontendThemePage extends Component
             ]);
         }
 
-        $themeName = (string) ($payload['theme'] ?? ($input['frontend_theme'] ?? ''));
-        $theme = $this->themes->find('guest', $themeName);
+        $themeName = $payload['theme'] ?? ($input['frontend_theme'] ?? '');
+        $theme = is_string($themeName) ? $this->themes->find('guest', $themeName) : null;
 
         if (! $theme) {
             throw ValidationException::withMessages([
                 'frontend_import_json' => __('The imported frontend theme does not exist on this installation.'),
             ]);
         }
+
+        $this->validateImportedSettings($theme, $payload['settings'], 'frontend_import_json');
 
         $this->options->set(config('themes.areas.guest.option_key', 'frontend_theme'), $theme->name);
         $this->themeSettings->set($theme, is_array($payload['settings'] ?? null) ? $payload['settings'] : []);
@@ -155,6 +174,22 @@ class FrontendThemePage extends Component
         $this->redirectRoute('admin-themes.frontend', ['tab' => $tab], navigate: true);
     }
 
+    protected function validateImportedSettings(Theme $theme, array $settings, string $field): void
+    {
+        $validator = Validator::make(
+            $settings,
+            $this->themeSettings->validationRules($theme),
+            $this->themeSettings->validationMessages(),
+            $this->themeSettings->validationAttributes($theme),
+        );
+
+        if ($validator->fails()) {
+            throw ValidationException::withMessages([
+                $field => __('The imported settings are invalid: :error', ['error' => $validator->errors()->first()]),
+            ]);
+        }
+    }
+
     protected function decodeImportPayload(string $json, string $field): array
     {
         $json = trim($json);
@@ -162,6 +197,12 @@ class FrontendThemePage extends Component
         if ($json === '') {
             throw ValidationException::withMessages([
                 $field => __('Paste a theme JSON payload before importing.'),
+            ]);
+        }
+
+        if (mb_strlen($json) > 100000) {
+            throw ValidationException::withMessages([
+                $field => __('The imported JSON is too large.'),
             ]);
         }
 

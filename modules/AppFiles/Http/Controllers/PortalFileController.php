@@ -17,11 +17,15 @@ use Modules\AppFiles\Http\Controllers\Concerns\HandlesOnlineMediaSearch;
 use Modules\AppFiles\Support\FileManager;
 use Modules\AppFiles\Support\OnlineMediaSearchService;
 use Modules\AppFiles\Http\Controllers\Concerns\ManagesImageEditor;
+use Modules\AppFiles\Http\Controllers\Concerns\ValidatesPortalFileInput;
 
 class PortalFileController extends Controller
 {
     use ManagesImageEditor;
     use HandlesOnlineMediaSearch;
+    use ValidatesPortalFileInput;
+
+    protected const MAX_FILES_PER_UPLOAD = 50;
 
     public function __construct(
         protected FileManager $files,
@@ -90,10 +94,13 @@ class PortalFileController extends Controller
         $user = $request->user();
         abort_unless($this->files->filesEnabled($user), 404);
         $validated = $request->validate([
-            'folder' => ['nullable', 'string'],
-            'name' => ['required', 'string', 'max:255'],
+            'folder' => ['nullable', 'string', 'max:64'],
+            'name' => $this->folderNameRules(),
             'note' => ['nullable', 'string', 'max:1000'],
-        ]);
+        ], array_merge($this->folderNameMessages(), [
+            'note.max' => __('Note must be 1000 characters or fewer.'),
+        ]));
+        $validated['name'] = trim($validated['name']);
 
         $parent = $this->files->resolveFolderForUser($validated['folder'] ?? null, $user);
 
@@ -101,7 +108,7 @@ class PortalFileController extends Controller
             ->ownedBy($user)
             ->where('is_folder', true)
             ->where('parent_id', $parent?->id)
-            ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($validated['name']))])
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($validated['name'])])
             ->exists()) {
             return back()->withErrors(['name' => __('A folder with this name already exists.')])->withInput();
         }
@@ -125,13 +132,13 @@ class PortalFileController extends Controller
         abort_unless($this->files->filesEnabled($user), 404);
         $maxKb = $this->files->maxUploadMb($user) * 1024;
         $validated = $request->validate([
-            'folder' => ['nullable', 'string'],
-            'files' => ['required', 'array', 'min:1'],
+            'folder' => ['nullable', 'string', 'max:64'],
+            'files' => ['required', 'array', 'min:1', 'max:'.self::MAX_FILES_PER_UPLOAD],
             'files.*' => [
                 'required',
                 File::types($this->files->allowedExtensions())->max($maxKb),
             ],
-        ]);
+        ], $this->uploadMessages());
 
         $parent = $this->files->resolveFolderForUser($validated['folder'] ?? null, $user);
         $stored = $this->files->storeUploads($user, $request->file('files', []), $parent);
@@ -297,9 +304,9 @@ class PortalFileController extends Controller
         $parent = $this->files->resolveFolderForUser($request->string('folder')->toString(), $user);
 
         $validated = $request->validate([
-            'files' => ['required', 'array', 'min:1'],
+            'files' => ['required', 'array', 'min:1', 'max:'.self::MAX_FILES_PER_UPLOAD],
             'files.*' => ['required', File::types($this->files->allowedExtensions())->max($this->files->maxUploadMb($user) * 1024)],
-        ]);
+        ], $this->uploadMessages());
 
         $stored = $this->files->storeUploads($user, $request->file('files', []), $parent)
             ->filter(function (AppFile $file) use ($type) {
@@ -325,10 +332,13 @@ class PortalFileController extends Controller
         abort_unless($this->files->filesEnabled($user), 404);
 
         $validated = $request->validate([
-            'folder' => ['nullable', 'string'],
-            'name' => ['required', 'string', 'max:255'],
+            'folder' => ['nullable', 'string', 'max:64'],
+            'name' => $this->folderNameRules(),
             'note' => ['nullable', 'string', 'max:1000'],
-        ]);
+        ], array_merge($this->folderNameMessages(), [
+            'note.max' => __('Note must be 1000 characters or fewer.'),
+        ]));
+        $validated['name'] = trim($validated['name']);
 
         $parent = $this->files->resolveFolderForUser($validated['folder'] ?? null, $user);
 
@@ -336,7 +346,7 @@ class PortalFileController extends Controller
             ->ownedBy($user)
             ->where('is_folder', true)
             ->where('parent_id', $parent?->id)
-            ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($validated['name']))])
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($validated['name'])])
             ->exists()) {
             throw ValidationException::withMessages([
                 'name' => __('A folder with this name already exists.'),
@@ -372,9 +382,10 @@ class PortalFileController extends Controller
             ]);
         }
 
+        $request->merge(['remote_url' => trim((string) $request->input('remote_url', ''))]);
         $validated = $request->validate([
-            'remote_url' => ['required', 'url', 'max:2048'],
-        ]);
+            'remote_url' => $this->remoteUrlRules(),
+        ], $this->remoteUrlMessages());
 
         try {
             $stored = $this->files->storeRemoteFile($user, $validated['remote_url'], $parent);
@@ -415,13 +426,15 @@ class PortalFileController extends Controller
         abort_unless($this->files->isActionEnabled('google_drive', $user), 404);
 
         $validated = $request->validate([
-            'file_id' => ['required', 'string', 'max:255'],
+            'file_id' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/'],
             'access_token' => ['required', 'string', 'max:4000'],
             'type' => ['nullable', 'string', 'max:20'],
-            'folder' => ['nullable', 'string'],
+            'folder' => ['nullable', 'string', 'max:64'],
             'name' => ['nullable', 'string', 'max:255'],
             'mime_type' => ['nullable', 'string', 'max:255'],
             'resource_key' => ['nullable', 'string', 'max:255'],
+        ], [
+            'file_id.regex' => __('The selected Google Drive file is invalid.'),
         ]);
 
         $type = (string) ($validated['type'] ?? '');
@@ -465,10 +478,15 @@ class PortalFileController extends Controller
         abort_unless($this->files->filesEnabled($user), 404);
         abort_unless($this->files->isActionEnabled('adobe_express', $user), 404);
 
+        $maxDataUrlChars = (int) ceil($this->files->maxUploadMb($user) * 1024 * 1024 * 4 / 3) + 256;
         $validated = $request->validate([
-            'data_url' => ['required', 'string'],
-            'folder' => ['nullable', 'string'],
-            'name' => ['nullable', 'string', 'max:255'],
+            'data_url' => ['required', 'string', 'starts_with:data:image/', 'max:'.$maxDataUrlChars],
+            'folder' => ['nullable', 'string', 'max:64'],
+            'name' => ['nullable', 'string', 'max:255', 'not_regex:/[\x00-\x1F\x7F\/\\\\]/u'],
+        ], [
+            'data_url.starts_with' => __('The Adobe Express asset payload was invalid.'),
+            'data_url.max' => __('The Adobe Express asset is larger than the allowed upload size.'),
+            'name.not_regex' => __('File name contains invalid characters.'),
         ]);
 
         $parent = $this->files->resolveFolderForUser($validated['folder'] ?? null, $user);
@@ -585,6 +603,18 @@ class PortalFileController extends Controller
                 'idSecure' => $deletedSecureId,
             ],
         ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function uploadMessages(): array
+    {
+        return [
+            'files.required' => __('Choose at least one file to upload.'),
+            'files.min' => __('Choose at least one file to upload.'),
+            'files.max' => __('You can upload up to :max files at a time.'),
+        ];
     }
 
     protected function serializePickerFile(AppFile $file, Request $request): array

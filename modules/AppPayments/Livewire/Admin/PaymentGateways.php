@@ -41,6 +41,12 @@ class PaymentGateways extends Component
 
     public function save(): void
     {
+        foreach ($this->state as $key => $value) {
+            if (is_string($value)) {
+                $this->state[$key] = trim($value);
+            }
+        }
+
         $validated = $this->validate($this->rules());
         $validatedState = (array) ($validated['state'] ?? []);
 
@@ -75,11 +81,17 @@ class PaymentGateways extends Component
      */
     protected function rules(): array
     {
-        $rules = [];
+        $rules = ['state' => ['array']];
 
         foreach ($this->registeredSections() as $section) {
             foreach ((array) ($section['rules'] ?? []) as $key => $value) {
                 $rules[$key] = $value;
+            }
+        }
+
+        foreach ($this->registeredSections() as $section) {
+            foreach (array_keys((array) ($section['state'] ?? [])) as $key) {
+                $rules['state.'.$key] ??= ['nullable', 'string', 'max:5000'];
             }
         }
 

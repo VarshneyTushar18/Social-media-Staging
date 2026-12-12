@@ -116,14 +116,22 @@ class AdminBlogTagController extends Controller
     {
         $defaultLocale = $this->defaultLocale();
 
+        if (is_string($request->input('slug')) && trim($request->input('slug')) !== '') {
+            $request->merge(['slug' => Str::slug(trim($request->input('slug'))) ?: trim($request->input('slug'))]);
+        }
+
         $validated = $request->validate([
             'name_translations' => ['required', 'array'],
             'name_translations.*' => ['nullable', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', Rule::unique('blog_tags', 'slug')->ignore($tag?->id)],
-            'icon' => ['nullable', 'string', 'max:255'],
-            'color' => ['required', 'string', 'max:32'],
+            'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('blog_tags', 'slug')->ignore($tag?->id)],
+            'icon' => ['nullable', 'string', 'max:255', 'not_regex:/[<>"\'`]/'],
+            'color' => ['required', 'string', 'max:32', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
             'status' => ['required', 'boolean'],
             'auto_translate_missing' => ['nullable', 'boolean'],
+        ], [
+            'slug.regex' => __('The slug may only contain lowercase letters, numbers, and single hyphens.'),
+            'icon.not_regex' => __('The icon class contains invalid characters.'),
+            'color.regex' => __('The color must be a valid hex value such as #0f766e.'),
         ]);
 
         $nameTranslations = BlogTag::cleanTranslations($validated['name_translations'] ?? [], 255);

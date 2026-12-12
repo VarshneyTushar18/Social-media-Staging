@@ -180,6 +180,7 @@
                                 wire:model="interval_minutes"
                                 type="number"
                                 min="1"
+                                max="43200"
                                 step="1"
                                 :label="__('Interval per post (minute)')"
                                 :error="$errors->first('interval_minutes')"

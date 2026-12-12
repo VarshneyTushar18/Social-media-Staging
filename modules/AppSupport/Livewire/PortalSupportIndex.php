@@ -4,6 +4,7 @@ namespace Modules\AppSupport\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AdminSupport\Models\SupportCategory;
@@ -29,11 +30,25 @@ class PortalSupportIndex extends Component
     {
         abort_unless($this->supportEnabled(), 404);
 
+        $this->title = preg_replace('/\s+/u', ' ', trim($this->title)) ?? '';
+        $this->content = trim($this->content);
+
         $validated = $this->validate([
-            'cateId' => ['required', 'integer', 'exists:support_categories,id'],
-            'title' => ['required', 'string', 'max:255'],
-            'content' => ['required', 'string', 'max:5000'],
-        ], [], [
+            'cateId' => ['required', 'integer', 'min:1', Rule::exists('support_categories', 'id')->where('status', true)],
+            'title' => ['required', 'string', 'min:3', 'max:255'],
+            'content' => ['required', 'string', 'min:5', 'max:5000'],
+        ], [
+            'cateId.required' => __('Choose a category.'),
+            'cateId.integer' => __('Choose a category from the list.'),
+            'cateId.min' => __('Choose a category from the list.'),
+            'cateId.exists' => __('Choose a category from the list.'),
+            'title.required' => __('Enter a subject.'),
+            'title.min' => __('Subject must be at least 3 characters.'),
+            'title.max' => __('Subject must be 255 characters or fewer.'),
+            'content.required' => __('Describe the issue.'),
+            'content.min' => __('Details must be at least 5 characters.'),
+            'content.max' => __('Details must be 5000 characters or fewer.'),
+        ], [
             'cateId' => __('category'),
             'title' => __('subject'),
             'content' => __('details'),
@@ -101,12 +116,16 @@ class PortalSupportIndex extends Component
         abort_unless($this->supportEnabled(), 404);
 
         $request = request();
+        $search = Str::limit(trim($request->string('q')->toString()), 255, '');
+        $statusFilter = $request->input('status');
+        $statusFilter = is_string($statusFilter) && in_array($statusFilter, ['0', '1', '2'], true) ? (int) $statusFilter : null;
+
         $query = SupportTicket::query()
             ->with(['category:id,name,color,icon', 'type:id,name,color,icon'])
             ->withCount('comments')
             ->where('uid', auth()->id())
-            ->search($request->string('q')->toString())
-            ->when($request->filled('status') && $request->input('status') !== 'all', fn ($builder) => $builder->where('status', (int) $request->input('status')))
+            ->search($search)
+            ->when($statusFilter !== null, fn ($builder) => $builder->where('status', $statusFilter))
             ->orderByDesc('changed')
             ->orderByDesc('id');
 

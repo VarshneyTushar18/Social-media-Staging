@@ -5,6 +5,7 @@ namespace Modules\AppWebsiteBuilder\Livewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -23,12 +24,15 @@ class WebsiteAgentDashboard extends Component
 {
     public bool $deleteModalOpen = false;
 
+    #[Locked]
     public ?int $deleteSiteId = null;
 
     public string $deleteSiteName = '';
 
+    #[Locked]
     public ?int $publishDomainSiteId = null;
 
+    #[Locked]
     public string $publishDomainProvider = 'godaddy';
 
     public function mount(): void

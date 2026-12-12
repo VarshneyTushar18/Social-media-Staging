@@ -46,6 +46,7 @@
                     wire:model.live="language"
                     :label="__('Output language')"
                     :preferred="['vi', 'en']"
+                    :error="$errors->first('language')"
                 />
             </div>
 

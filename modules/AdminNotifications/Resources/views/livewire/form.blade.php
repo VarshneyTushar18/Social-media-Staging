@@ -88,8 +88,8 @@
                             </div>
                         </div>
 
-                        @if ($errors->first('user_ids'))
-                            <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('user_ids') }}</p>
+                        @if ($errors->first('user_ids') ?: $errors->first('user_ids.*'))
+                            <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('user_ids') ?: $errors->first('user_ids.*') }}</p>
                         @endif
                     </div>
                 </x-ui.form-section>

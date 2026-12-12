@@ -140,8 +140,8 @@
                                         @include('appteams::partials.invite-managed-accounts-field')
                                     @endif
                                 </div>
-                                @if ($errors->first('invite_permissions'))
-                                    <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('invite_permissions') }}</p>
+                                @if ($errors->first('invite_permissions') || $errors->first('invite_permissions.*'))
+                                    <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('invite_permissions') ?: $errors->first('invite_permissions.*') }}</p>
                                 @endif
                             </x-ui.field>
 

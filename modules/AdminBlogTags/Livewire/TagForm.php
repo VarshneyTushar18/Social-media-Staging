@@ -71,14 +71,28 @@ class TagForm extends Component
 
     public function save(): mixed
     {
+        $this->slug = trim($this->slug);
+        $this->icon = trim($this->icon);
+        $this->color = trim($this->color);
+
+        if ($this->slug !== '') {
+            $this->slug = Str::slug($this->slug) ?: $this->slug;
+        }
+
         $validated = $this->validate([
             'nameTranslations' => ['required', 'array'],
             'nameTranslations.*' => ['nullable', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', Rule::unique('blog_tags', 'slug')->ignore($this->tag?->id)],
-            'icon' => ['nullable', 'string', 'max:255'],
-            'color' => ['required', 'string', 'max:32'],
+            'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('blog_tags', 'slug')->ignore($this->tag?->id)],
+            'icon' => ['nullable', 'string', 'max:255', 'not_regex:/[<>"\'`]/'],
+            'color' => ['required', 'string', 'max:32', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
             'status' => ['required', 'in:0,1'],
             'autoTranslateMissing' => ['nullable', 'boolean'],
+        ], [
+            'nameTranslations.*.max' => __('The name may not be greater than 255 characters.'),
+            'slug.regex' => __('The slug may only contain lowercase letters, numbers, and single hyphens.'),
+            'slug.unique' => __('This slug is already used by another tag.'),
+            'icon.not_regex' => __('The icon class contains invalid characters.'),
+            'color.regex' => __('The color must be a valid hex value such as #0f766e.'),
         ]);
 
         $defaultLocale = $this->defaultLocale();
@@ -87,6 +101,20 @@ class TagForm extends Component
         if (($nameTranslations[$defaultLocale] ?? '') === '') {
             throw ValidationException::withMessages([
                 "nameTranslations.{$defaultLocale}" => __('The default language name is required.'),
+            ]);
+        }
+
+        $slug = Str::slug(trim(($validated['slug'] ?? '') ?: $nameTranslations[$defaultLocale]));
+
+        if ($slug === '') {
+            throw ValidationException::withMessages([
+                'slug' => __('Please enter a slug using letters, numbers, and hyphens.'),
+            ]);
+        }
+
+        if (BlogTag::query()->where('slug', $slug)->when($this->tag?->id, fn ($query, $id) => $query->whereKeyNot($id))->exists()) {
+            throw ValidationException::withMessages([
+                'slug' => __('This slug is already used by another tag.'),
             ]);
         }
 
@@ -107,7 +135,7 @@ class TagForm extends Component
             'id_secure' => $this->tag?->id_secure ?: Str::random(32),
             'name' => $defaultName,
             'name_translations' => $nameTranslations,
-            'slug' => Str::slug(trim($validated['slug'] ?: $defaultName)),
+            'slug' => $slug,
             'icon' => trim((string) $validated['icon']) ?: null,
             'color' => trim((string) $validated['color']),
             'status' => (bool) ((int) $validated['status']),

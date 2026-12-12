@@ -449,6 +449,7 @@
             <x-ui.tag-selector
                 name="tag_ids"
                 :label="__('Tags')"
+                :error="$errors->first('tag_ids') ?: $errors->first('tag_ids.*')"
                 :description="__('Assign one or more active tags to this post.')"
                 :selected="$selectedTags"
                 :options="$tags->map(fn ($tag) => ['key' => (string) $tag->id, 'label' => $tag->nameForLocale()])->all()"

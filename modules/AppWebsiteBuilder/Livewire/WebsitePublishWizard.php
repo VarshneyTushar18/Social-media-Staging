@@ -5,6 +5,7 @@ namespace Modules\AppWebsiteBuilder\Livewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -28,13 +29,16 @@ class WebsitePublishWizard extends Component
 {
     public WebsiteSite $websiteSite;
 
+    #[Locked]
     public string $domainProvider = 'godaddy';
 
+    #[Locked]
     public string $step = 'search';
 
     public string $searchQuery = '';
 
     /** @var list<array<string, mixed>> */
+    #[Locked]
     public array $searchResults = [];
 
     public ?string $searchError = null;
@@ -43,8 +47,10 @@ class WebsitePublishWizard extends Component
 
     public bool $searchCanSubmit = false;
 
+    #[Locked]
     public ?string $selectedDomain = null;
 
+    #[Locked]
     public ?string $checkoutUrl = null;
 
     public bool $embedded = false;
@@ -52,9 +58,11 @@ class WebsitePublishWizard extends Component
     /** Show the top “Selected” resume bar when returning with a saved pending domain. */
     public bool $resumePendingSelection = false;
 
+    #[Locked]
     public bool $dnsVerified = false;
 
   /** @var list<array{type: string, host: string, points_to: string, status: string, observed: ?string}> */
+    #[Locked]
     public array $dnsRecordStatuses = [];
 
     public ?string $dnsVerifyMessage = null;
@@ -104,7 +112,9 @@ class WebsitePublishWizard extends Component
             return;
         }
 
-        $this->searchInputError = WebsiteDomainInputValidator::validateSearchInput($this->searchQuery);
+        $this->searchInputError = mb_strlen(trim($this->searchQuery)) > 253
+            ? __('Domain is too long')
+            : WebsiteDomainInputValidator::validateSearchInput($this->searchQuery);
         $this->searchCanSubmit = $this->searchInputError === null;
 
         if ($this->searchCanSubmit) {
@@ -127,7 +137,9 @@ class WebsitePublishWizard extends Component
             return;
         }
 
-        $validationMessage = WebsiteDomainInputValidator::validateSearchInput($this->searchQuery);
+        $validationMessage = mb_strlen(trim($this->searchQuery)) > 253
+            ? __('Domain is too long')
+            : WebsiteDomainInputValidator::validateSearchInput($this->searchQuery);
 
         if ($validationMessage !== null) {
             $this->searchResults = [];
@@ -208,7 +220,7 @@ class WebsitePublishWizard extends Component
         }
 
         $this->selectedDomain = $domain;
-        $this->checkoutUrl = $checkoutUrl ?: $client->checkoutUrl($domain);
+        $this->checkoutUrl = $client->checkoutUrl($domain);
         $this->dnsVerified = false;
         $this->dnsRecordStatuses = [];
         $this->dnsVerifyMessage = null;

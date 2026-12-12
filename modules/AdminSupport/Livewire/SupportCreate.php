@@ -66,16 +66,29 @@ class SupportCreate extends Component
 
     public function save(): mixed
     {
+        $this->title = trim($this->title);
+        $this->content = trim($this->content);
+
         $validated = $this->validate([
-            'uid' => ['required', 'integer', 'exists:users,id'],
-            'cateId' => ['nullable', 'integer', 'exists:support_categories,id'],
-            'typeId' => ['nullable', 'integer', 'exists:support_types,id'],
-            'title' => ['required', 'string', 'max:255'],
-            'content' => ['required', 'string', 'max:10000'],
+            'uid' => ['required', 'integer', 'min:1', 'exists:users,id'],
+            'cateId' => ['nullable', 'integer', 'min:1', 'exists:support_categories,id'],
+            'typeId' => ['nullable', 'integer', 'min:1', 'exists:support_types,id'],
+            'title' => ['required', 'string', 'min:3', 'max:255'],
+            'content' => ['required', 'string', 'min:2', 'max:10000'],
             'status' => ['required', 'in:0,1,2'],
             'pin' => ['required', 'in:0,1'],
-            'labelIds' => ['nullable', 'array'],
-            'labelIds.*' => ['integer', 'exists:support_labels,id'],
+            'labelIds' => ['nullable', 'array', 'max:50'],
+            'labelIds.*' => ['integer', 'min:1', 'distinct', 'exists:support_labels,id'],
+        ], [
+            'uid.required' => __('Select the user this ticket belongs to.'),
+            'uid.exists' => __('The selected user no longer exists.'),
+            'labelIds.*.exists' => __('One or more selected labels no longer exist.'),
+        ], [
+            'uid' => __('User'),
+            'cateId' => __('Category'),
+            'typeId' => __('Type'),
+            'title' => __('Subject'),
+            'content' => __('Message'),
         ]);
 
         $ticket = SupportTicket::query()->create([

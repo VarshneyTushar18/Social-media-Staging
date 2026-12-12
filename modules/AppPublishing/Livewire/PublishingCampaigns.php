@@ -4,6 +4,8 @@ namespace Modules\AppPublishing\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -13,12 +15,15 @@ use Modules\AppTeams\Support\TeamWorkspaceAccess;
 #[Title('Publishing Campaigns')]
 class PublishingCampaigns extends Component
 {
+    protected const STATUSES = ['active', 'draft', 'completed', 'archived'];
+
     #[Url(as: 'q')]
     public string $search = '';
 
     #[Url(as: 'status')]
     public string $statusFilter = 'all';
 
+    #[Locked]
     public ?int $editingId = null;
 
     public array $form = [];
@@ -30,16 +35,54 @@ class PublishingCampaigns extends Component
         $this->resetForm();
     }
 
+    public function updatedStatusFilter(): void
+    {
+        if (! in_array($this->statusFilter, ['all', ...self::STATUSES], true)) {
+            $this->statusFilter = 'all';
+        }
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->search = mb_substr($this->search, 0, 100);
+    }
+
     public function save(): void
     {
+        $this->form = [
+            'name' => preg_replace('/\s+/', ' ', trim((string) ($this->form['name'] ?? ''))) ?? '',
+            'status' => trim((string) ($this->form['status'] ?? '')),
+            'color' => trim((string) ($this->form['color'] ?? '')),
+            'starts_on' => trim((string) ($this->form['starts_on'] ?? '')),
+            'ends_on' => trim((string) ($this->form['ends_on'] ?? '')),
+            'description' => trim((string) ($this->form['description'] ?? '')),
+            'notes' => trim((string) ($this->form['notes'] ?? '')),
+        ];
+
         $validated = $this->validate([
             'form.name' => ['required', 'string', 'max:120'],
-            'form.status' => ['required', 'in:active,draft,completed,archived'],
-            'form.color' => ['required', 'string', 'max:24'],
-            'form.starts_on' => ['nullable', 'date'],
-            'form.ends_on' => ['nullable', 'date', 'after_or_equal:form.starts_on'],
+            'form.status' => ['required', Rule::in(self::STATUSES)],
+            'form.color' => ['required', 'string', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
+            'form.starts_on' => ['nullable', 'date_format:Y-m-d'],
+            'form.ends_on' => array_values(array_filter([
+                'nullable',
+                'date_format:Y-m-d',
+                $this->form['starts_on'] !== '' ? 'after_or_equal:form.starts_on' : null,
+            ])),
             'form.description' => ['nullable', 'string', 'max:1000'],
             'form.notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'form.name.required' => __('Enter a campaign name.'),
+            'form.name.max' => __('Campaign name must be 120 characters or fewer.'),
+            'form.status.required' => __('Choose a status.'),
+            'form.status.in' => __('Choose a valid status.'),
+            'form.color.required' => __('Choose an accent color.'),
+            'form.color.regex' => __('Choose a valid hex color, for example #2563eb.'),
+            'form.starts_on.date_format' => __('Enter a valid start date.'),
+            'form.ends_on.date_format' => __('Enter a valid end date.'),
+            'form.ends_on.after_or_equal' => __('End date must be on or after the start date.'),
+            'form.description.max' => __('Description must be 1000 characters or fewer.'),
+            'form.notes.max' => __('Notes must be 1000 characters or fewer.'),
         ])['form'];
 
         $userId = $this->workspaceOwnerUserId();

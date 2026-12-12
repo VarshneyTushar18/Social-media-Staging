@@ -248,6 +248,9 @@
                             </x-ui.select>
                             <div class="rounded-[1rem] border p-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(var(--theme-border-color-rgb), 0.03);">
                                 <x-ui.radio-group name="accountForm.is_active" wire:model.live="accountForm.is_active" :label="__('Status')" :options="$statusOptions" :value="$accountForm['is_active']" />
+                                @error('accountForm.is_active')
+                                    <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>
+                                @enderror
                             </div>
                             <x-ui.input wire:model="accountForm.profile_url" :label="__('Profile URL')" :error="$errors->first('accountForm.profile_url')" />
                             <x-ui.input wire:model="accountForm.avatar_url" :label="__('Avatar URL')" :error="$errors->first('accountForm.avatar_url')" />

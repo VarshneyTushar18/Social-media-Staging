@@ -72,10 +72,13 @@ class AdminFileController extends Controller
     public function storeFolder(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'folder' => ['nullable', 'string'],
-            'owner_user_id' => ['required', 'integer', 'exists:users,id'],
-            'name' => ['required', 'string', 'max:255'],
+            'folder' => ['nullable', 'string', 'max:64'],
+            'owner_user_id' => ['required', 'integer', 'min:1', 'exists:users,id'],
+            'name' => ['required', 'string', 'max:255', 'not_regex:/[\/\\\\\x00-\x1F]/'],
             'note' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'owner_user_id.exists' => __('The selected owner no longer exists.'),
+            'name.not_regex' => __('The folder name may not contain slashes or control characters.'),
         ]);
 
         $owner = User::query()->findOrFail($validated['owner_user_id']);
@@ -109,13 +112,16 @@ class AdminFileController extends Controller
     public function upload(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'folder' => ['nullable', 'string'],
-            'owner_user_id' => ['required', 'integer', 'exists:users,id'],
-            'files' => ['required', 'array', 'min:1'],
+            'folder' => ['nullable', 'string', 'max:64'],
+            'owner_user_id' => ['required', 'integer', 'min:1', 'exists:users,id'],
+            'files' => ['required', 'array', 'min:1', 'max:100'],
             'files.*' => [
                 'required',
                 File::types($this->files->allowedExtensions())->max($this->files->maxUploadMb() * 1024),
             ],
+        ], [
+            'owner_user_id.exists' => __('The selected owner no longer exists.'),
+            'files.max' => __('You may upload up to 100 files at a time.'),
         ]);
 
         $owner = User::query()->findOrFail($validated['owner_user_id']);
@@ -393,8 +399,10 @@ class AdminFileController extends Controller
         $parent = $this->files->resolveFolderForUser($request->string('folder')->toString(), $user);
 
         $validated = $request->validate([
-            'files' => ['required', 'array', 'min:1'],
+            'files' => ['required', 'array', 'min:1', 'max:100'],
             'files.*' => ['required', File::types($this->files->allowedExtensions())->max($this->files->maxUploadMb($user) * 1024)],
+        ], [
+            'files.max' => __('You may upload up to 100 files at a time.'),
         ]);
 
         $stored = $this->files->storeUploads($user, $request->file('files', []), $parent)
@@ -427,9 +435,11 @@ class AdminFileController extends Controller
         abort_unless($user, 403);
 
         $validated = $request->validate([
-            'folder' => ['nullable', 'string'],
-            'name' => ['required', 'string', 'max:255'],
+            'folder' => ['nullable', 'string', 'max:64'],
+            'name' => ['required', 'string', 'max:255', 'not_regex:/[\/\\\\\x00-\x1F]/'],
             'note' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'name.not_regex' => __('The folder name may not contain slashes or control characters.'),
         ]);
 
         $parent = $this->files->resolveFolderForUser($validated['folder'] ?? null, $user);
@@ -472,9 +482,11 @@ class AdminFileController extends Controller
         }
 
         $validated = $request->validate([
-            'owner_user_id' => ['nullable', 'integer', 'exists:users,id'],
-            'remote_url' => ['required', 'url', 'max:2048'],
-            'folder' => ['nullable', 'string'],
+            'owner_user_id' => ['nullable', 'integer', 'min:1', 'exists:users,id'],
+            'remote_url' => ['required', 'url:http,https', 'max:2048'],
+            'folder' => ['nullable', 'string', 'max:64'],
+        ], [
+            'remote_url.url' => __('Please enter a valid http or https URL.'),
         ]);
 
         $owner = isset($validated['owner_user_id'])
@@ -535,8 +547,8 @@ class AdminFileController extends Controller
             'file_id' => ['required', 'string', 'max:255'],
             'access_token' => ['required', 'string', 'max:4000'],
             'type' => ['nullable', 'string', 'max:20'],
-            'folder' => ['nullable', 'string'],
-            'owner_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'folder' => ['nullable', 'string', 'max:64'],
+            'owner_user_id' => ['nullable', 'integer', 'min:1', 'exists:users,id'],
             'name' => ['nullable', 'string', 'max:255'],
             'mime_type' => ['nullable', 'string', 'max:255'],
             'resource_key' => ['nullable', 'string', 'max:255'],
@@ -598,10 +610,13 @@ class AdminFileController extends Controller
         abort_unless($this->files->isActionEnabled('adobe_express', $user), 404);
 
         $validated = $request->validate([
-            'data_url' => ['required', 'string'],
-            'folder' => ['nullable', 'string'],
+            'data_url' => ['required', 'string', 'starts_with:data:', 'max:'.(int) ceil($this->files->maxUploadMb($user) * 1024 * 1024 * 1.4 + 1024)],
+            'folder' => ['nullable', 'string', 'max:64'],
             'name' => ['nullable', 'string', 'max:255'],
-            'owner_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'owner_user_id' => ['nullable', 'integer', 'min:1', 'exists:users,id'],
+        ], [
+            'data_url.starts_with' => __('The Adobe Express asset payload was invalid.'),
+            'data_url.max' => __('The Adobe Express asset is larger than the allowed upload size.'),
         ]);
 
         $owner = isset($validated['owner_user_id'])

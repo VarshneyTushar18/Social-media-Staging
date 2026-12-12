@@ -36,16 +36,20 @@ class AdminBlogRssController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'feed_url' => ['required', 'url', 'max:2000'],
-            'blog_category_id' => ['nullable', 'integer', Rule::exists('blog_categories', 'id')],
-            'tag_ids' => ['nullable', 'array'],
-            'tag_ids.*' => ['integer', Rule::exists('blog_tags', 'id')],
+            'feed_url' => ['required', 'url:http,https', 'max:2000'],
+            'blog_category_id' => ['nullable', 'integer', 'min:1', Rule::exists('blog_categories', 'id')],
+            'tag_ids' => ['nullable', 'array', 'max:50'],
+            'tag_ids.*' => ['integer', 'min:1', 'distinct', Rule::exists('blog_tags', 'id')],
             'status' => ['nullable', 'boolean'],
             'auto_publish' => ['nullable', 'boolean'],
             'ai_improve' => ['nullable', 'boolean'],
-            'ai_prompt' => ['nullable', 'string'],
+            'ai_prompt' => ['nullable', 'string', 'max:4000'],
             'sync_interval_minutes' => ['required', 'integer', 'min:5', 'max:10080'],
             'max_items_per_run' => ['required', 'integer', 'min:1', 'max:50'],
+        ], [
+            'feed_url.url' => __('The feed URL must be a valid http or https URL.'),
+            'blog_category_id.exists' => __('The selected category no longer exists.'),
+            'tag_ids.*.exists' => __('One or more selected tags no longer exist.'),
         ]);
 
         $this->validateFeedUrl((string) $validated['feed_url']);

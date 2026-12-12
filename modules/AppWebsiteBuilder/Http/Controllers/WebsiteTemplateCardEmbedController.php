@@ -21,6 +21,7 @@ class WebsiteTemplateCardEmbedController
         $cardMode = $request->boolean('card', true);
 
         $siteType = trim((string) $request->query('type', ''));
+        abort_if(mb_strlen($siteType) > 120, 422);
 
         if ($siteType === '') {
             $slug = WebsiteTemplateGalleryCatalog::slugForTemplateId($templateId);

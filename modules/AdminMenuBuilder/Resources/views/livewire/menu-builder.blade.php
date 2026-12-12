@@ -208,8 +208,8 @@
 
                                         <div class="min-w-0 flex-1 space-y-4">
                                             <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_11rem]">
-                                                <x-ui.input wire:model.defer="menus.{{ $areaKey }}.{{ $sectionIndex }}.label" :label="__('Section title')" />
-                                                <x-ui.input :value="$section['key']" :label="__('Section key')" disabled />
+                                                <x-ui.input wire:model.defer="menus.{{ $areaKey }}.{{ $sectionIndex }}.label" :label="__('Section title')" :error="$errors->first('menus.'.$areaKey.'.'.$sectionIndex.'.label')" />
+                                                <x-ui.input :value="$section['key']" :label="__('Section key')" :error="$errors->first('menus.'.$areaKey.'.'.$sectionIndex.'.key')" disabled />
                                             </div>
 
                                             <div class="space-y-3">
@@ -256,9 +256,9 @@
                                                             </div>
 
                                                             <div class="min-w-0 flex-1 grid gap-3 lg:grid-cols-[minmax(0,1fr)_16rem]">
-                                                                <x-ui.input wire:model.defer="menus.{{ $areaKey }}.{{ $sectionIndex }}.items.{{ $itemIndex }}.label" :label="__('Menu label')" />
+                                                                <x-ui.input wire:model.defer="menus.{{ $areaKey }}.{{ $sectionIndex }}.items.{{ $itemIndex }}.label" :label="__('Menu label')" :error="$errors->first('menus.'.$areaKey.'.'.$sectionIndex.'.items.'.$itemIndex.'.label')" />
                                                                 <div class="space-y-2">
-                                                                    <x-ui.input :value="$item['key']" :label="__('Item key')" disabled />
+                                                                    <x-ui.input :value="$item['key']" :label="__('Item key')" :error="$errors->first('menus.'.$areaKey.'.'.$sectionIndex.'.items.'.$itemIndex.'.key')" disabled />
                                                                     @if (!empty($item['has_children']))
                                                                         <p class="text-xs" style="color: var(--theme-muted-text-color);">{{ trans_choice(':count child link|:count child links', $item['children_count'], ['count' => $item['children_count']]) }}</p>
                                                                     @endif

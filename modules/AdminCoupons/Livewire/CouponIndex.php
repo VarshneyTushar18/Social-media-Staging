@@ -144,17 +144,49 @@ class CouponIndex extends Component
     {
         $coupon = $this->editingCouponId ? Coupon::query()->findOrFail($this->editingCouponId) : null;
 
+        $this->name = trim($this->name);
+        $this->code = Str::upper(trim($this->code));
+        $this->discount = trim($this->discount);
+        $this->usage_limit = trim($this->usage_limit);
+
+        $codeChanged = ! $coupon || $this->code !== Str::upper((string) $coupon->code);
+        $endDateChanged = ! $coupon || $this->end_date !== ((int) ($coupon->end_date ?? -1) !== -1 ? (string) $coupon->endDateFormatted() : '');
+
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:32', Rule::unique('coupons', 'code')->ignore($coupon?->id)],
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'code' => $codeChanged
+                ? ['required', 'string', 'min:3', 'max:32', 'alpha_dash:ascii', Rule::unique('coupons', 'code')->ignore($coupon?->id)]
+                : ['required', 'string', 'max:32', Rule::unique('coupons', 'code')->ignore($coupon?->id)],
             'type' => ['required', 'in:1,2'],
-            'discount' => ['required', 'numeric', 'min:0'],
-            'start_date' => ['required', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'discount' => $this->type === '1'
+                ? ['required', 'numeric', 'gt:0', 'max:100', 'decimal:0,2']
+                : ['required', 'numeric', 'gt:0', 'max:9999999999.99', 'decimal:0,2'],
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => $endDateChanged
+                ? ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date', 'after_or_equal:today']
+                : ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'plans' => ['required', 'array', 'min:1'],
-            'plans.*' => ['integer', Rule::exists('plans', 'id')],
-            'usage_limit' => ['required', 'integer', 'min:-1'],
+            'plans.*' => ['integer', 'min:1', 'distinct', Rule::exists('plans', 'id')],
+            'usage_limit' => ['required', 'integer', 'min:-1', 'max:100000000'],
             'status' => ['required', 'in:0,1'],
+        ], [
+            'code.alpha_dash' => __('The coupon code may only contain letters, numbers, dashes, and underscores.'),
+            'code.unique' => __('This coupon code is already in use.'),
+            'discount.max' => $this->type === '1'
+                ? __('A percent discount cannot be greater than 100.')
+                : __('The discount value is too large.'),
+            'discount.gt' => __('The discount value must be greater than 0.'),
+            'end_date.after_or_equal' => __('The end date must be today or later and not before the start date.'),
+            'plans.required' => __('Select at least one plan.'),
+            'plans.*.exists' => __('One or more selected plans no longer exist.'),
+            'usage_limit.min' => __('Use -1 for unlimited usage.'),
+        ], [
+            'name' => __('Name'),
+            'code' => __('Code'),
+            'discount' => __('Discount value'),
+            'start_date' => __('Start date'),
+            'end_date' => __('End date'),
+            'usage_limit' => __('Usage limit'),
         ]);
 
         $payload = [

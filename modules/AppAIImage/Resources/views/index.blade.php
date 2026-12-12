@@ -44,13 +44,13 @@
             </div>
 
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                <x-ui.select wire:model.live="style" :label="__('Style')">
+                <x-ui.select wire:model.live="style" :label="__('Style')" :error="$errors->first('style')">
                     @foreach ($styleOptions as $option)
                         <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                     @endforeach
                 </x-ui.select>
 
-                <x-ui.select wire:model.live="ratio" :label="__('Aspect ratio')">
+                <x-ui.select wire:model.live="ratio" :label="__('Aspect ratio')" :error="$errors->first('ratio')">
                     @foreach ($ratioOptions as $option)
                         <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                     @endforeach

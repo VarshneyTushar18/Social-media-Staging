@@ -9,7 +9,7 @@
             />
         @endforeach
     </div>
-    @if ($errors->first('inviteManagedAccounts'))
-        <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('inviteManagedAccounts') }}</p>
+    @if ($errors->first('inviteManagedAccounts') || $errors->first('inviteManagedAccounts.*'))
+        <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('inviteManagedAccounts') ?: $errors->first('inviteManagedAccounts.*') }}</p>
     @endif
 </x-ui.field>

@@ -11,8 +11,8 @@ class AdminDashboardController extends Controller
     public function updateLayout(Request $request): JsonResponse
     {
         $payload = $request->validate([
-            'item_ids' => ['required', 'array'],
-            'item_ids.*' => ['string'],
+            'item_ids' => ['required', 'array', 'max:200'],
+            'item_ids.*' => ['required', 'string', 'max:150'],
         ]);
 
         save_admin_dashboard_layout($request->user(), $payload['item_ids']);

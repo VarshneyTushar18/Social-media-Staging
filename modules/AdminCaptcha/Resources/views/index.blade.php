@@ -6,7 +6,7 @@
                 :description="__('Choose the captcha provider the platform should use by default.')"
                 body-class="space-y-5 p-6"
             >
-                <x-ui.select wire:model.live="captcha_type" :label="__('Captcha Type')">
+                <x-ui.select wire:model.live="captcha_type" :label="__('Captcha Type')" :error="$errors->first('captcha_type')">
                     @foreach ($captchaTypeOptions as $option)
                         <option value="{{ $option['value'] }}">{{ __($option['label']) }}</option>
                     @endforeach

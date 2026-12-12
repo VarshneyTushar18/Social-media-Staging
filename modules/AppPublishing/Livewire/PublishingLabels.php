@@ -4,6 +4,8 @@ namespace Modules\AppPublishing\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -13,12 +15,15 @@ use Modules\AppTeams\Support\TeamWorkspaceAccess;
 #[Title('Publishing Labels')]
 class PublishingLabels extends Component
 {
+    protected const STATUSES = ['active', 'draft', 'archived'];
+
     #[Url(as: 'q')]
     public string $search = '';
 
     #[Url(as: 'status')]
     public string $statusFilter = 'all';
 
+    #[Locked]
     public ?int $editingId = null;
 
     public array $form = [];
@@ -30,13 +35,40 @@ class PublishingLabels extends Component
         $this->resetForm();
     }
 
+    public function updatedStatusFilter(): void
+    {
+        if (! in_array($this->statusFilter, ['all', ...self::STATUSES], true)) {
+            $this->statusFilter = 'all';
+        }
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->search = mb_substr($this->search, 0, 100);
+    }
+
     public function save(): void
     {
+        $this->form = [
+            'name' => preg_replace('/\s+/', ' ', trim((string) ($this->form['name'] ?? ''))) ?? '',
+            'status' => trim((string) ($this->form['status'] ?? '')),
+            'color' => trim((string) ($this->form['color'] ?? '')),
+            'description' => trim((string) ($this->form['description'] ?? '')),
+        ];
+
         $validated = $this->validate([
             'form.name' => ['required', 'string', 'max:80'],
-            'form.status' => ['required', 'in:active,draft,archived'],
-            'form.color' => ['required', 'string', 'max:24'],
+            'form.status' => ['required', Rule::in(self::STATUSES)],
+            'form.color' => ['required', 'string', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
             'form.description' => ['nullable', 'string', 'max:500'],
+        ], [
+            'form.name.required' => __('Enter a label name.'),
+            'form.name.max' => __('Label name must be 80 characters or fewer.'),
+            'form.status.required' => __('Choose a status.'),
+            'form.status.in' => __('Choose a valid status.'),
+            'form.color.required' => __('Choose an accent color.'),
+            'form.color.regex' => __('Choose a valid hex color, for example #2563eb.'),
+            'form.description.max' => __('Description must be 500 characters or fewer.'),
         ])['form'];
 
         $userId = $this->workspaceOwnerUserId();

@@ -3,7 +3,9 @@
 namespace Modules\AppPayments\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Modules\AdminCoupons\Models\Coupon;
 use Modules\AdminManualPayments\Models\ManualPayment;
@@ -32,6 +34,7 @@ class CheckoutPage extends Component
 
     protected UserPlanTransitionService $planTransitions;
 
+    #[Locked]
     public string $planSource = '';
 
     public string $couponCode = '';
@@ -84,6 +87,14 @@ class CheckoutPage extends Component
         $plan = $this->currentPlanOrFail();
         $code = strtoupper(trim($this->couponCode));
 
+        $this->resetErrorBag('coupon_code');
+
+        Validator::make(['coupon_code' => $code], [
+            'coupon_code' => ['nullable', 'string', 'max:64'],
+        ], [
+            'coupon_code.max' => __('Coupon code must be 64 characters or fewer.'),
+        ])->validate();
+
         if ($code === '') {
             $hadCoupon = filled(session()->get('payment_coupon_code'));
             session()->forget('payment_coupon_code');
@@ -115,9 +126,15 @@ class CheckoutPage extends Component
 
         abort_if((string) $this->options->get('payment_manual_status', '0') !== '1', 404);
 
+        $this->paymentInfo = trim($this->paymentInfo);
+
         $validated = $this->validate([
-            'paymentInfo' => ['required', 'string', 'max:2000'],
-        ], [], [
+            'paymentInfo' => ['required', 'string', 'min:3', 'max:2000'],
+        ], [
+            'paymentInfo.required' => __('Enter your transfer information.'),
+            'paymentInfo.min' => __('Transfer information must be at least 3 characters.'),
+            'paymentInfo.max' => __('Transfer information must be 2000 characters or fewer.'),
+        ], [
             'paymentInfo' => __('payment info'),
         ]);
 

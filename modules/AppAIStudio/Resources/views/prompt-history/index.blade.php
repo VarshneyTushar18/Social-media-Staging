@@ -84,7 +84,7 @@
 
         <section class="rounded-[1rem] border p-4 sm:p-5" style="border-color: rgba(var(--theme-border-color-rgb), 0.65); background: var(--theme-surface-base); box-shadow: 0 18px 50px -44px rgba(15,23,42,0.34);">
             <form method="GET" action="{{ route('portal.ai-studio.prompt-history') }}" class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_240px_auto] lg:items-end">
-                <x-ui.input name="q" :label="__('Search')" :value="$search" :placeholder="__('Prompt title or content...')" />
+                <x-ui.input name="q" :label="__('Search')" :value="$search" :placeholder="__('Prompt title or content...')" maxlength="255" />
                 <x-ui.select name="module" :label="__('Module')">
                     <option value="">{{ __('All modules') }}</option>
                     @foreach ($modules as $key => $label)
@@ -97,6 +97,12 @@
                 </div>
             </form>
         </section>
+
+        @if ($errors->first('title'))
+            <section class="rounded-[1rem] border p-4 text-sm font-medium" style="border-color: rgba(var(--theme-border-color-rgb), 0.65); background: var(--theme-surface-base); color: var(--theme-danger-color);">
+                {{ $errors->first('title') }}
+            </section>
+        @endif
 
         <section class="space-y-3">
             @forelse ($histories as $history)
@@ -139,7 +145,7 @@
                                         <form id="rename-prompt-history-{{ $history->id }}" method="POST" action="{{ route('portal.ai-studio.prompt-history.update', $history->id) }}" class="space-y-5">
                                             @csrf
                                             @method('PUT')
-                                            <x-ui.input name="title" :label="__('Title')" :value="$history->title ?: __('Prompt history')" required />
+                                            <x-ui.input name="title" :label="__('Title')" :value="$history->title ?: __('Prompt history')" maxlength="120" required />
                                         </form>
 
                                         <x-slot:footer>

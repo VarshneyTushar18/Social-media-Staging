@@ -21,10 +21,11 @@ class SwitchWorkspaceController
 
         session(['portal_team_id' => $team->id]);
 
-        $redirect = (string) $request->query('redirect', '');
+        $redirect = $request->query('redirect', '');
+        $redirect = is_string($redirect) && strlen($redirect) <= 2048 ? $redirect : '';
         $appBaseUrl = rtrim(url('/'), '/');
 
-        if ($redirect !== '' && str_starts_with($redirect, $appBaseUrl)) {
+        if ($redirect !== '' && ($redirect === $appBaseUrl || preg_match('#^'.preg_quote($appBaseUrl, '#').'[/?\#]#', $redirect) === 1)) {
             return redirect()->to($this->normalizeRedirectUrl($redirect, $team->id, $appBaseUrl));
         }
 

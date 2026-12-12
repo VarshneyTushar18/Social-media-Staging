@@ -279,7 +279,7 @@
                     </x-ui.button>
                 </div>
 
-                <x-ui.field :label="__('Allow for plans')" :help="__('Coupons only apply to the selected paid plans.')" :error="$errors->first('plans')">
+                <x-ui.field :label="__('Allow for plans')" :help="__('Coupons only apply to the selected paid plans.')" :error="$errors->first('plans') ?: $errors->first('plans.*')">
                     <div class="grid gap-x-6 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
                         @foreach ($planOptions as $plan)
                             <x-ui.checkbox

@@ -263,7 +263,7 @@
                     <x-ui.language-select
                         wire:model.live="selectedLanguage"
                         :label="__('Language')"
-                        :error="$errors->first('selectedLanguage') ?: $errors->first('code')"
+                        :error="$errors->first('selectedLanguage') ?: ($errors->first('code') ?: ($errors->first('native_name') ?: $errors->first('icon')))"
                     />
                 </div>
 
@@ -298,22 +298,22 @@
                 </div>
 
                 <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-                    <x-ui.select wire:model="direction" :label="__('Text direction')">
+                    <x-ui.select wire:model="direction" :label="__('Text direction')" :error="$errors->first('direction')">
                         <option value="ltr">LTR</option>
                         <option value="rtl">RTL</option>
                     </x-ui.select>
 
-                    <x-ui.select wire:model="is_active" :label="__('Status')">
+                    <x-ui.select wire:model="is_active" :label="__('Status')" :error="$errors->first('is_active')">
                         <option value="1">{{ __('Enable') }}</option>
                         <option value="0">{{ __('Inactive') }}</option>
                     </x-ui.select>
 
-                    <x-ui.select wire:model="auto_translate" :label="__('Auto translate')">
+                    <x-ui.select wire:model="auto_translate" :label="__('Auto translate')" :error="$errors->first('auto_translate')">
                         <option value="1">{{ __('Yes') }}</option>
                         <option value="0">{{ __('No') }}</option>
                     </x-ui.select>
 
-                    <x-ui.select wire:model="is_default" :label="__('Default')">
+                    <x-ui.select wire:model="is_default" :label="__('Default')" :error="$errors->first('is_default')">
                         <option value="0">{{ __('No') }}</option>
                         <option value="1">{{ __('Yes') }}</option>
                     </x-ui.select>

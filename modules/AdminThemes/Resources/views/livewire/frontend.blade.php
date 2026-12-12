@@ -284,6 +284,12 @@
             <input type="hidden" name="frontend_theme" x-model="themeName">
             <input type="hidden" name="intent" x-model="submitIntent">
 
+            @if ($errors->first('frontend_theme'))
+                <p class="mb-4 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('frontend_theme') }}</p>
+            @elseif ($errors->has('frontend_settings.*'))
+                <p class="mb-4 text-sm font-medium" style="color: var(--theme-danger-color);">{{ __('Some theme settings are invalid. Review the highlighted fields and try again.') }}</p>
+            @endif
+
             <div class="grid gap-8 xl:grid-cols-[17rem_minmax(0,1fr)]">
                 <aside class="space-y-3 xl:sticky xl:top-24 xl:self-start">
                     <x-theme.sidebar-tabs
@@ -489,15 +495,20 @@
                                                     @foreach ($frontendColorKeys as $key)
                                                         @continue(! isset($frontendThemeSchema[$key]))
                                                         @php($field = $frontendThemeSchema[$key])
-                                                        <x-theme.swatch-editor
-                                                            :input-name="'frontend_settings[' . $key . ']'"
-                                                            :key-name="$key"
-                                                            :label="__($field['label'] ?? str($key)->headline())"
-                                                            :value="old('frontend_settings.' . $key, $frontendThemeValues[$key] ?? ($field['default'] ?? '#ffffff'))"
-                                                            :presets="$frontendColorPresets[$key] ?? []"
-                                                            preview-state="preview"
-                                                            :picker-ref="'frontendColor' . $loop->index"
-                                                        />
+                                                        <div class="space-y-2">
+                                                            <x-theme.swatch-editor
+                                                                :input-name="'frontend_settings[' . $key . ']'"
+                                                                :key-name="$key"
+                                                                :label="__($field['label'] ?? str($key)->headline())"
+                                                                :value="old('frontend_settings.' . $key, $frontendThemeValues[$key] ?? ($field['default'] ?? '#ffffff'))"
+                                                                :presets="$frontendColorPresets[$key] ?? []"
+                                                                preview-state="preview"
+                                                                :picker-ref="'frontendColor' . $loop->index"
+                                                            />
+                                                            @if ($errors->first('frontend_settings.'.$key))
+                                                                <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('frontend_settings.'.$key) }}</p>
+                                                            @endif
+                                                        </div>
                                                     @endforeach
                                                 </div>
                                             </x-theme.section-card>
@@ -520,6 +531,9 @@
                                                                 <i class="fa-solid fa-chevron-down text-xs"></i>
                                                             </span>
                                                         </div>
+                                                        @if ($errors->first('frontend_settings.'.$key))
+                                                            <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('frontend_settings.'.$key) }}</p>
+                                                        @endif
                                                     </label>
                                                 @endforeach
                                             </x-theme.section-card>
@@ -539,6 +553,9 @@
                                                             'label' => __($optionLabel),
                                                         ])->values()->all()"
                                                     />
+                                                    @if ($errors->first('frontend_settings.'.$key))
+                                                        <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('frontend_settings.'.$key) }}</p>
+                                                    @endif
                                                 @endforeach
                                             </x-theme.section-card>
                                         @endif
@@ -554,6 +571,9 @@
                                                         :value="old('frontend_settings.' . $key, $frontendThemeValues[$key] ?? ($field['default'] ?? ''))"
                                                         :mode="str_contains($key, 'js') ? 'javascript' : 'css'"
                                                     />
+                                                    @if ($errors->first('frontend_settings.'.$key))
+                                                        <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('frontend_settings.'.$key) }}</p>
+                                                    @endif
                                                 @endforeach
                                             </x-theme.section-card>
                                         @endif
@@ -609,6 +629,9 @@
                                                                 'label' => __($optionLabel),
                                                             ])->values()->all()"
                                                         />
+                                                    @endif
+                                                    @if ($errors->first('frontend_settings.'.$key))
+                                                        <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('frontend_settings.'.$key) }}</p>
                                                     @endif
                                                 @endforeach
                                             </x-theme.section-card>

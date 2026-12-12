@@ -17,8 +17,14 @@ class ForgotPasswordPage extends Component
 
     public function sendResetLink()
     {
+        $this->email = trim($this->email);
+
         $validated = $this->validate([
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'email:rfc', 'max:255'],
+        ], [
+            'email.required' => __('Enter your email address.'),
+            'email.email' => __('Enter a valid email address.'),
+            'email.max' => __('Email must be 255 characters or fewer.'),
         ]);
 
         if (function_exists('captcha_enabled') && captcha_enabled()) {

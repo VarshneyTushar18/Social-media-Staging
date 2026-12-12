@@ -101,11 +101,11 @@
 
         @if (function_exists('captcha_enabled') && captcha_enabled())
             @include(theme_view('livewire.auth.partials.captcha', 'guest'))
+        @else
+            @error('captchaToken')
+                <div class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</div>
+            @enderror
         @endif
-
-        @error('captchaToken')
-            <div class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</div>
-        @enderror
 
         <div class="flex items-center justify-end">
             <button

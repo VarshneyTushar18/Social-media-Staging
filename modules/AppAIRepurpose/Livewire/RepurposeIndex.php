@@ -5,6 +5,7 @@ namespace Modules\AppAIRepurpose\Livewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Throwable;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -56,10 +57,32 @@ class RepurposeIndex extends Component
     {
         abort_unless($this->aiStudioFeatureEnabled('ai_studio_repurpose'), 404);
 
+        $this->sourceContent = trim($this->sourceContent);
+        $this->tone = trim($this->tone);
+        $this->language = trim($this->language);
+
+        $languageCodes = collect(world_languages())->pluck('code')->map(fn ($code) => (string) $code)->all();
+        $toneValues = collect(['professional', 'friendly', 'sales', 'educational', 'bold', 'casual', (string) $this->aiStudioSetting('default_tone', 'professional')])
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
         $validated = $this->validate([
-            'sourceContent' => ['required', 'string', 'max:12000'],
-            'selectedPlatforms' => ['required', 'array', 'min:1'],
-            'selectedPlatforms.*' => ['string'],
+            'sourceContent' => ['required', 'string', 'min:3', 'max:12000'],
+            'selectedPlatforms' => ['required', 'array', 'min:1', 'max:50'],
+            'selectedPlatforms.*' => ['string', 'distinct', Rule::in($this->availablePlatformOptions()->pluck('value')->all())],
+            'tone' => ['required', 'string', 'max:40', Rule::in($toneValues)],
+            'language' => ['required', 'string', 'max:12', Rule::in($languageCodes)],
+        ], [
+            'sourceContent.required' => __('Paste the content you want to repurpose.'),
+            'sourceContent.min' => __('Source content must be at least 3 characters.'),
+            'sourceContent.max' => __('Source content must be 12000 characters or fewer.'),
+            'selectedPlatforms.required' => __('Choose at least one target platform.'),
+            'selectedPlatforms.min' => __('Choose at least one target platform.'),
+            'selectedPlatforms.*.in' => __('Choose target platforms from your connected channels.'),
+            'tone.in' => __('Choose a tone from the list.'),
+            'language.in' => __('Choose a language from the list.'),
         ]);
 
         try {

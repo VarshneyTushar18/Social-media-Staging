@@ -68,6 +68,7 @@
                         wire:model.live.debounce.200ms="searchQuery"
                         :label="__('Search templates')"
                         placeholder="{{ __('e.g. Pet, boutique, restaurant…') }}"
+                        maxlength="120"
                         autocomplete="off"
                     />
                 </div>

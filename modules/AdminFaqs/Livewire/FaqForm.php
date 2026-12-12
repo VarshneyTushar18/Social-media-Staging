@@ -39,11 +39,21 @@ class FaqForm extends Component
 
     public function save(): mixed
     {
+        $this->title = trim($this->title);
+        $this->slug = trim($this->slug);
+
+        if ($this->slug !== '') {
+            $this->slug = Str::slug($this->slug) ?: $this->slug;
+        }
+
         $validated = $this->validate([
             'title' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', Rule::unique('faqs', 'slug')->ignore($this->faq?->id)],
-            'content' => ['required', 'string'],
+            'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('faqs', 'slug')->ignore($this->faq?->id)],
+            'content' => ['required', 'string', 'max:100000'],
             'status' => ['required', 'in:0,1'],
+        ], [
+            'slug.regex' => __('The slug may only contain lowercase letters, numbers, and single hyphens.'),
+            'slug.unique' => __('This slug is already used by another FAQ.'),
         ]);
 
         $payload = [

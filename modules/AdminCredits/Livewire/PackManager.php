@@ -72,16 +72,30 @@ class PackManager extends Component
     {
         $pack = $this->editingPackId ? CreditPack::query()->findOrFail($this->editingPackId) : null;
 
+        foreach (['name', 'slug', 'description', 'credits', 'price', 'sort'] as $field) {
+            $this->{$field} = trim($this->{$field});
+        }
+
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', Rule::unique('credit_packs', 'slug')->ignore($pack?->id)],
+            'name' => ['required', 'string', 'min:2', 'max:255', 'regex:/\p{L}/u'],
+            'slug' => ['nullable', 'string', 'max:255', 'alpha_dash:ascii', Rule::unique('credit_packs', 'slug')->ignore($pack?->id)],
             'description' => ['nullable', 'string', 'max:1000'],
-            'credits' => ['required', 'integer', 'min:1'],
-            'price' => ['required', 'numeric', 'min:0'],
-            'currency' => ['required', Rule::in(CurrencyCatalog::codes())],
+            'credits' => ['required', 'integer', 'min:1', 'max:1000000000'],
+            'price' => ['required', 'numeric', 'min:0', 'max:9999999999.99', 'decimal:0,2'],
+            'currency' => ['required', 'string', Rule::in(CurrencyCatalog::codes())],
             'status' => ['required', 'in:0,1'],
             'featured' => ['required', 'in:0,1'],
-            'sort' => ['nullable', 'integer', 'min:0'],
+            'sort' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+        ], [
+            'name.regex' => __('The pack name must contain at least one letter.'),
+            'slug.alpha_dash' => __('The slug may only contain letters, numbers, dashes, and underscores.'),
+            'price.decimal' => __('The price may have at most 2 decimal places.'),
+        ], [
+            'name' => __('Pack name'),
+            'slug' => __('Slug'),
+            'credits' => __('Credits'),
+            'price' => __('Price'),
+            'sort' => __('Sort order'),
         ]);
 
         $selectedCurrency = CurrencyCatalog::find($validated['currency']) ?? CurrencyCatalog::find('USD');

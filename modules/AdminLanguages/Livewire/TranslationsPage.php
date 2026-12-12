@@ -55,12 +55,20 @@ class TranslationsPage extends Component
 
     public function saveTranslations(): void
     {
+        $this->validate([
+            'translations' => ['array'],
+            'translations.*' => ['nullable', 'string', 'max:65535'],
+        ], [
+            'translations.*.string' => __('Each translation must be text.'),
+            'translations.*.max' => __('Each translation may not be greater than 65535 characters.'),
+        ]);
+
         $payload = [];
 
         foreach ($this->translations as $field => $value) {
             $key = $this->fieldMap[$field] ?? null;
 
-            if (! is_string($key)) {
+            if (! is_string($key) || $field !== $this->fieldName($key) || mb_strlen($key) > 255) {
                 continue;
             }
 
@@ -75,14 +83,19 @@ class TranslationsPage extends Component
     public function importTranslations(): void
     {
         $validated = $this->validate([
-            'importFile' => ['required', 'file', 'mimes:json'],
+            'importFile' => ['required', 'file', 'mimes:json', 'max:10240'],
+        ], [
+            'importFile.required' => __('Please choose a JSON file to import.'),
+            'importFile.mimes' => __('The translation file must be a JSON file.'),
+            'importFile.max' => __('The translation file may not be larger than 10 MB.'),
         ]);
 
         $contents = file_get_contents($validated['importFile']->getRealPath());
         $payload = json_decode($contents ?: '{}', true);
+        $payload = is_array($payload) ? $this->sanitizeTranslationPayload($payload) : null;
 
-        if (! is_array($payload)) {
-            $this->errorMessage = __('Import translations');
+        if ($payload === null) {
+            $this->errorMessage = __('The import file must be a JSON object of translation keys and text values.');
             $this->statusMessage = null;
 
             return;
@@ -143,5 +156,30 @@ class TranslationsPage extends Component
     public function fieldName(string $key): string
     {
         return 'k_'.md5($key);
+    }
+
+    protected function sanitizeTranslationPayload(array $payload): ?array
+    {
+        if ($payload !== [] && array_is_list($payload)) {
+            return null;
+        }
+
+        $sanitized = [];
+
+        foreach ($payload as $key => $value) {
+            if ($value !== null && ! is_string($value) && ! is_int($value) && ! is_float($value)) {
+                return null;
+            }
+
+            $key = trim((string) $key);
+
+            if ($key === '' || mb_strlen($key) > 255 || mb_strlen((string) $value) > 65535) {
+                continue;
+            }
+
+            $sanitized[$key] = (string) $value;
+        }
+
+        return $sanitized;
     }
 }

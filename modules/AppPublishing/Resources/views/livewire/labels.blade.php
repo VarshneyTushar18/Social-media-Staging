@@ -19,7 +19,7 @@
             </div>
 
             <div class="space-y-4 px-5 py-5">
-                <x-ui.input wire:model.defer="form.name" :label="__('Label name')" :error="$errors->first('form.name')" :placeholder="__('Launch')" />
+                <x-ui.input wire:model.defer="form.name" :label="__('Label name')" :error="$errors->first('form.name')" :placeholder="__('Launch')" maxlength="80" />
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="space-y-2">
@@ -29,6 +29,9 @@
                                 <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                             @endforeach
                         </select>
+                        @error('form.status')
+                            <p class="text-sm" style="color: var(--theme-danger-color, #dc2626);">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <x-ui.color-picker wire:model.defer="form.color" :label="__('Accent color')" :value="$form['color'] ?? '#2563eb'" :error="$errors->first('form.color')" />

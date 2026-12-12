@@ -42,6 +42,9 @@ class PortalSupportShow extends Component
 
         $validated = $this->validate([
             'comment' => ['required', 'string', 'max:5000'],
+        ], [
+            'comment.required' => __('The comment field is required.'),
+            'comment.max' => __('Your reply is too long. Keep it under 5000 characters, including formatting.'),
         ]);
 
         $sanitizedComment = $this->sanitizeCommentHtml($validated['comment']);
@@ -272,7 +275,7 @@ class PortalSupportShow extends Component
             return true;
         }
 
-        if (str_starts_with($url, '#') || str_starts_with($url, '/')) {
+        if (str_starts_with($url, '#') || (str_starts_with($url, '/') && ! str_starts_with($url, '//') && ! str_starts_with($url, '/\\'))) {
             return true;
         }
 

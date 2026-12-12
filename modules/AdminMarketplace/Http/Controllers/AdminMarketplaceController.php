@@ -36,8 +36,14 @@ class AdminMarketplaceController extends Controller
     {
         $validated = $request->validate([
             'install_method' => ['required', 'in:purchase,zip'],
-            'purchase_code' => ['nullable', 'string'],
-            'module_zip' => ['nullable', 'file', 'mimes:zip'],
+            'purchase_code' => ['nullable', 'required_if:install_method,purchase', 'string', 'max:191', 'regex:/^[A-Za-z0-9_\-\s]+$/'],
+            'module_zip' => ['nullable', 'required_if:install_method,zip', 'file', 'mimes:zip', 'max:102400'],
+        ], [
+            'purchase_code.required_if' => __('Please enter your purchase code.'),
+            'purchase_code.regex' => __('The purchase code may only contain letters, numbers, and dashes.'),
+            'module_zip.required_if' => __('Please choose a module ZIP file to upload.'),
+            'module_zip.mimes' => __('The module file must be a ZIP archive.'),
+            'module_zip.max' => __('The module ZIP may not be larger than 100 MB.'),
         ]);
 
         try {
@@ -171,9 +177,9 @@ class AdminMarketplaceController extends Controller
     public function storefrontCartAdd(Request $request): JsonResponse
     {
         $payload = $request->validate([
-            'product_id' => ['required', 'integer'],
+            'product_id' => ['required', 'integer', 'min:1'],
             'license_type' => ['required', 'string', 'in:regular,extended'],
-            'quantity' => ['nullable', 'integer', 'min:1'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         return $this->forwardStorefrontRequest($request, '/cart/items', 'POST', [

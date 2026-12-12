@@ -61,7 +61,9 @@ class MailServerSettings extends Component
 
     public function save(): void
     {
-        $validated = $this->validate($this->rules());
+        $this->trimInput();
+
+        $validated = $this->validate($this->rules(), $this->messages());
 
         foreach ($this->persistableKeys() as $key) {
             $this->options->set($key, $validated[$key]);
@@ -77,9 +79,12 @@ class MailServerSettings extends Component
 
     public function sendTestEmail(): void
     {
+        $this->trimInput();
+        $this->test_email = trim($this->test_email);
+
         $validated = $this->validate(array_merge($this->rules(), [
-            'test_email' => ['required', 'email', 'max:255'],
-        ]));
+            'test_email' => ['required', 'email:rfc', 'max:255'],
+        ]), $this->messages());
 
         MailServerConfigurator::apply($this->currentState());
 
@@ -111,19 +116,60 @@ class MailServerSettings extends Component
      */
     protected function rules(): array
     {
+        $isSmtp = $this->mail_protocol === 'smtp';
+        $isSendmail = $this->mail_protocol === 'sendmail';
+
         return [
             'mail_protocol' => ['required', 'in:smtp,sendmail,log'],
-            'mail_sender_email' => ['required', 'email', 'max:255'],
-            'mail_sender_name' => ['required', 'string', 'max:255'],
-            'smtp_server' => [Rule::requiredIf($this->mail_protocol === 'smtp'), 'nullable', 'string', 'max:255'],
-            'smtp_username' => [Rule::requiredIf($this->mail_protocol === 'smtp'), 'nullable', 'string', 'max:255'],
-            'smtp_password' => ['nullable', 'string', 'max:255'],
-            'smtp_port' => [Rule::requiredIf($this->mail_protocol === 'smtp'), 'nullable', 'integer', 'min:1', 'max:65535'],
+            'mail_sender_email' => ['required', 'email:rfc', 'max:255'],
+            'mail_sender_name' => ['required', 'string', 'min:2', 'max:255', 'not_regex:/[\r\n<>"]/'],
+            'smtp_server' => array_merge(
+                [Rule::requiredIf($isSmtp), 'nullable', 'string', 'max:255'],
+                $isSmtp ? [$this->hostRule()] : [],
+            ),
+            'smtp_username' => [Rule::requiredIf($isSmtp), 'nullable', 'string', 'max:255', 'not_regex:/[\r\n]/'],
+            'smtp_password' => ['nullable', 'string', 'max:255', 'not_regex:/[\r\n]/'],
+            'smtp_port' => [Rule::requiredIf($isSmtp), 'nullable', 'integer', 'between:1,65535'],
             'smtp_encryption' => ['required', 'in:none,tls,ssl'],
             'mail_timeout' => ['nullable', 'integer', 'min:5', 'max:120'],
-            'mail_ehlo_domain' => ['nullable', 'string', 'max:255'],
-            'sendmail_path' => [Rule::requiredIf($this->mail_protocol === 'sendmail'), 'nullable', 'string', 'max:255'],
+            'mail_ehlo_domain' => array_merge(
+                ['nullable', 'string', 'max:255'],
+                $isSmtp ? [$this->hostRule()] : [],
+            ),
+            'sendmail_path' => array_merge(
+                [Rule::requiredIf($isSendmail), 'nullable', 'string', 'max:255'],
+                $isSendmail ? ['regex:/^\/[A-Za-z0-9_.\/\-]+(?:\s+-[A-Za-z]+)*$/'] : [],
+            ),
         ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'mail_sender_name.not_regex' => __('The sender name may not contain line breaks, quotes, or angle brackets.'),
+            'smtp_username.not_regex' => __('The SMTP username may not contain line breaks.'),
+            'smtp_password.not_regex' => __('The SMTP password may not contain line breaks.'),
+            'sendmail_path.regex' => __('Enter an absolute sendmail path followed only by flags, e.g. /usr/sbin/sendmail -bs -i.'),
+            'smtp_port.between' => __('The SMTP port must be between 1 and 65535.'),
+        ];
+    }
+
+    protected function hostRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            $value = (string) $value;
+
+            if ($value === '') {
+                return;
+            }
+
+            $isIp = filter_var(trim($value, '[]'), FILTER_VALIDATE_IP) !== false;
+            $isHostname = (bool) preg_match('/^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?$/', $value);
+
+            if (! $isIp && ! $isHostname) {
+                $fail(__('Enter a valid hostname or IP address (without http:// or a port).'));
+            }
+        };
     }
 
     /**
@@ -164,6 +210,13 @@ class MailServerSettings extends Component
             'mail_ehlo_domain' => $this->mail_ehlo_domain,
             'sendmail_path' => $this->sendmail_path,
         ];
+    }
+
+    protected function trimInput(): void
+    {
+        foreach (['mail_sender_email', 'mail_sender_name', 'smtp_server', 'smtp_username', 'smtp_port', 'mail_timeout', 'mail_ehlo_domain', 'sendmail_path'] as $field) {
+            $this->{$field} = trim($this->{$field});
+        }
     }
 
     protected function normalizeEncryptionForState(string $scheme): string

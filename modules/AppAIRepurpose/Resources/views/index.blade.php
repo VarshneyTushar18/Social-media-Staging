@@ -42,7 +42,7 @@
             </div>
 
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                <x-ui.select wire:model.live="tone" :label="__('Tone')">
+                <x-ui.select wire:model.live="tone" :label="__('Tone')" :error="$errors->first('tone')">
                     @foreach ($toneOptions as $option)
                         <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                     @endforeach
@@ -52,6 +52,7 @@
                     wire:model.live="language"
                     :label="__('Language')"
                     :preferred="['vi', 'en']"
+                    :error="$errors->first('language')"
                 />
             </div>
 
@@ -70,6 +71,9 @@
                     <div class="mt-3 rounded-[0.85rem] border px-4 py-3 text-sm" style="border-color: rgba(var(--theme-border-color-rgb), 0.5); background: color-mix(in srgb, var(--theme-surface-base) 96%, var(--theme-body-bg) 4%); color: var(--theme-muted-text-color);">
                         {{ __('Connect social channels first to choose output destinations.') }}
                     </div>
+                @endif
+                @if ($errors->first('selectedPlatforms') || $errors->first('selectedPlatforms.*'))
+                    <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('selectedPlatforms') ?: $errors->first('selectedPlatforms.*') }}</p>
                 @endif
             </div>
 

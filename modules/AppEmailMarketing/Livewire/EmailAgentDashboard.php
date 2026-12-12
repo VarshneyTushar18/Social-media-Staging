@@ -35,8 +35,15 @@ class EmailAgentDashboard extends Component
 
     public function createCampaign(): void
     {
+        $this->guardAgent();
+        $this->campaignName = preg_replace('/\s+/', ' ', trim($this->campaignName)) ?? '';
         $this->validate([
-            'campaignName' => ['required', 'string', 'min:2', 'max:120'],
+            'campaignName' => ['required', 'string', 'min:2', 'max:120', 'regex:/[\p{L}\p{N}]/u'],
+        ], [
+            'campaignName.required' => __('Enter a campaign name.'),
+            'campaignName.min' => __('Campaign name must be at least 2 characters.'),
+            'campaignName.max' => __('Campaign name must be 120 characters or fewer.'),
+            'campaignName.regex' => __('Campaign name must include letters or numbers.'),
         ]);
 
         $name = $this->campaignName;

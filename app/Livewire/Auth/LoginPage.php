@@ -38,9 +38,16 @@ class LoginPage extends Component
 
     public function login()
     {
+        $this->identifier = trim($this->identifier);
+
         $validated = $this->validate([
-            'identifier' => ['required', 'string'],
-            'password' => ['required', 'string'],
+            'identifier' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string', 'max:1000'],
+        ], [
+            'identifier.required' => __('Enter your username or email.'),
+            'identifier.max' => __('Username or email must be 255 characters or fewer.'),
+            'password.required' => __('Enter your password.'),
+            'password.max' => __('Password must be 1000 characters or fewer.'),
         ]);
 
         if ($this->tooManyAttempts()) {

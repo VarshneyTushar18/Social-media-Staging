@@ -308,6 +308,10 @@ class AiReportIndex extends Component
             [$startDate, $endDate] = [$endDate->copy()->startOfDay(), $startDate->copy()->endOfDay()];
         }
 
+        if ($startDate->diffInDays($endDate) > 3660) {
+            $startDate = $endDate->copy()->subDays(3660);
+        }
+
         return [$startDate->copy()->startOfDay(), $endDate->copy()->endOfDay()];
     }
 

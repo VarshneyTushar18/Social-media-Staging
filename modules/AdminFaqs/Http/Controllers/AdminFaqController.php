@@ -119,11 +119,18 @@ class AdminFaqController extends Controller
 
     protected function validateFaq(Request $request, ?Faq $faq = null): array
     {
+        if (is_string($request->input('slug')) && trim($request->input('slug')) !== '') {
+            $request->merge(['slug' => Str::slug(trim($request->input('slug'))) ?: trim($request->input('slug'))]);
+        }
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255', Rule::unique('faqs', 'slug')->ignore($faq?->id)],
-            'content' => ['required', 'string'],
+            'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('faqs', 'slug')->ignore($faq?->id)],
+            'content' => ['required', 'string', 'max:100000'],
             'status' => ['required', 'boolean'],
+        ], [
+            'slug.regex' => __('The slug may only contain lowercase letters, numbers, and single hyphens.'),
+            'slug.unique' => __('This slug is already used by another FAQ.'),
         ]);
 
         $validated['slug'] = Str::slug(trim($validated['slug'] ?: $validated['title']));

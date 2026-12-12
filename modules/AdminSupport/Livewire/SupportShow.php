@@ -50,11 +50,16 @@ class SupportShow extends Component
     {
         $validated = $this->validate([
             'status' => ['required', 'in:0,1,2'],
-            'cateId' => ['nullable', 'integer', 'exists:support_categories,id'],
-            'typeId' => ['nullable', 'integer', 'exists:support_types,id'],
+            'cateId' => ['nullable', 'integer', 'min:1', 'exists:support_categories,id'],
+            'typeId' => ['nullable', 'integer', 'min:1', 'exists:support_types,id'],
             'pin' => ['required', 'in:0,1'],
-            'labelIds' => ['nullable', 'array'],
-            'labelIds.*' => ['integer', 'exists:support_labels,id'],
+            'labelIds' => ['nullable', 'array', 'max:50'],
+            'labelIds.*' => ['integer', 'min:1', 'distinct', 'exists:support_labels,id'],
+        ], [
+            'labelIds.*.exists' => __('One or more selected labels no longer exist.'),
+        ], [
+            'cateId' => __('Category'),
+            'typeId' => __('Type'),
         ]);
 
         $this->ticket->update([

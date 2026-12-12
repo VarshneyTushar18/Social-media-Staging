@@ -35,6 +35,8 @@ class Analytics extends Component
 
     public function save(): void
     {
+        $this->google_analytics_measurement_id = trim($this->google_analytics_measurement_id);
+
         $validated = $this->validate([
             'google_analytics_status' => ['required', 'in:0,1'],
             'google_analytics_measurement_id' => ['nullable', 'string', 'max:50', 'regex:/^G-[A-Z0-9]+$/'],

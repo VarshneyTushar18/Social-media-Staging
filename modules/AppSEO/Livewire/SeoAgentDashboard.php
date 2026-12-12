@@ -17,6 +17,7 @@ use Modules\AppSEO\Support\SeoWorkspaceOwner;
 use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
 use Modules\AppWebsiteBuilder\Support\WebsiteAuditRunner;
 use Modules\AppWebsiteBuilder\Support\WebsiteOverviewMetrics;
+use Modules\AppWebsiteBuilder\Support\WebsiteUrlInput;
 use RuntimeException;
 use Throwable;
 
@@ -78,8 +79,10 @@ class SeoAgentDashboard extends Component
         $user = auth()->user();
         abort_unless($user, 403);
 
+        $this->guardAgent();
         $this->resetErrorBag();
-        $this->validate(['auditUrl' => ['required', 'string', 'max:2048']]);
+        $this->auditUrl = WebsiteUrlInput::normalize($this->auditUrl);
+        $this->validate(['auditUrl' => WebsiteUrlInput::rules()], WebsiteUrlInput::messages('auditUrl'));
 
         try {
             @set_time_limit(90);

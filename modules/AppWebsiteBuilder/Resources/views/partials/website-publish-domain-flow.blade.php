@@ -143,6 +143,7 @@
                             class="col-start-1 h-11 min-w-0 w-full rounded-xl border px-4 text-sm font-semibold sm:h-12"
                             style="border-color: var(--theme-border-color); background: var(--theme-button-soft-bg); color: var(--theme-header-text-color);"
                             placeholder="yourbrand.com"
+                            maxlength="253"
                             autocomplete="off"
                             inputmode="search"
                             enterkeyhint="search"

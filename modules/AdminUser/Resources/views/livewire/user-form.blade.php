@@ -24,7 +24,22 @@
 
             window.crypto.getRandomValues(values);
 
-            const password = Array.from(values, (value) => alphabet[value % alphabet.length]).join('');
+            const groups = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%^&*'];
+            const chars = Array.from(values, (value, index) => {
+                const source = index < groups.length ? groups[index] : alphabet;
+
+                return source[value % source.length];
+            });
+            const order = new Uint32Array(length);
+
+            window.crypto.getRandomValues(order);
+
+            for (let i = chars.length - 1; i > 0; i--) {
+                const j = order[i] % (i + 1);
+                [chars[i], chars[j]] = [chars[j], chars[i]];
+            }
+
+            const password = chars.join('');
 
             this.passwordValue = password;
             this.passwordConfirmationValue = password;

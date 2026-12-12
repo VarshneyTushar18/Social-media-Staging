@@ -124,6 +124,7 @@
                             wire:model.live.debounce.300ms="siteType"
                             :label="__('Website type')"
                             placeholder="{{ __('e.g. E-commerce Store') }}"
+                            maxlength="120"
                             autocomplete="off"
                         />
                         @error('siteType')
@@ -215,10 +216,14 @@
                                     id="website-logo-prompt"
                                     wire:model="logoPrompt"
                                     rows="3"
+                                    maxlength="500"
                                     placeholder="{{ __('e.g. Minimal cleaning emblem, blue tones, sparkle motif, no text') }}"
                                     class="flex min-h-[5.5rem] w-full border px-4 py-3 text-sm leading-6 shadow-sm outline-none focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
                                     style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text);"
                                 ></textarea>
+                                @error('logoPrompt')
+                                    <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>
+                                @enderror
                                 @error('generateLogo')
                                     <x-ui.alert variant="warning" :description="$message" inline />
                                 @enderror
@@ -270,6 +275,7 @@
                                     id="website-ai-prompt"
                                     wire:model="userPrompt"
                                     rows="8"
+                                    maxlength="4000"
                                     placeholder="{{ __('e.g. Local cleaning company. Professional tone. Pages: home, contact. CTA: Get a quote.') }}"
                                     class="flex min-h-[11rem] w-full border px-4 py-3.5 text-sm leading-6 shadow-sm outline-none focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
                                     style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text);"

@@ -3,6 +3,7 @@
 namespace Modules\AppAICompetitorWatch\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AppAICompetitorWatch\Support\CompetitorWatchService;
@@ -36,7 +37,7 @@ class CompetitorWatchIndex extends Component
         $this->tone = (string) $this->aiStudioSetting('default_tone', $this->tone);
         $this->platforms = collect((array) $this->aiStudioSetting('default_caption_platforms', $this->platforms))
             ->map(fn ($platform) => strtolower((string) $platform))
-            ->filter()
+            ->filter(fn ($platform) => in_array($platform, collect($this->platformOptions())->pluck('value')->all(), true))
             ->take(5)
             ->values()
             ->all() ?: $this->platforms;
@@ -62,7 +63,11 @@ class CompetitorWatchIndex extends Component
     {
         abort_unless($this->competitorWatchAvailable(), 404);
 
-        $validated = $this->validate($this->rules());
+        foreach (['brand', 'industry', 'audience', 'market', 'goal', 'competitors', 'language', 'tone'] as $field) {
+            $this->{$field} = trim($this->{$field});
+        }
+
+        $validated = $this->validate($this->rules(), $this->messages());
 
         try {
             $planOwner = $this->aiStudioPlanOwner();
@@ -148,18 +153,52 @@ class CompetitorWatchIndex extends Component
     {
         $languageCodes = collect(world_languages())->pluck('code')->map(fn ($code) => (string) $code)->all();
         $maxPlatforms = max(1, count($this->platformOptions()));
+        $platformValues = collect($this->platformOptions())->pluck('value')->all();
+        $toneValues = collect($this->toneOptions())->pluck('value')
+            ->push((string) $this->aiStudioSetting('default_tone', 'professional'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
 
         return [
             'brand' => ['nullable', 'string', 'max:160'],
-            'industry' => ['required', 'string', 'max:160'],
-            'audience' => ['required', 'string', 'max:500'],
+            'industry' => ['required', 'string', 'min:2', 'max:160'],
+            'audience' => ['required', 'string', 'min:2', 'max:500'],
             'market' => ['nullable', 'string', 'max:120'],
-            'goal' => ['required', 'string', 'max:700'],
-            'competitors' => ['required', 'string', 'max:1500'],
+            'goal' => ['required', 'string', 'min:3', 'max:700'],
+            'competitors' => ['required', 'string', 'min:2', 'max:1500'],
             'language' => ['required', 'string', 'max:12', 'in:'.implode(',', $languageCodes)],
-            'tone' => ['required', 'string', 'max:40'],
+            'tone' => ['required', 'string', 'max:40', Rule::in($toneValues)],
             'platforms' => ['required', 'array', 'min:1', 'max:'.$maxPlatforms],
-            'platforms.*' => ['string', 'max:40'],
+            'platforms.*' => ['string', 'distinct', Rule::in($platformValues)],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'industry.required' => __('Enter your industry or niche.'),
+            'industry.min' => __('Industry must be at least 2 characters.'),
+            'industry.max' => __('Industry must be 160 characters or fewer.'),
+            'brand.max' => __('Brand must be 160 characters or fewer.'),
+            'audience.required' => __('Choose an audience.'),
+            'audience.min' => __('Audience must be at least 2 characters.'),
+            'audience.max' => __('Audience must be 500 characters or fewer.'),
+            'market.max' => __('Market must be 120 characters or fewer.'),
+            'goal.required' => __('Describe your competitive goal.'),
+            'goal.min' => __('Goal must be at least 3 characters.'),
+            'goal.max' => __('Goal must be 700 characters or fewer.'),
+            'competitors.required' => __('Add at least one competitor.'),
+            'competitors.min' => __('Add at least one competitor.'),
+            'competitors.max' => __('Competitors must be 1500 characters or fewer.'),
+            'language.in' => __('Choose a language from the list.'),
+            'tone.in' => __('Choose a tone from the list.'),
+            'platforms.required' => __('Choose at least one platform.'),
+            'platforms.min' => __('Choose at least one platform.'),
+            'platforms.max' => __('Too many platforms selected.'),
+            'platforms.*.in' => __('Choose platforms from the list.'),
+            'platforms.*.distinct' => __('Each platform can only be selected once.'),
         ];
     }
 

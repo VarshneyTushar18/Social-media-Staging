@@ -25,6 +25,7 @@
             wire:model.live.debounce.300ms="aiEditPrompt"
             :label="__('What should change?')"
             rows="10"
+            maxlength="2000"
             placeholder="{{ __('Example: Use a blue color scheme, switch services to photo cards, rewrite all copy in a friendlier tone, change service icons to cloud and shield, regenerate the hero image.') }}"
         />
 

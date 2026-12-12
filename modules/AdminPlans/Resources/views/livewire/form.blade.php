@@ -166,6 +166,7 @@
                                             type="number"
                                             :label="$planCreditsField['label']"
                                             :help="null"
+                                            :error="$errors->first('permissionsState.'.$sectionKey.'.'.$planCreditsField['key'])"
                                         />
                                     </div>
                                 </div>
@@ -203,6 +204,7 @@
                                                             type="number"
                                                             :label="__('Cost per run')"
                                                             :help="null"
+                                                            :error="$errors->first('permissionsState.'.$sectionKey.'.'.$field['key'])"
                                                         />
                                                     </div>
                                                 </div>
@@ -226,6 +228,7 @@
                                                                 type="number"
                                                                 :label="__('Cost per run')"
                                                                 :help="null"
+                                                                :error="$errors->first('permissionsState.'.$sectionKey.'.'.$field['key'])"
                                                             />
                                                         </div>
                                                     </div>
@@ -248,6 +251,7 @@
                                                                 type="number"
                                                                 :label="__('Cost per run')"
                                                                 :help="null"
+                                                                :error="$errors->first('permissionsState.'.$sectionKey.'.'.$field['key'])"
                                                             />
                                                         </div>
                                                     </div>
@@ -275,6 +279,7 @@
                                                         type="number"
                                                         :label="$field['label']"
                                                         :help="$field['description'] ?? null"
+                                                        :error="$errors->first('permissionsState.'.$sectionKey.'.'.$field['key'])"
                                                     />
                                                 @endforeach
                                             </div>
@@ -327,6 +332,7 @@
                                                 type="number"
                                                 :label="$field['label']"
                                                 :help="$field['description'] ?? null"
+                                                :error="$errors->first('permissionsState.'.$sectionKey.'.'.$field['key'])"
                                             />
                                         </div>
                                     @endforeach
@@ -360,9 +366,10 @@
                                         type="number"
                                         :label="$field['label']"
                                         :help="$field['description'] ?? null"
+                                        :error="$errors->first('permissionsState.'.$sectionKey.'.'.$fieldKey)"
                                     />
                                 @elseif ($fieldType === 'choice')
-                                    <x-ui.field :label="$field['label']">
+                                    <x-ui.field :label="$field['label']" :error="$errors->first('permissionsState.'.$sectionKey.'.'.$fieldKey)">
                                         <div class="grid gap-3 sm:grid-cols-2">
                                             @foreach ($field['options'] ?? [] as $option)
                                                 <x-ui.radio
@@ -375,7 +382,7 @@
                                         </div>
                                     </x-ui.field>
                                 @elseif ($fieldType === 'checkbox_list')
-                                    <x-ui.field :label="$field['label']" :help="$field['description'] ?? null">
+                                    <x-ui.field :label="$field['label']" :help="$field['description'] ?? null" :error="$errors->first('permissionsState.'.$sectionKey.'.'.$fieldKey) ?: $errors->first('permissionsState.'.$sectionKey.'.'.$fieldKey.'.*')">
                                         <div class="space-y-4">
                                             <div class="grid gap-x-6 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
                                                 @foreach ($field['options'] ?? [] as $option)

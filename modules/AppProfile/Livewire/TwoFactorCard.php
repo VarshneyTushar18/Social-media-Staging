@@ -38,7 +38,7 @@ class TwoFactorCard extends Component
 
     public bool $showVerificationStep = false;
 
-    #[Validate('required|string|size:6', onUpdate: false)]
+    #[Validate('required|string|digits:6', onUpdate: false)]
     public string $code = '';
 
     public function mount(DisableTwoFactorAuthentication $disableTwoFactorAuthentication, OptionStore $options): void
@@ -108,7 +108,12 @@ class TwoFactorCard extends Component
             return;
         }
 
-        $this->validate();
+        $this->code = preg_replace('/\s+/', '', $this->code) ?? '';
+
+        $this->validate(messages: [
+            'code.required' => __('Enter the 6-digit code from your authenticator app.'),
+            'code.digits' => __('The code must be exactly 6 digits.'),
+        ]);
 
         $confirmTwoFactorAuthentication(auth()->user(), $this->code);
 

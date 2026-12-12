@@ -9,8 +9,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\AdminThemes\Support\Theme;
 use Modules\AdminThemes\Support\ThemeRegistry;
 use Modules\AdminThemes\Support\ThemeSettings;
 
@@ -93,19 +95,32 @@ class AdminThemeController extends Controller
         $selectedFrontendTheme = $this->themes->find('guest', $frontendThemeName);
         $frontendThemeSchema = $selectedFrontendTheme ? $this->themeSettings->schema($selectedFrontendTheme) : [];
 
-        $validated = $request->validate([
+        $rules = [
             'frontend_theme' => [
                 'required',
                 'string',
                 Rule::in(array_keys($this->themes->forArea('guest'))),
             ],
+            'frontend_settings' => ['nullable', 'array'],
             'frontend_settings.custom_css' => isset($frontendThemeSchema['custom_css'])
                 ? ['nullable', 'string', 'max:20000']
                 : ['nullable'],
             'frontend_settings.custom_js' => isset($frontendThemeSchema['custom_js'])
                 ? ['nullable', 'string', 'max:10000']
                 : ['nullable'],
-        ]);
+        ];
+
+        if ($selectedFrontendTheme && $request->input('intent') !== 'reset_defaults') {
+            $rules = array_replace($this->themeSettings->validationRules($selectedFrontendTheme, 'frontend_settings'), $rules);
+        }
+
+        $validated = $request->validate(
+            $rules,
+            [
+                'frontend_theme.in' => __('Please choose an installed frontend theme.'),
+            ] + $this->themeSettings->validationMessages(),
+            $selectedFrontendTheme ? $this->themeSettings->validationAttributes($selectedFrontendTheme, 'frontend_settings') : [],
+        );
 
         $this->options->set(config('themes.areas.guest.option_key', 'frontend_theme'), $validated['frontend_theme']);
 
@@ -141,7 +156,7 @@ class AdminThemeController extends Controller
             : ['sidebar'];
         $backendThemeSchema = $selectedBackendTheme ? $this->themeSettings->schema($selectedBackendTheme) : [];
 
-        $validated = $request->validate([
+        $rules = [
             'backend_theme' => [
                 'required',
                 'string',
@@ -152,13 +167,27 @@ class AdminThemeController extends Controller
                 'string',
                 Rule::in($backendNavigationModes),
             ],
+            'backend_settings' => ['nullable', 'array'],
             'backend_settings.custom_css' => isset($backendThemeSchema['custom_css'])
                 ? ['nullable', 'string', 'max:20000']
                 : ['nullable'],
             'backend_settings.custom_js' => isset($backendThemeSchema['custom_js'])
                 ? ['nullable', 'string', 'max:10000']
                 : ['nullable'],
-        ]);
+        ];
+
+        if ($selectedBackendTheme && $request->input('intent') !== 'reset_defaults') {
+            $rules = array_replace($this->themeSettings->validationRules($selectedBackendTheme, 'backend_settings'), $rules);
+        }
+
+        $validated = $request->validate(
+            $rules,
+            [
+                'backend_theme.in' => __('Please choose an installed backend theme.'),
+                'backend_navigation.in' => __('Please choose a supported navigation mode.'),
+            ] + $this->themeSettings->validationMessages(),
+            $selectedBackendTheme ? $this->themeSettings->validationAttributes($selectedBackendTheme, 'backend_settings') : [],
+        );
 
         $this->options->set(config('themes.areas.app.option_key', 'backend_theme'), $validated['backend_theme']);
         $this->options->set('app_navigation', $validated['backend_navigation'] ?? ($backendNavigationModes[0] ?? 'sidebar'));
@@ -232,14 +261,16 @@ class AdminThemeController extends Controller
             ]);
         }
 
-        $themeName = (string) ($payload['theme'] ?? $request->input('frontend_theme', ''));
-        $theme = $this->themes->find('guest', $themeName);
+        $themeName = $payload['theme'] ?? $request->input('frontend_theme', '');
+        $theme = is_string($themeName) ? $this->themes->find('guest', $themeName) : null;
 
         if (! $theme) {
             throw ValidationException::withMessages([
                 'frontend_import_json' => __('The imported frontend theme does not exist on this installation.'),
             ]);
         }
+
+        $this->validateImportedSettings($theme, $payload['settings'], 'frontend_import_json');
 
         $this->options->set(config('themes.areas.guest.option_key', 'frontend_theme'), $theme->name);
         $this->themeSettings->set($theme, is_array($payload['settings'] ?? null) ? $payload['settings'] : []);
@@ -259,8 +290,8 @@ class AdminThemeController extends Controller
             ]);
         }
 
-        $themeName = (string) ($payload['theme'] ?? $request->input('backend_theme', ''));
-        $theme = $this->themes->find('app', $themeName);
+        $themeName = $payload['theme'] ?? $request->input('backend_theme', '');
+        $theme = is_string($themeName) ? $this->themes->find('app', $themeName) : null;
 
         if (! $theme) {
             throw ValidationException::withMessages([
@@ -271,7 +302,9 @@ class AdminThemeController extends Controller
         $navigationModes = is_array($theme->meta['navigation_modes'] ?? null)
             ? ($theme->meta['navigation_modes'] ?? ['sidebar'])
             : ['sidebar'];
-        $navigation = (string) ($payload['navigation'] ?? ($navigationModes[0] ?? 'sidebar'));
+        $navigation = is_string($payload['navigation'] ?? null) ? $payload['navigation'] : ($navigationModes[0] ?? 'sidebar');
+
+        $this->validateImportedSettings($theme, $payload['settings'], 'backend_import_json');
 
         $this->options->set(config('themes.areas.app.option_key', 'backend_theme'), $theme->name);
         $this->options->set('app_navigation', in_array($navigation, $navigationModes, true) ? $navigation : ($navigationModes[0] ?? 'sidebar'));
@@ -282,6 +315,22 @@ class AdminThemeController extends Controller
         return redirect()->route('admin-themes.backend', ['tab' => $tab])->with('status', __('Backend theme imported successfully.'));
     }
 
+    protected function validateImportedSettings(Theme $theme, array $settings, string $field): void
+    {
+        $validator = Validator::make(
+            $settings,
+            $this->themeSettings->validationRules($theme),
+            $this->themeSettings->validationMessages(),
+            $this->themeSettings->validationAttributes($theme),
+        );
+
+        if ($validator->fails()) {
+            throw ValidationException::withMessages([
+                $field => __('The imported settings are invalid: :error', ['error' => $validator->errors()->first()]),
+            ]);
+        }
+    }
+
     protected function decodeImportPayload(string $json, string $field): array
     {
         $json = trim($json);
@@ -289,6 +338,12 @@ class AdminThemeController extends Controller
         if ($json === '') {
             throw ValidationException::withMessages([
                 $field => __('Paste a theme JSON payload before importing.'),
+            ]);
+        }
+
+        if (mb_strlen($json) > 100000) {
+            throw ValidationException::withMessages([
+                $field => __('The imported JSON is too large.'),
             ]);
         }
 
