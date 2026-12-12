@@ -2,6 +2,7 @@
 
 namespace Modules\AdminUser\Support;
 
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -18,7 +19,7 @@ class AdminAgencyDirectory
             return;
         }
 
-        $existingOwnerIds = Agency::query()->pluck('owner_user_id')->all();
+        $existingOwnerIds = Agency::query()->withTrashed()->pluck('owner_user_id')->all();
 
         AgencyProject::query()
             ->select(['owner_user_id', 'name'])
@@ -37,10 +38,14 @@ class AdminAgencyDirectory
                     return;
                 }
 
-                Agency::query()->create([
-                    'name' => trim((string) $project->name) ?: __('Agency workspace'),
-                    'owner_user_id' => (int) $project->owner_user_id,
-                ]);
+                try {
+                    Agency::query()->create([
+                        'name' => trim((string) $project->name) ?: __('Agency workspace'),
+                        'owner_user_id' => (int) $project->owner_user_id,
+                    ]);
+                } catch (UniqueConstraintViolationException) {
+                    //
+                }
             });
     }
 
