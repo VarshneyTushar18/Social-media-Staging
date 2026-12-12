@@ -49,6 +49,8 @@ class RegisterPage extends Component
 
     public string $maskedEmail = '';
 
+    public int $codeExpiresAt = 0;
+
     public function mount(RegistrationPendingSignup $pendingSignup): void
     {
         abort_unless(auth_signup_enabled(), 404);
@@ -65,6 +67,7 @@ class RegisterPage extends Component
         }
 
         $this->pendingToken = $pending['token'];
+        $this->codeExpiresAt = $pendingSignup->expiresAtTimestamp($pending['token']);
         $this->step = 'verify';
         $this->maskedEmail = RegistrationPendingSignup::maskEmail($pending['email']);
         $this->name = $pending['name'];
@@ -112,6 +115,7 @@ class RegisterPage extends Component
                 return null;
             }
 
+            $this->codeExpiresAt = $pendingSignup->expiresAtTimestamp($this->pendingToken);
             $this->maskedEmail = RegistrationPendingSignup::maskEmail($validated['email']);
             $this->step = 'verify';
             $this->verificationCode = '';
@@ -173,6 +177,7 @@ class RegisterPage extends Component
                 'accept_terms' => $this->accept_terms ? '1' : '0',
                 'signup_account_type' => $this->signup_account_type,
             ], (string) session()->getId());
+            $this->codeExpiresAt = $pendingSignup->expiresAtTimestamp($this->pendingToken);
             session()->flash('status', __('We emailed your code again to :email.', ['email' => $this->maskedEmail]));
         } catch (RuntimeException $exception) {
             $this->addError('verificationCode', $exception->getMessage());

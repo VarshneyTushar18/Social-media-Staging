@@ -41,8 +41,43 @@
                         <span class="font-semibold text-white">{{ $maskedEmail }}</span>
                     </p>
                     <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-white/55">
-                        {{ __('Check your inbox and spam folder. The code expires in 15 minutes.') }}
+                        {{ __('Check your inbox and spam folder.') }}
                     </p>
+                    <div
+                        wire:key="otp-timer-{{ $codeExpiresAt }}"
+                        x-data="{
+                            left: {{ max(0, $codeExpiresAt - now()->timestamp) }},
+                            end: 0,
+                            init() {
+                                this.end = Date.now() + this.left * 1000;
+                                const tick = () => { this.left = Math.max(0, Math.round((this.end - Date.now()) / 1000)); };
+                                const timer = setInterval(() => { tick(); if (this.left === 0) clearInterval(timer); }, 1000);
+                            },
+                            get label() {
+                                const m = Math.floor(this.left / 60);
+                                const s = String(this.left % 60).padStart(2, '0');
+                                return m + ':' + s;
+                            },
+                        }"
+                        class="mt-4"
+                    >
+                        <p
+                            x-show="left > 0"
+                            class="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold"
+                            :class="left <= 60 ? 'border-amber-400/40 bg-amber-500/10 text-amber-300' : 'border-white/10 bg-white/[0.04] text-white/70'"
+                        >
+                            <i class="fa-regular fa-clock"></i>
+                            <span>{{ __('Code expires in') }} <span class="tabular-nums" x-text="label"></span></span>
+                        </p>
+                        <p
+                            x-show="left === 0"
+                            x-cloak
+                            class="inline-flex items-center gap-2 rounded-full border border-red-400/40 bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-300"
+                        >
+                            <i class="fa-solid fa-circle-exclamation"></i>
+                            <span>{{ __('Code expired. Tap Resend code to get a new one.') }}</span>
+                        </p>
+                    </div>
                     @if (session('status'))
                         <p class="mt-4 inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
                             {{ session('status') }}

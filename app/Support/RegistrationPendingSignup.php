@@ -14,7 +14,7 @@ final class RegistrationPendingSignup
 {
     public const SESSION_TOKEN_KEY = 'registration_pending_token';
 
-    private const TTL_SECONDS = 900;
+    public const TTL_SECONDS = 600;
 
     private const MAX_ATTEMPTS = 5;
 
@@ -38,7 +38,7 @@ final class RegistrationPendingSignup
 
         $existing = RegistrationPendingSignupRecord::query()
             ->where('email', $email)
-            ->where('expires_at', '>', now()->addMinutes(2))
+            ->where('expires_at', '>', now()->addMinute())
             ->where('attempts', '<', self::MAX_ATTEMPTS)
             ->orderByDesc('id')
             ->first();
@@ -76,7 +76,7 @@ final class RegistrationPendingSignup
 
         session()->put(self::SESSION_TOKEN_KEY, $token);
 
-        Notification::route('mail', $email)->notify(new RegistrationEmailOtpNotification($otp));
+        Notification::route('mail', $email)->notify(new RegistrationEmailOtpNotification($otp, $this->minutesLeft($token)));
 
         return $token;
     }
@@ -206,6 +206,20 @@ final class RegistrationPendingSignup
             'accept_terms' => (string) ($payload['accept_terms'] ?? '0'),
             'signup_account_type' => (string) ($payload['signup_account_type'] ?? ''),
         ];
+    }
+
+    public function expiresAtTimestamp(string $token): int
+    {
+        $expiresAt = RegistrationPendingSignupRecord::query()
+            ->where('token', trim($token))
+            ->value('expires_at');
+
+        return $expiresAt !== null ? \Illuminate\Support\Carbon::parse($expiresAt)->timestamp : 0;
+    }
+
+    private function minutesLeft(string $token): int
+    {
+        return max(1, (int) ceil(($this->expiresAtTimestamp($token) - now()->timestamp) / 60));
     }
 
     public static function maskEmail(string $email): string
