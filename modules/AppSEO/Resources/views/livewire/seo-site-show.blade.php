@@ -4,7 +4,7 @@
         $scores = collect($trend)->pluck('score')->map(fn ($score) => (int) $score)->all();
         $maxScore = max(100, $scores === [] ? 100 : max($scores));
         $count = max(1, count($scores));
-        $siteHeaderDescription = __('Weekly SEO health history for :url. This page fills in automatically — it is not PageSpeed Insights.', [
+        $siteHeaderDescription = __('Weekly SEO health history for :url. This page fills in automatically. It is not PageSpeed Insights.', [
             'url' => (string) $site->url,
         ]);
     @endphp
@@ -26,7 +26,7 @@
             variant="warning"
             inline
             :title="__('This week was skipped')"
-            :description="__('The automatic Sunday check did not run because this workspace reached its monthly non-AI audit allowance. Next week’s check will run if allowance remains.')"
+            :description="__('The automatic Sunday check did not run because this workspace reached its monthly non-AI audit allowance. The next weekly check will run if allowance remains.')"
         />
     @endif
 
@@ -39,9 +39,9 @@
 
     <x-ui.card class="p-6 sm:p-8 space-y-4">
         <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Score trend') }}</h2>
-        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Each point is one weekly health score for this URL (0–100).')" }}</p>
+        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Each point is one weekly health score for this URL (0-100).') }}</p>
         @if ($scores === [])
-            <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('No weekly checks yet. The first point appears after Sunday’s automatic job. Until then this chart stays empty — that is expected.') }}</p>
+            <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('No weekly checks yet. The first point appears after the Sunday automatic job. Until then this chart stays empty. That is expected.') }}</p>
         @else
             <svg viewBox="0 0 320 120" class="h-36 w-full" role="img" aria-label="{{ __('Score trend') }}">
                 <polyline

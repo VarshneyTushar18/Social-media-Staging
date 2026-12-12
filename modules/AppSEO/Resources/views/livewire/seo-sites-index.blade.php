@@ -6,7 +6,7 @@
     <x-ui.sub-header
         :eyebrow="$projectName.' / '.__('SEO')"
         :title="__('Sites')"
-        :description="__('Watch public URLs for this project. Scores are filled in automatically by a weekly SEO health check — you do not need to run anything here.')"
+        :description="__('Watch public URLs for this project. Scores are filled in automatically by a weekly SEO health check. You do not need to run anything here.')"
     />
 
     @if (session('success'))
