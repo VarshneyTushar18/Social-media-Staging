@@ -221,6 +221,16 @@ class AdminAgencyDestroyer
                 DB::table('website_audit_runs')->where('owner_user_id', $ownerUserId)->delete();
             }
         }
+
+        if (Schema::hasTable('seo_sites')) {
+            if ($projectIds !== [] && Schema::hasColumn('seo_sites', 'agency_project_id')) {
+                DB::table('seo_sites')->whereIn('agency_project_id', $projectIds)->delete();
+            }
+
+            if (Schema::hasColumn('seo_sites', 'owner_user_id')) {
+                DB::table('seo_sites')->where('owner_user_id', $ownerUserId)->delete();
+            }
+        }
     }
 
     protected function deleteAgencyProjects(int $ownerUserId): void
