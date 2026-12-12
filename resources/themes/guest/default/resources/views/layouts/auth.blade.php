@@ -35,7 +35,7 @@
         $fallbackAuthLogoLight = brand_asset_url('', 'public/img/logo-brand-light.png');
     @endphp
     <body class="min-h-screen antialiased" style="background-color: var(--theme-body-bg); color: var(--theme-header-text-color); font-family: var(--theme-font-sans);">
-        <div class="relative min-h-screen overflow-hidden px-6 py-8 lg:px-8">
+        <div class="relative min-h-screen overflow-x-clip px-6 py-8 lg:px-8">
             <div class="absolute inset-0" style="background: var(--theme-top-bg);"></div>
             <div class="absolute inset-0 opacity-[0.2]" style="background-image: radial-gradient(circle at 22% 18%, rgba(139,92,246,0.14), transparent 24%), radial-gradient(circle at 82% 14%, rgba(34,211,238,0.14), transparent 22%);"></div>
             <div class="absolute left-[8%] top-[12%] h-64 w-64 rounded-full bg-violet-500/10 blur-3xl"></div>
@@ -56,7 +56,7 @@
                             </div>
                         </div>
 
-                        <div class="relative overflow-hidden rounded-[2.2rem] border p-6 backdrop-blur sm:p-8 lg:p-10" style="border-color: var(--theme-panel-border); background: var(--theme-panel-bg); box-shadow: var(--theme-panel-shadow), inset 0 1px 0 rgba(255,255,255,0.08);">
+                        <div class="relative overflow-visible rounded-[2.2rem] border p-6 backdrop-blur sm:p-8 lg:p-10" style="border-color: var(--theme-panel-border); background: var(--theme-panel-bg); box-shadow: var(--theme-panel-shadow), inset 0 1px 0 rgba(255,255,255,0.08);">
                             <div class="absolute inset-x-0 top-0 h-20 opacity-60" style="background: radial-gradient(circle at top, rgba(99,102,241,0.12), transparent 62%);"></div>
                             {{ $slot }}
                         </div>
