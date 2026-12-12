@@ -18,15 +18,6 @@ return [
         FILTER_VALIDATE_BOOL,
     ),
 
-    'industry_options' => [
-        'ecommerce' => 'E-commerce',
-        'saas' => 'SaaS',
-        'healthcare' => 'Healthcare',
-        'finance' => 'Finance',
-        'education' => 'Education',
-        'agency' => 'Marketing agency',
-        'other' => 'Other',
-    ],
     'budget_options' => [
         'under_1k' => 'Under $1k',
         '1k_5k' => '$1k – $5k',

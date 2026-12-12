@@ -28,16 +28,16 @@ class PrefillOnboardingSetupRequirementsController extends Controller
             ], 422);
         }
 
-        $industry = trim((string) ($project->industry ?? ''));
+        $name = trim((string) ($project->name ?? ''));
 
-        if ($industry === '') {
+        if ($name === '') {
             return response()->json([
                 'ok' => false,
-                'message' => __('Select an industry on the project step first.'),
+                'message' => __('Create a project before generating suggestions.'),
             ], 422);
         }
 
-        $result = $suggester->suggest($industry);
+        $result = $suggester->suggestForProject($name, $project->website);
 
         if ($result === null) {
             return response()->json([

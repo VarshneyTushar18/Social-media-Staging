@@ -20,7 +20,6 @@ class StoreOnboardingProjectController extends Controller
         $request->merge([
             'name' => trim((string) $request->input('name', '')),
             'website' => trim((string) $request->input('website', '')),
-            'industry' => trim((string) $request->input('industry', '')),
         ]);
 
         $requiredMessage = __('This field is required.');
@@ -29,21 +28,16 @@ class StoreOnboardingProjectController extends Controller
             [
                 'name' => ['required', 'string', 'max:255'],
                 'website' => ['required', 'string', 'max:500'],
-                'industry' => ['required', 'string', 'max:120'],
             ],
             [
                 'name.required' => $requiredMessage,
                 'website.required' => $requiredMessage,
-                'industry.required' => $requiredMessage,
             ],
             [
                 'name' => __('project name'),
                 'website' => __('website'),
-                'industry' => __('industry'),
             ],
         );
-
-        $validated['industry'] = $validated['industry'] !== '' ? $validated['industry'] : 'ecommerce';
 
         if ($request->routeIs('portal.projects.store')) {
             abort_unless($onboarding->isAddingAdditionalProject(), 403);
@@ -73,7 +67,10 @@ class StoreOnboardingProjectController extends Controller
         $project = $onboarding->persistProjectFromOnboarding($user, $validated);
 
         if (! $addingAdditionalProject) {
-            $requirements = app(OnboardingProjectRequirementsSuggester::class)->suggest($validated['industry']);
+            $requirements = app(OnboardingProjectRequirementsSuggester::class)->suggestForProject(
+                $validated['name'],
+                $validated['website'] ?? null,
+            );
 
             if ($requirements !== null) {
                 $project->forceFill([

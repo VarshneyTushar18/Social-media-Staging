@@ -22,8 +22,6 @@
     x-data="{
         previewName: @js(old('name', $name)),
         previewWebsite: @js(old('website', $website)),
-        previewIndustry: @js(old('industry', $industry)),
-        industryLabels: @js($industries),
         agentLabels: @js($agentLabelMap),
         agentColors: @js($agentColorMap),
         max: {{ (int) ($maxAgents ?? 0) }},
@@ -59,7 +57,6 @@
         },
         nameError: @js($errors->first('name')),
         websiteError: @js($errors->first('website')),
-        industryError: @js($errors->first('industry')),
         requiredMessage: @js(__('This field is required.')),
         validateRequired(refName, errorField) {
             const value = (this.$refs[refName]?.value ?? '').trim();
@@ -88,7 +85,6 @@
         validateForm() {
             const nameOk = this.validateRequired('projectName', 'nameError');
             const websiteOk = this.validateRequired('projectWebsite', 'websiteError');
-            const industryOk = this.validateRequired('projectIndustry', 'industryError');
             @if ($addingAdditionalProject ?? false)
             if (this.selected.length === 0) {
                 this.agentsError = @js(__('Choose at least one agent.'));
@@ -96,7 +92,7 @@
             }
             this.syncSelectedAgentInputs(this.$refs.projectForm);
             @endif
-            return nameOk && websiteOk && industryOk;
+            return nameOk && websiteOk;
         },
     }"
 >
@@ -215,34 +211,6 @@
                     ></p>
                 </div>
 
-                <div class="space-y-2.5">
-                    <x-ui.label for="project-industry">{{ __('Industry') }}</x-ui.label>
-                    <div class="relative">
-                        <select
-                            id="project-industry"
-                            name="industry"
-                            x-ref="projectIndustry"
-                            x-on:change="previewIndustry = $event.target.value; if (($event.target.value ?? '').trim() !== '') { industryError = ''; }"
-                            class="flex h-11 w-full appearance-none border px-4 pr-14 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
-                            style="border-radius: var(--theme-input-radius, 0.75rem); border-color: @if ($errors->has('industry')) rgba(var(--theme-danger-color-rgb, 239, 68, 68), 0.55) @else var(--theme-border-color) @endif; background-color: var(--theme-input-surface); color: var(--theme-input-text);"
-                        >
-                            @foreach ($industries as $value => $label)
-                                <option value="{{ $value }}" @selected(old('industry', $industry) === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                        <span class="pointer-events-none absolute inset-y-0 right-4 inline-flex items-center" style="color: var(--theme-muted-text-color);">
-                            <i class="fa-solid fa-chevron-down text-xs"></i>
-                        </span>
-                    </div>
-                    <p
-                        x-show="industryError"
-                        x-cloak
-                        x-text="industryError"
-                        class="text-sm font-medium"
-                        style="color: var(--theme-danger-color);"
-                    ></p>
-                </div>
-
                 @if ($isAdditionalProject)
                     <div class="space-y-3 pt-1">
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -332,10 +300,6 @@
                 </div>
             </div>
             <dl class="mt-6 space-y-3 text-sm">
-                <div class="flex justify-between gap-4 border-b pb-2" style="border-color: rgba(var(--theme-border-color-rgb), 0.4);">
-                    <dt style="color: var(--theme-muted-text-color);">{{ __('Industry') }}</dt>
-                    <dd class="font-semibold" style="color: var(--theme-header-text-color);" x-text="industryLabels[previewIndustry] || previewIndustry"></dd>
-                </div>
                 <div class="flex justify-between gap-4 border-b pb-2" style="border-color: rgba(var(--theme-border-color-rgb), 0.4);">
                     <dt style="color: var(--theme-muted-text-color);">{{ __('Plan') }}</dt>
                     <dd class="font-semibold" style="color: var(--theme-header-text-color);">{{ $planName }}</dd>

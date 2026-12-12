@@ -234,7 +234,6 @@ class AgencyOnboarding
         $project = AgencyProject::query()->create([
             'owner_user_id' => $user->id,
             'name' => __('Admin workspace'),
-            'industry' => 'other',
             'monthly_budget' => 'flexible',
             'brand_tone' => 'professional',
             'enabled_agents' => AgentCatalog::liveKeys(),
@@ -467,7 +466,7 @@ class AgencyOnboarding
     }
 
     /**
-     * @param  array{name: string, website?: string|null, industry: string}  $validated
+     * @param  array{name: string, website?: string|null}  $validated
      */
     public function persistProjectFromOnboarding(User $user, array $validated): AgencyProject
     {
@@ -476,7 +475,6 @@ class AgencyOnboarding
                 'owner_user_id' => $user->id,
                 'name' => $validated['name'],
                 'website' => $validated['website'] ?? null,
-                'industry' => $validated['industry'],
                 'active_agent' => 'social',
             ]);
 
@@ -509,7 +507,6 @@ class AgencyOnboarding
             $project->fill([
                 'name' => $validated['name'],
                 'website' => $validated['website'] ?? null,
-                'industry' => $validated['industry'],
             ])->save();
 
             $project = $project->fresh() ?? $project;
@@ -526,7 +523,6 @@ class AgencyOnboarding
                 'owner_user_id' => $user->id,
                 'name' => $validated['name'],
                 'website' => $validated['website'] ?? null,
-                'industry' => $validated['industry'],
                 'active_agent' => 'social',
             ]);
 
@@ -547,7 +543,6 @@ class AgencyOnboarding
                 'id' => $projectId,
                 'name' => (string) $project->name,
                 'website' => $project->website,
-                'industry' => (string) ($project->industry ?? 'ecommerce'),
             ],
             'agency_onboarding_project_ready' => true,
         ]);
@@ -657,7 +652,6 @@ class AgencyOnboarding
             'owner_user_id' => $user->id,
             'name' => (string) $sessionDraft['name'],
             'website' => $sessionDraft['website'] ?? null,
-            'industry' => (string) ($sessionDraft['industry'] ?? 'ecommerce'),
             'active_agent' => 'social',
         ]);
 
@@ -696,7 +690,6 @@ class AgencyOnboarding
             'owner_user_id' => $user->id,
             'name' => (string) $payload['name'],
             'website' => $payload['website'] ?? null,
-            'industry' => (string) ($payload['industry'] ?? 'ecommerce'),
             'active_agent' => 'social',
         ];
 

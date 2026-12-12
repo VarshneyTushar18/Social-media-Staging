@@ -16,7 +16,7 @@ class OnboardingProjectRequirementsSuggester
     /**
      * @return array{goals: string, target_audience: string}|null
      */
-    public function suggest(string $industry): ?array
+    public function suggestForProject(string $projectName, ?string $website = null): ?array
     {
         if (! class_exists(AiContentStudioService::class)) {
             return null;
@@ -26,24 +26,24 @@ class OnboardingProjectRequirementsSuggester
             return null;
         }
 
-        $industry = trim($industry);
+        $projectName = trim($projectName);
 
-        if ($industry === '') {
+        if ($projectName === '') {
             return null;
         }
 
-        $industryOptions = config('modules.appagencyonboarding.industry_options', []);
-        $industryLabel = is_array($industryOptions)
-            ? (string) ($industryOptions[$industry] ?? $industry)
-            : $industry;
+        $website = $website !== null ? trim($website) : null;
+        if ($website === '') {
+            $website = null;
+        }
 
         try {
             /** @var AiContentStudioService $studio */
             $studio = app(AiContentStudioService::class);
 
             $payload = $studio->generateOnboardingProjectRequirements(
-                industry: $industry,
-                industryLabel: $industryLabel,
+                projectName: $projectName,
+                website: $website,
             );
 
             $goals = trim((string) ($payload['goals'] ?? ''));

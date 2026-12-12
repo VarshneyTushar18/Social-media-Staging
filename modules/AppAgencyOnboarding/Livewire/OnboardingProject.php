@@ -13,8 +13,6 @@ class OnboardingProject extends Component
 
     public string $website = '';
 
-    public string $industry = 'ecommerce';
-
     public function mount(): void
     {
         $onboarding = app(AgencyOnboarding::class);
@@ -57,13 +55,11 @@ class OnboardingProject extends Component
         if ($draft && trim((string) $draft->name) !== '') {
             $this->name = (string) $draft->name;
             $this->website = (string) ($draft->website ?? '');
-            $this->industry = (string) ($draft->industry ?? 'ecommerce');
         }
 
         if (old('name') !== null) {
             $this->name = (string) old('name', $this->name);
             $this->website = (string) old('website', $this->website);
-            $this->industry = (string) old('industry', $this->industry);
         }
     }
 
@@ -79,7 +75,6 @@ class OnboardingProject extends Component
 
     public function render(): View
     {
-        $industries = config('modules.appagencyonboarding.industry_options', []);
         $user = auth()->user();
         $onboarding = app(AgencyOnboarding::class);
         $stepper = $user !== null
@@ -113,7 +108,6 @@ class OnboardingProject extends Component
             'hideStepper' => $addingAdditionalProject,
             'addingAdditionalProject' => $addingAdditionalProject,
             'projectStepBackUrl' => $user !== null ? $onboarding->projectStepBackUrl($user) : route('portal.onboarding.plan'),
-            'industries' => $industries,
             'planName' => $user?->plan?->name ?? __('No plan'),
             'agents' => $agents,
             'maxAgents' => $maxAgents,
