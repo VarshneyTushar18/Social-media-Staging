@@ -73,8 +73,6 @@
     </script>
 @endif
 
-@include(theme_view('partials.embed-code-head', 'app'))
-
 @if (! $skipAppFavicon)
     <link rel="icon" href="{{ $siteFavicon }}" type="{{ $siteFaviconType }}">
     <link rel="apple-touch-icon" href="{{ $siteFavicon }}">
@@ -275,6 +273,9 @@
         backdrop-filter: none !important;
     }
 </style>
+
+@include(theme_view('partials.embed-code-head', 'app'))
+
 @if (filled(theme_setting('custom_css', 'app')))
     <style>{!! theme_setting('custom_css', 'app') !!}</style>
 @endif
