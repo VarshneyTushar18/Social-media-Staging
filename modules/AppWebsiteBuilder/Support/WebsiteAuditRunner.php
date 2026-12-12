@@ -8,7 +8,6 @@ use Modules\AdminSettings\Support\OptionStore;
 use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppSEO\Support\SeoAiBilling;
-use Modules\AppSEO\Support\SeoAiClient;
 use Modules\AppSEO\Support\SeoAuditLimitGuard;
 use Modules\AppSEO\Support\SeoWorkspaceOwner;
 use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
