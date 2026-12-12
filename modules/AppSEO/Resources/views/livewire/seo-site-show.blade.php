@@ -4,12 +4,15 @@
         $scores = collect($trend)->pluck('score')->map(fn ($score) => (int) $score)->all();
         $maxScore = max(100, $scores === [] ? 100 : max($scores));
         $count = max(1, count($scores));
+        $siteHeaderDescription = __('Weekly SEO health history for :url. This page fills in automatically — it is not PageSpeed Insights.', [
+            'url' => (string) $site->url,
+        ]);
     @endphp
 
     <x-ui.sub-header
         :eyebrow="$projectName.' / '.__('Sites')"
         :title="$site->label"
-        :description="__('Weekly SEO health history for :url. This page fills in automatically — it is not PageSpeed Insights.', ['url' => $site->url])"
+        :description="$siteHeaderDescription"
     >
         <x-slot:actions>
             <x-ui.button :href="route('portal.agents.seo.sites')" variant="outline" size="sm" wire:navigate>
