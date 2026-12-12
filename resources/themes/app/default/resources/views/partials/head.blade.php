@@ -1,5 +1,38 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+    [x-cloak] { display: none !important; }
+    html:not(.shell-ready) body { visibility: hidden; }
+    @media (min-width: 1024px) {
+        html.sidebar-collapsed aside.app-shell-sidebar {
+            width: 70px;
+            min-width: 70px;
+            max-width: 70px;
+        }
+        html.sidebar-collapsed .app-shell-main {
+            padding-left: 70px;
+        }
+        html.sidebar-collapsed .app-shell-header {
+            left: 70px;
+        }
+    }
+</style>
+<script>
+    (function () {
+        try {
+            var collapsed = localStorage.getItem('app-default-sidebar-collapsed') === 'true';
+            document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
+        } catch (error) {
+            //
+        }
+
+        window.addEventListener('load', function () {
+            window.setTimeout(function () {
+                document.documentElement.classList.add('shell-ready');
+            }, 50);
+        });
+    })();
+</script>
 <meta name="csrf-token" content="{{ csrf_token() }}" />
 @php
     $gaOptions = app(\Modules\AdminSettings\Support\OptionStore::class);
@@ -375,11 +408,12 @@
 @if (filled(theme_setting('custom_js', 'app')))
     <script>{!! theme_setting('custom_js', 'app') !!}</script>
 @endif
+@livewireStyles
+
+{!! theme_vite('app', theme_vite_entry_points('app')) !!}
+
 @include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/fontawesome.css')])
 @include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/solid.css')])
 @include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/regular.css')])
 @include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/brands.css')])
 @include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/flags/flag-icon.css'), 'preload' => false])
-@livewireStyles
-
-{!! theme_vite('app', theme_vite_entry_points('app')) !!}

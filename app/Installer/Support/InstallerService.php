@@ -136,7 +136,7 @@ class InstallerService
             'SITE_DESCRIPTION' => (string) ($data['website_description'] ?? ''),
             'SITE_KEYWORDS' => (string) ($data['website_keywords'] ?? ''),
             'DB_CONNECTION' => 'mysql',
-            'DB_HOST' => (string) ($data['db_host'] ?? ''),
+            'DB_HOST' => $this->normalizedDatabaseHost((string) ($data['db_host'] ?? '')),
             'DB_PORT' => (string) ($data['db_port'] ?? ''),
             'DB_DATABASE' => (string) ($data['db_database'] ?? ''),
             'DB_USERNAME' => (string) ($data['db_username'] ?? ''),
@@ -184,7 +184,7 @@ class InstallerService
         $connectionName = 'mysql';
         $config = [
             'driver' => 'mysql',
-            'host' => (string) $data['db_host'],
+            'host' => $this->normalizedDatabaseHost((string) ($data['db_host'] ?? '')),
             'port' => (string) $data['db_port'],
             'database' => (string) ($data['db_database'] ?? ''),
             'username' => (string) $data['db_username'],
@@ -341,6 +341,13 @@ class InstallerService
                 'last_synced_at' => now(),
             ]
         );
+    }
+
+    protected function normalizedDatabaseHost(string $host): string
+    {
+        $host = trim($host);
+
+        return strtolower($host) === 'localhost' ? '127.0.0.1' : $host;
     }
 
     protected function resolveInstallerLicenseInstallPath(string $relativeInstallPath, string $moduleName): ?string

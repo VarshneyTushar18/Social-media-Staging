@@ -126,7 +126,6 @@
     </head>
     <body class="min-h-screen bg-[#f8faff] text-slate-900 antialiased dark:bg-[#0f172a] dark:text-slate-100" style="font-family: var(--theme-font-sans);">
         <div
-            x-cloak
             x-data="{
                 sidebarOpen: false,
                 sidebarCollapsed: localStorage.getItem('app-default-sidebar-collapsed') === 'true',
@@ -160,6 +159,7 @@
                 viewportWidth: window.innerWidth,
                 navigationLoadingGuardBound: false,
                 init() {
+                    document.documentElement.classList.add('shell-ready');
                     window.__appShellCurrent = this;
                     this.refreshAppearance();
                     window.addEventListener('theme-mode-changed', () => this.refreshAppearance());
@@ -734,6 +734,7 @@
 
                     this.sidebarCollapsed = nextCollapsed;
                     localStorage.setItem('app-default-sidebar-collapsed', this.sidebarCollapsed ? 'true' : 'false');
+                    document.documentElement.classList.toggle('sidebar-collapsed', this.sidebarCollapsed);
                     this.sidebarHovered = false;
 
                     if (!nextCollapsed) {
@@ -881,7 +882,7 @@
 
             <div
                 @class([
-                    'transition-[padding] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)]',
+                    'app-shell-main transition-[padding] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)]',
                     'lg:pl-0' => $hideSidebar,
                     'lg:pl-[14.75rem]' => ! $hideSidebar,
                 ])
@@ -891,14 +892,16 @@
             >
                 <div
                     x-ref="shellHeader"
-                    class="fixed top-0 right-0 z-[120] transition-[left] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
-                    @if ($hideSidebar)
-                        style="left: 0;"
-                    @else
+                    @class([
+                        'app-shell-header fixed top-0 right-0 z-[120] transition-[left] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)]',
+                        'left-0 lg:left-[14.75rem]' => ! $hideSidebar,
+                        'left-0' => $hideSidebar,
+                    ])
+                    @unless ($hideSidebar)
                         x-bind:style="viewportWidth >= 1024
                             ? `left: ${sidebarCollapsed ? '70px' : '14.75rem'}`
                             : 'left: 0px'"
-                    @endif
+                    @endunless
                 >
                     <x-layout.header
                         :search-placeholder="__('Search workspace')"

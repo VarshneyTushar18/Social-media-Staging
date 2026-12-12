@@ -13,8 +13,8 @@
 @endphp
 
 <aside
-    class="fixed inset-y-0 left-0 z-[140] hidden overflow-visible transition-[width] duration-[520ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width] lg:block"
-    x-bind:class="!sidebarPanelExpanded ? 'w-[70px] min-w-[70px] max-w-[70px]' : 'w-[14.75rem] min-w-[14.75rem] max-w-[14.75rem]'"
+    class="app-shell-sidebar fixed inset-y-0 left-0 z-[140] hidden w-[14.75rem] min-w-[14.75rem] max-w-[14.75rem] overflow-visible transition-[width] duration-[520ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width] lg:block"
+    x-bind:class="!sidebarPanelExpanded ? '!w-[70px] !min-w-[70px] !max-w-[70px]' : '!w-[14.75rem] !min-w-[14.75rem] !max-w-[14.75rem]'"
     x-on:mouseenter="startSidebarHover()"
     x-on:mouseleave="endSidebarHover()"
 >
