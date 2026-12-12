@@ -22,8 +22,12 @@ class UpdateAgencyProjectController
 
         $validated = $request->validate([
             'project_id' => ['required', 'integer', 'min:1'],
-            'name' => ['required', 'string', 'max:255'],
-        ], [], [
+            'name' => ['required', 'string', 'min:2', 'max:100', 'regex:/\p{L}/u'],
+        ], [
+            'name.min' => __('Project name must be at least 2 characters.'),
+            'name.max' => __('Project name must be 100 characters or fewer.'),
+            'name.regex' => __('Project name must include letters, not only numbers or symbols.'),
+        ], [
             'name' => __('project name'),
         ]);
 

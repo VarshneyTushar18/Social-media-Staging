@@ -82,9 +82,50 @@
                 form.appendChild(input);
             });
         },
+        validateName() {
+            if (! this.validateRequired('projectName', 'nameError')) {
+                return false;
+            }
+            const value = this.$refs.projectName.value.trim().replace(/\s+/g, ' ');
+            let message = '';
+            if (value.length < 2) {
+                message = @js(__('Project name must be at least 2 characters.'));
+            } else if (value.length > 100) {
+                message = @js(__('Project name must be 100 characters or fewer.'));
+            } else if (! /\p{L}/u.test(value)) {
+                message = @js(__('Project name must include letters, not only numbers or symbols.'));
+            }
+            this.nameError = message;
+            if (message !== '') {
+                this.$refs.projectName.focus();
+            }
+            return message === '';
+        },
+        validateWebsite() {
+            if (! this.validateRequired('projectWebsite', 'websiteError')) {
+                return false;
+            }
+            let value = this.$refs.projectWebsite.value.trim();
+            if (! /^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+                value = 'https://' + value.replace(/^\/+/, '');
+            }
+            let host = '';
+            try {
+                const parsed = new URL(value);
+                host = ['http:', 'https:'].includes(parsed.protocol) ? parsed.hostname.toLowerCase() : '';
+            } catch (e) {
+                host = '';
+            }
+            const valid = value.length <= 255 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(host);
+            this.websiteError = valid ? '' : @js(__('Enter a valid website, for example yoursite.com.'));
+            if (! valid) {
+                this.$refs.projectWebsite.focus();
+            }
+            return valid;
+        },
         validateForm() {
-            const nameOk = this.validateRequired('projectName', 'nameError');
-            const websiteOk = this.validateRequired('projectWebsite', 'websiteError');
+            const nameOk = this.validateName();
+            const websiteOk = this.validateWebsite();
             @if ($addingAdditionalProject ?? false)
             if (this.selected.length === 0) {
                 this.agentsError = @js(__('Choose at least one agent.'));
@@ -153,9 +194,15 @@
                 x-on:submit="if (! validateForm()) { $event.preventDefault(); }"
             >
                 @csrf
-                @if ($errors->any())
+                @php
+                    $formLevelError = collect($errors->getMessages())
+                        ->except(['name', 'website'])
+                        ->flatten()
+                        ->first();
+                @endphp
+                @if ($formLevelError)
                     <div class="rounded-xl border px-4 py-3 text-sm" style="border-color: rgba(var(--theme-danger-color-rgb, 239, 68, 68), 0.35); color: var(--theme-danger-color);">
-                        {{ $errors->first() }}
+                        {{ $formLevelError }}
                     </div>
                 @endif
 

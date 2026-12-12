@@ -18,20 +18,37 @@ class StoreOnboardingProjectController extends Controller
         abort_unless($user !== null && ! $user->isTeamProvisionedMember() && $onboarding->hasPortalProjectOnboardingAccess($user), 403);
 
         $request->merge([
-            'name' => trim((string) $request->input('name', '')),
-            'website' => trim((string) $request->input('website', '')),
+            'name' => preg_replace('/\s+/', ' ', trim((string) $request->input('name', ''))),
+            'website' => self::normalizeWebsite((string) $request->input('website', '')),
         ]);
 
         $requiredMessage = __('This field is required.');
 
         $validated = $request->validate(
             [
-                'name' => ['required', 'string', 'max:255'],
-                'website' => ['required', 'string', 'max:500'],
+                'name' => ['required', 'string', 'min:2', 'max:100', 'regex:/\p{L}/u'],
+                'website' => [
+                    'required',
+                    'string',
+                    'max:255',
+                    'url:http,https',
+                    function (string $attribute, mixed $value, \Closure $fail): void {
+                        $host = strtolower((string) parse_url((string) $value, PHP_URL_HOST));
+
+                        if (preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/', $host) !== 1) {
+                            $fail(__('Enter a valid website, for example yoursite.com.'));
+                        }
+                    },
+                ],
             ],
             [
                 'name.required' => $requiredMessage,
+                'name.min' => __('Project name must be at least 2 characters.'),
+                'name.max' => __('Project name must be 100 characters or fewer.'),
+                'name.regex' => __('Project name must include letters, not only numbers or symbols.'),
                 'website.required' => $requiredMessage,
+                'website.url' => __('Enter a valid website, for example yoursite.com.'),
+                'website.max' => __('Website must be 255 characters or fewer.'),
             ],
             [
                 'name' => __('project name'),
@@ -110,5 +127,20 @@ class StoreOnboardingProjectController extends Controller
         $request->session()->save();
 
         return redirect()->route('portal.onboarding.setup');
+    }
+
+    protected static function normalizeWebsite(string $website): string
+    {
+        $website = trim($website);
+
+        if ($website === '') {
+            return '';
+        }
+
+        if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $website) !== 1) {
+            $website = 'https://'.ltrim($website, '/');
+        }
+
+        return rtrim($website, '/');
     }
 }
