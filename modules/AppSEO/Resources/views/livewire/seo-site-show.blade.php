@@ -9,7 +9,7 @@
     <x-ui.sub-header
         :eyebrow="$projectName.' / '.__('Sites')"
         :title="$site->label"
-        :description="$site->url"
+        :description="__('Weekly SEO health history for :url. This page fills in automatically — it is not PageSpeed Insights.', ['url' => $site->url])"
     >
         <x-slot:actions>
             <x-ui.button :href="route('portal.agents.seo.sites')" variant="outline" size="sm" wire:navigate>
@@ -22,14 +22,23 @@
         <x-ui.alert
             variant="warning"
             inline
-            :description="__('Weekly re-check skipped because this workspace reached its monthly non-AI audit cap.')"
+            :title="__('This week was skipped')"
+            :description="__('The automatic Sunday check did not run because this workspace reached its monthly non-AI audit allowance. Next week’s check will run if allowance remains.')"
         />
     @endif
 
+    <x-ui.alert
+        variant="info"
+        inline
+        :title="__('This page is automatic')"
+        :description="__('Every Sunday at 06:00 we run a non-AI SEO health check on this URL and store the score here. You do not click Run on this page. Use Health check if you need an audit now, or PageSpeed Insights for a Lighthouse test. A drop of 5 points or more sends a notification.')"
+    />
+
     <x-ui.card class="p-6 sm:p-8 space-y-4">
         <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Score trend') }}</h2>
+        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Each point is one weekly health score for this URL (0–100).')" }}</p>
         @if ($scores === [])
-            <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('No saved audits for this site yet. The weekly job will add points here.') }}</p>
+            <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('No weekly checks yet. The first point appears after Sunday’s automatic job. Until then this chart stays empty — that is expected.') }}</p>
         @else
             <svg viewBox="0 0 320 120" class="h-36 w-full" role="img" aria-label="{{ __('Score trend') }}">
                 <polyline
@@ -52,6 +61,7 @@
 
     <x-ui.card class="p-6 sm:p-8 space-y-4">
         <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Compare two runs') }}</h2>
+        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('After at least two Sunday checks exist, pick an earlier week and a later week to see what improved or got worse.') }}</p>
         <div class="grid gap-4 md:grid-cols-2">
             <x-ui.select wire:model.live="compareFrom" :label="__('Earlier run')">
                 <option value="">{{ __('Select') }}</option>
@@ -98,8 +108,9 @@
 
     <x-ui.card class="p-6 sm:p-8 space-y-4">
         <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Run history') }}</h2>
+        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('A dated list of automatic weekly health checks for this site.') }}</p>
         @if ($runs->isEmpty())
-            <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('No runs stored yet.') }}</p>
+            <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('No weekly checks stored yet. History starts after the first Sunday job.') }}</p>
         @else
             <ul class="divide-y" style="border-color: rgba(var(--theme-border-color-rgb), 0.4);">
                 @foreach ($runs as $run)

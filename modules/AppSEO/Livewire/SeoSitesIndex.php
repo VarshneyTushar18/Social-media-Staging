@@ -40,7 +40,7 @@ class SeoSitesIndex extends Component
             $directory->add($user, $this->url, $this->label);
             $this->url = '';
             $this->label = '';
-            session()->flash('success', __('Site saved.'));
+            session()->flash('success', __('Site saved. The first health score appears after the automatic Sunday check — nothing else is required.'));
         } catch (RuntimeException $exception) {
             $this->addError('url', $exception->getMessage());
         }

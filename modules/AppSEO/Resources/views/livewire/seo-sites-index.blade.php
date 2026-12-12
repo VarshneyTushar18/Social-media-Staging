@@ -6,16 +6,26 @@
     <x-ui.sub-header
         :eyebrow="$projectName.' / '.__('SEO')"
         :title="__('Sites')"
-        :description="__('Save public URLs for this project. Weekly non-AI health checks use your monthly audit allowance.')"
+        :description="__('Watch public URLs for this project. Scores are filled in automatically by a weekly SEO health check — you do not need to run anything here.')"
     />
 
     @if (session('success'))
         <x-ui.alert variant="success" :description="session('success')" inline />
     @endif
 
+    <x-ui.alert
+        variant="info"
+        inline
+        :title="__('How saved sites work')"
+        :description="__('Add a public URL to watch it. We do not scan when you save. Every Sunday at 06:00 we run a non-AI SEO health check on each saved URL, using your monthly non-AI audit allowance. Open a site to see score trend and history. PageSpeed Insights and Health check are separate on-demand tools.')"
+    />
+
     <x-ui.card class="p-6 sm:p-8 space-y-4">
         <p class="text-sm" style="color: var(--theme-muted-text-color);">
             {{ __('Using :used of :max saved sites on this project.', ['used' => (int) $sitesUsed, 'max' => (int) $sitesMax]) }}
+        </p>
+        <p class="text-sm" style="color: var(--theme-muted-text-color);">
+            {{ __('If the monthly non-AI audit cap is reached, that week is skipped and we mark the site so you know.') }}
         </p>
         <div class="grid gap-4 md:grid-cols-2">
             <x-ui.input wire:model="url" :label="__('Page URL')" placeholder="https://example.com" autocomplete="off" :error="$errors->first('url')" />
@@ -44,7 +54,7 @@
                                         · {{ $site->last_audited_at->format('M d, Y') }}
                                     @endif
                                 @else
-                                    {{ __('Not checked yet') }}
+                                    {{ __('Waiting for the first Sunday check. Saving a site does not run a scan.') }}
                                 @endif
                             </p>
                         </div>

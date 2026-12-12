@@ -39,7 +39,7 @@
                     {{ $agentDescription }}
                 </p>
                 <p class="text-sm leading-relaxed" style="color: var(--theme-muted-text-color);">
-                    {{ __('Open Workspace → Dashboard to run audits, or Keywords for rank tracking when it is ready.') }}
+                    {{ __('Use Health check for an on-demand SEO audit, PageSpeed Insights for Chrome/Lighthouse scores, and Sites to watch URLs with an automatic Sunday health check.') }}
                 </p>
             </div>
         </div>
