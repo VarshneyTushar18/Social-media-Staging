@@ -2,28 +2,23 @@
     $tourSteps = [
         [
             'target' => '[data-portal-tour="dashboard-welcome"]',
-            'title' => __('Your workspace dashboard'),
-            'body' => __('This is your home base — welcome message, plan status, credits, and a quick health check for your workspace.'),
+            'title' => __('This is your dashboard'),
+            'body' => __('Your home view: plan status, credits, and a quick snapshot of the workspace you just set up.'),
         ],
         [
             'target' => '[data-portal-tour="project-switcher"]',
-            'title' => __('Projects'),
-            'body' => __('Each brand or client is a project. Switch here anytime — agents and data stay scoped to the project you pick.'),
+            'title' => __('Your project lives here'),
+            'body' => __('Use this menu to switch brands or clients. Everything you do stays tied to the active project.'),
         ],
         [
             'target' => '[data-portal-tour="sidebar-agents"]',
-            'title' => __('Agents & tools'),
-            'body' => __('Social, SEO, Website Builder, and more live in the sidebar. Open an agent to work in its dedicated dashboard.'),
-        ],
-        [
-            'target' => '[data-portal-tour="plan-credits"]',
-            'title' => __('Plan & credits'),
-            'body' => __('Your package and AI credit balance are always visible here. Upgrade when you need more capacity.'),
+            'title' => __('Open your agents'),
+            'body' => __('Social Media, SEO, Website Builder, and other tools are in the sidebar — pick one to start working.'),
         ],
         [
             'target' => null,
-            'title' => __('You’re ready to go'),
-            'body' => __('Explore your agents, publish content, and run campaigns. Enjoy your workspace!'),
+            'title' => __('You are ready'),
+            'body' => __('Jump into any agent when you like. You can dismiss this and explore on your own.'),
         ],
     ];
 @endphp
@@ -33,7 +28,7 @@
         active: true,
         stepIndex: 0,
         steps: @js($tourSteps),
-        padding: 10,
+        padding: 12,
         box: null,
         completing: false,
         get step() {
@@ -42,14 +37,14 @@
         get isLast() {
             return this.stepIndex >= this.steps.length - 1;
         },
+        get hasSpotlight() {
+            return Boolean(this.step?.target) && this.box !== null;
+        },
         init() {
             document.body.style.overflow = 'hidden';
             this.$nextTick(() => this.measure());
             window.addEventListener('resize', () => this.measure());
             window.addEventListener('scroll', () => this.measure(), true);
-        },
-        destroy() {
-            document.body.style.overflow = '';
         },
         measure() {
             this.box = null;
@@ -61,13 +56,13 @@
             if (! element) {
                 return;
             }
-            element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' in window ? 'instant' : 'auto' });
+            element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
             const rect = element.getBoundingClientRect();
             const pad = this.padding;
             this.box = {
-                top: Math.max(8, rect.top - pad),
-                left: Math.max(8, rect.left - pad),
-                width: rect.width + pad * 2,
+                top: Math.max(12, rect.top - pad),
+                left: Math.max(12, rect.left - pad),
+                width: Math.min(rect.width + pad * 2, window.innerWidth - 24),
                 height: rect.height + pad * 2,
             };
         },
@@ -76,24 +71,6 @@
                 return 'display: none;';
             }
             return `top: ${this.box.top}px; left: ${this.box.left}px; width: ${this.box.width}px; height: ${this.box.height}px;`;
-        },
-        cardStyle() {
-            if (! this.box) {
-                return 'top: 50%; left: 50%; transform: translate(-50%, -50%); max-width: min(24rem, calc(100vw - 2rem));';
-            }
-            const margin = 16;
-            const cardHeight = 220;
-            let top = this.box.top + this.box.height + margin;
-            if (top + cardHeight > window.innerHeight - 16) {
-                top = Math.max(16, this.box.top - cardHeight - margin);
-            }
-            let left = this.box.left;
-            const maxWidth = Math.min(380, window.innerWidth - 32);
-            if (left + maxWidth > window.innerWidth - 16) {
-                left = window.innerWidth - maxWidth - 16;
-            }
-            left = Math.max(16, left);
-            return `top: ${top}px; left: ${left}px; width: ${maxWidth}px;`;
         },
         async finish() {
             if (this.completing) {
@@ -138,56 +115,85 @@
     aria-modal="true"
     :aria-label="step?.title ?? @js(__('Workspace tour'))"
 >
+    {{-- Dim everything; spotlight step adds a clear hole via spread shadow on the ring only --}}
     <div
-        class="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px]"
+        class="absolute inset-0 transition-colors duration-200"
+        x-bind:class="hasSpotlight ? 'bg-transparent' : 'bg-slate-900/70 backdrop-blur-[3px]'"
         x-on:click.stop
     ></div>
 
     <div
-        x-show="box"
+        x-show="hasSpotlight"
         x-transition
-        class="pointer-events-none absolute rounded-xl border-2 border-white/90 shadow-[0_0_0_9999px_rgba(15,23,42,0.55)]"
-        style="transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;"
+        class="pointer-events-none absolute z-[261] rounded-2xl border-[3px] border-white bg-transparent"
+        style="box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.72); transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;"
         x-bind:style="spotlightStyle()"
     ></div>
 
+    {{-- Bottom sheet: always opaque and readable --}}
     <div
-        class="absolute max-w-sm rounded-[1.25rem] border p-5 shadow-2xl"
-        style="border-color: rgba(var(--theme-border-color-rgb), 0.65); background-color: var(--theme-surface-overlay, #fff);"
-        x-bind:style="cardStyle()"
+        class="pointer-events-auto fixed bottom-0 left-0 right-0 z-[262] flex justify-center p-4 pb-6 sm:bottom-6 sm:p-0"
     >
-        <p class="text-[11px] font-semibold uppercase tracking-[0.22em]" style="color: var(--theme-muted-text-color);">
-            <span x-text="stepIndex + 1"></span> / <span x-text="steps.length"></span>
-        </p>
-        <h2 class="mt-2 text-lg font-semibold tracking-tight" style="color: var(--theme-header-text-color);" x-text="step?.title"></h2>
-        <p class="mt-2 text-sm leading-6" style="color: var(--theme-muted-text-color);" x-text="step?.body"></p>
-
-        <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <button
-                type="button"
-                class="text-sm font-semibold transition hover:opacity-80"
-                style="color: var(--theme-muted-text-color);"
-                x-on:click="finish()"
-            >
-                {{ __('Skip tour') }}
-            </button>
-            <div class="flex items-center gap-2">
+        <div
+            class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)] sm:max-w-lg sm:p-6 dark:border-slate-700 dark:bg-slate-950"
+        >
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
+                    {{ __('Quick tour') }}
+                    <span class="ml-2 tabular-nums normal-case tracking-normal text-slate-700 dark:text-slate-200">
+                        <span x-text="stepIndex + 1"></span>/<span x-text="steps.length"></span>
+                    </span>
+                </p>
                 <button
                     type="button"
-                    class="inline-flex h-10 items-center justify-center rounded-xl border px-4 text-sm font-semibold transition hover:opacity-90 disabled:opacity-40"
-                    style="border-color: var(--theme-border-color); color: var(--theme-header-text-color);"
-                    x-bind:disabled="stepIndex === 0"
-                    x-on:click="back()"
+                    class="text-sm font-semibold text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+                    x-on:click="finish()"
                 >
-                    {{ __('Back') }}
+                    {{ __('Skip') }}
                 </button>
-                <button
-                    type="button"
-                    class="inline-flex h-10 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95"
-                    style="background: var(--theme-accent);"
-                    x-on:click="next()"
-                    x-text="isLast ? @js(__('Get started')) : @js(__('Next'))"
-                ></button>
+            </div>
+
+            <div class="mt-4 flex gap-1.5">
+                <template x-for="(item, index) in steps" :key="'portal-tour-dot-' + index">
+                    <span
+                        class="h-1.5 rounded-full transition-all duration-200"
+                        x-bind:class="index === stepIndex
+                            ? 'w-8 bg-[var(--theme-accent,#2563eb)]'
+                            : (index < stepIndex ? 'w-3 bg-[var(--theme-accent,#2563eb)]/50' : 'w-3 bg-slate-200 dark:bg-slate-700')"
+                    ></span>
+                </template>
+            </div>
+
+            <h2
+                class="mt-4 text-xl font-semibold tracking-tight text-slate-900 dark:text-white"
+                x-text="step?.title"
+            ></h2>
+            <p
+                class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300"
+                x-text="step?.body"
+            ></p>
+
+            <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p class="hidden text-xs text-slate-500 sm:block dark:text-slate-400">
+                    {{ __('Use Next to highlight each part of the app.') }}
+                </p>
+                <div class="flex gap-2 sm:ml-auto">
+                    <button
+                        type="button"
+                        class="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-900 sm:flex-none"
+                        x-bind:disabled="stepIndex === 0"
+                        x-on:click="back()"
+                    >
+                        {{ __('Back') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex h-11 flex-1 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95 sm:min-w-[9rem] sm:flex-none"
+                        style="background: var(--theme-accent, #2563eb);"
+                        x-on:click="next()"
+                        x-text="isLast ? @js(__('Start working')) : @js(__('Next'))"
+                    ></button>
+                </div>
             </div>
         </div>
     </div>
