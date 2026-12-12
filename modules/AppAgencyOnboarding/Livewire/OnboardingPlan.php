@@ -35,9 +35,12 @@ class OnboardingPlan extends Component
         $catalog = app(OnboardingPricingCatalog::class);
         $snapshot = $catalog->snapshot();
 
+        $user = auth()->user();
+
         return view('appagencyonboarding::livewire.onboarding-plan', [
             'currentStep' => 1,
-            'user' => auth()->user(),
+            'user' => $user,
+            'isIndividualWorkspace' => $user?->signedUpAsIndividual() ?? false,
             'pricing' => $snapshot['pricing'],
             'planTypes' => $snapshot['planTypes'],
             'defaultType' => $snapshot['defaultType'],

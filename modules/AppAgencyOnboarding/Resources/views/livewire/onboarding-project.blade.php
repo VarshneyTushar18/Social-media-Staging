@@ -124,9 +124,9 @@
                     @unless ($isAdditionalProject)
                         <p class="text-[11px] font-semibold uppercase tracking-[0.24em]" style="color: var(--theme-accent);">{{ __('Onboarding') }}</p>
                     @endunless
-                    <h1 class="{{ $isAdditionalProject ? '' : 'mt-2' }} text-[1.8rem] font-semibold tracking-[-0.05em] sm:text-[2rem]" style="color: var(--theme-header-text-color);">{{ __('Add a project') }}</h1>
+                    <h1 class="{{ $isAdditionalProject ? '' : 'mt-2' }} text-[1.8rem] font-semibold tracking-[-0.05em] sm:text-[2rem]" style="color: var(--theme-header-text-color);">{{ $projectHeadline ?? __('Create your project') }}</h1>
                     <p class="mt-3 max-w-2xl text-sm leading-7" style="color: var(--theme-muted-text-color);">
-                        {{ __('A project is one brand or client. Each project gets its own agents and dashboards.') }}
+                        {{ $projectSubheadline ?? __('A project is one brand or client. Each project gets its own agents and dashboards.') }}
                     </p>
                 </div>
             </div>

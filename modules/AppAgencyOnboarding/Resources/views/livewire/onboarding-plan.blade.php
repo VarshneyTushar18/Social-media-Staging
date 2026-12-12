@@ -13,7 +13,9 @@
             <p class="text-[11px] font-semibold uppercase tracking-[0.24em]" style="color: var(--theme-accent);">{{ __('Onboarding') }}</p>
             <h1 class="mt-2 text-[1.8rem] font-semibold tracking-[-0.05em] sm:text-[2rem]" style="color: var(--theme-header-text-color);">{{ __('Choose your plan') }}</h1>
             <p class="mt-3 max-w-3xl text-sm leading-7" style="color: var(--theme-muted-text-color);">
-                @if (config('modules.appagencyonboarding.skip_payment_during_onboarding', true))
+                @if ($isIndividualWorkspace ?? false)
+                    {{ __('Choose a package for your freelance workspace. You will set up your brand and agents next — same steps as an agency.') }}
+                @elseif (config('modules.appagencyonboarding.skip_payment_during_onboarding', true))
                     {{ __('Pick a package to continue setup. You can pay or upgrade later from billing.') }}
                 @else
                     {{ __('Pick a Stackposts package for your agency. You can change or upgrade later from billing.') }}

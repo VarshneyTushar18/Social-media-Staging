@@ -11,7 +11,7 @@
             <div class="space-y-3">
                 <h1 class="text-4xl font-semibold tracking-[-0.05em] text-white">{{ __('Create your account') }}</h1>
                 <p class="mx-auto max-w-2xl text-base leading-8 text-white/60">
-                    {{ __('Create your account and launch a cleaner publishing workflow for marketing and support.') }}
+                    {{ __('Create your account, verify your email, then set up your workspace — the same plan, project, and agent steps for freelancers and agencies.') }}
                 </p>
             </div>
         </div>

@@ -20,10 +20,6 @@ class AgencyOnboarding
             return false;
         }
 
-        if ($user->signedUpAsIndividual()) {
-            return false;
-        }
-
         return true;
     }
 
@@ -103,20 +99,6 @@ class AgencyOnboarding
     public function postAuthRedirectPath(User $user): string
     {
         if (! $this->shouldEnforce($user)) {
-            if ($user->signedUpAsIndividual()) {
-                if (! $user->hasActivePlan() && ! $this->hasChosenOnboardingPlan($user)) {
-                    if (Route::has('portal.onboarding.plan')) {
-                        return route('portal.onboarding.plan');
-                    }
-
-                    if (Route::has('portal.packages')) {
-                        return route('portal.packages');
-                    }
-                }
-
-                return $this->portalHomeRedirectPath($user);
-            }
-
             if (Route::has('portal.dashboard')) {
                 return route('portal.dashboard');
             }
@@ -200,10 +182,6 @@ class AgencyOnboarding
 
     public function isComplete(User $user): bool
     {
-        if ($user->signedUpAsIndividual()) {
-            return $this->hasChosenOnboardingPlan($user) || $user->hasActivePlan();
-        }
-
         if ($user->isTeamProvisionedMember()) {
             return TeamWorkspaceAccess::accessibleTeamsForUser($user)->isNotEmpty();
         }

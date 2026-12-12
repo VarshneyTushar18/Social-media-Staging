@@ -93,9 +93,19 @@ class OnboardingProject extends Component
             ? $onboarding->defaultSetupSelectedAgents()
             : [];
 
+        $isIndividual = $user?->signedUpAsIndividual() ?? false;
+
         $pageTitle = $addingAdditionalProject
             ? __('Add a project')
-            : __('Create your project');
+            : ($isIndividual ? __('Set up your workspace') : __('Create your project'));
+
+        $projectHeadline = $addingAdditionalProject
+            ? __('Add a project')
+            : ($isIndividual ? __('Set up your workspace') : __('Create your project'));
+
+        $projectSubheadline = $isIndividual
+            ? __('Your workspace is your brand. Add your site, pick agents, and tell us your goals — the same flow agencies use for each client.')
+            : __('A project is one brand or client. Each project gets its own agents and dashboards.');
 
         return view('appagencyonboarding::livewire.onboarding-project', [
             'currentStep' => $stepper['current'],
@@ -108,6 +118,9 @@ class OnboardingProject extends Component
             'agents' => $agents,
             'maxAgents' => $maxAgents,
             'defaultSelectedAgents' => $defaultSelectedAgents,
+            'projectHeadline' => $projectHeadline,
+            'projectSubheadline' => $projectSubheadline,
+            'isIndividualWorkspace' => $isIndividual,
         ])->layout('appagencyonboarding::layouts.portal-shell', [
             'title' => $pageTitle,
         ]);
