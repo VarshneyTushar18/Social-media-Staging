@@ -4,9 +4,12 @@
     $vitals = is_array($report['vitals'] ?? null) ? $report['vitals'] : [];
     $opportunities = is_array($report['opportunities'] ?? null) ? $report['opportunities'] : [];
     $perfScore = isset($cats['performance']) ? (int) $cats['performance'] : null;
-    $ringRadius = 58;
+    $ringRadius = 48;
+    $ringStroke = 10;
     $ringCircumference = round(2 * pi() * $ringRadius, 2);
-    $ringOffset = $perfScore !== null ? round($ringCircumference * (1 - $perfScore / 100), 2) : $ringCircumference;
+    $ringProgress = $perfScore !== null ? max(0, min(100, $perfScore)) / 100 : 0;
+    $ringDash = round($ringCircumference * $ringProgress, 2);
+    $ringGap = round($ringCircumference - $ringDash, 2);
     $ringColor = $perfScore === null ? '#94a3b8' : ($perfScore >= 90 ? '#22c55e' : ($perfScore >= 50 ? '#f59e0b' : '#ef4444'));
     $verdict = static function (?int $score): string {
         if ($score === null) {
@@ -117,13 +120,23 @@
 
     <div class="grid gap-8 border-b p-5 sm:p-8 lg:grid-cols-[minmax(220px,280px)_1fr] lg:gap-10" style="border-color: rgba(var(--theme-border-color-rgb), 0.45);">
         <div class="flex flex-col items-center justify-center text-center">
-            <div class="relative h-[156px] w-[156px]">
-                <svg class="h-full w-full -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
-                    <circle cx="60" cy="60" r="{{ $ringRadius }}" fill="none" stroke="rgba(var(--theme-border-color-rgb), 0.35)" stroke-width="10" />
+            <div class="relative h-[168px] w-[168px] overflow-visible">
+                <svg class="h-full w-full -rotate-90 overflow-visible" viewBox="0 0 120 120" aria-hidden="true">
                     <circle
-                        cx="60" cy="60" r="{{ $ringRadius }}" fill="none"
-                        stroke="{{ $ringColor }}" stroke-width="10" stroke-linecap="round"
-                        stroke-dasharray="{{ $ringCircumference }}" stroke-dashoffset="{{ $ringOffset }}"
+                        cx="60" cy="60" r="{{ $ringRadius }}"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="{{ $ringStroke }}"
+                        class="opacity-25"
+                        style="color: var(--theme-border-color);"
+                    />
+                    <circle
+                        cx="60" cy="60" r="{{ $ringRadius }}"
+                        fill="none"
+                        stroke="{{ $ringColor }}"
+                        stroke-width="{{ $ringStroke }}"
+                        stroke-linecap="round"
+                        stroke-dasharray="{{ $ringDash }} {{ $ringGap }}"
                     />
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center px-2">
