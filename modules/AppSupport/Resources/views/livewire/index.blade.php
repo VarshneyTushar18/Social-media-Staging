@@ -75,8 +75,8 @@
                             @endforeach
                         </x-ui.select>
 
-                        <x-ui.input wire:model.defer="title" name="title" :label="__('Subject')" :error="$errors->first('title')" :placeholder="__('Brief summary of the issue')" required />
-                        <x-ui.textarea wire:model.defer="content" name="content" :label="__('Details')" :error="$errors->first('content')" rows="6" :placeholder="__('Explain what happened, what you expected, and any steps to reproduce the issue.')" />
+                        <x-ui.input wire:model.defer="title" name="title" :label="__('Subject')" :error="$errors->first('title')" :placeholder="__('Brief summary of the issue')" maxlength="255" required />
+                        <x-ui.textarea wire:model.defer="content" name="content" :label="__('Details')" :error="$errors->first('content')" rows="6" maxlength="5000" :placeholder="__('Explain what happened, what you expected, and any steps to reproduce the issue.')" />
                     </form>
 
                     <x-slot:footer>

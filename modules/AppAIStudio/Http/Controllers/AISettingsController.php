@@ -80,14 +80,17 @@ class AISettingsController extends Controller
     {
         $languageCodes = collect(world_languages())->pluck('code')->map(fn ($code) => (string) $code)->all();
 
-        $validated = $request->validate([
+        $platformKeys = collect($this->platformOptions(auth()->user()))->pluck('key')->map(fn ($key) => (string) $key)->all();
+        $optionValues = fn (array $options) => collect($options)->pluck('value')->map(fn ($value) => (string) $value)->all();
+
+        $validated = $request->validateWithBag($workspace ? 'workspace' : 'default', [
             'default_language' => ['nullable', 'string', 'max:12', Rule::in($languageCodes)],
-            'default_tone' => ['nullable', 'string', 'max:40'],
-            'default_caption_platforms' => ['nullable', 'array'],
-            'default_caption_platforms.*' => ['string', 'max:50'],
-            'image_style' => ['nullable', 'string', 'max:40'],
-            'image_ratio' => ['nullable', 'string', 'max:20'],
-            'video_format' => ['nullable', 'string', 'max:40'],
+            'default_tone' => ['nullable', 'string', 'max:40', Rule::in($optionValues($this->toneOptions()))],
+            'default_caption_platforms' => ['nullable', 'array', 'max:50'],
+            'default_caption_platforms.*' => ['string', 'max:50', Rule::in($platformKeys)],
+            'image_style' => ['nullable', 'string', 'max:40', Rule::in($optionValues($this->imageStyleOptions()))],
+            'image_ratio' => ['nullable', 'string', 'max:20', Rule::in($optionValues($this->imageRatioOptions()))],
+            'video_format' => ['nullable', 'string', 'max:40', Rule::in($optionValues($this->videoFormatOptions()))],
             'video_duration' => ['nullable', 'integer', Rule::in([4, 8, 12])],
             'review_language' => ['nullable', 'string', 'max:12', Rule::in($languageCodes)],
             'planner_days' => ['nullable', 'integer', 'min:3', 'max:31'],
@@ -99,6 +102,27 @@ class AISettingsController extends Controller
             'banned_words' => $workspace ? ['nullable', 'string', 'max:1000'] : ['nullable'],
             'preferred_cta_style' => $workspace ? ['nullable', 'string', 'max:120'] : ['nullable'],
             'writing_examples' => $workspace ? ['nullable', 'string', 'max:5000'] : ['nullable'],
+        ], [
+            'default_language.in' => __('Choose a language from the list.'),
+            'review_language.in' => __('Choose a language from the list.'),
+            'default_tone.in' => __('Choose a tone from the list.'),
+            'default_caption_platforms.max' => __('Choose 50 platforms or fewer.'),
+            'default_caption_platforms.*.in' => __('Choose platforms from the list.'),
+            'image_style.in' => __('Choose an image style from the list.'),
+            'image_ratio.in' => __('Choose an image ratio from the list.'),
+            'video_format.in' => __('Choose a video format from the list.'),
+            'video_duration.in' => __('Choose a video duration from the list.'),
+            'planner_days.integer' => __('Planner days must be a whole number.'),
+            'planner_days.min' => __('Planner days must be at least 3.'),
+            'planner_days.max' => __('Planner days must be 31 or fewer.'),
+            'brand_name.max' => __('Brand name must be 160 characters or fewer.'),
+            'brand_description.max' => __('Brand description must be 2000 characters or fewer.'),
+            'brand_voice.max' => __('Voice principles must be 5000 characters or fewer.'),
+            'target_audience.max' => __('Target audience must be 2000 characters or fewer.'),
+            'brand_keywords.max' => __('Preferred words must be 1200 characters or fewer.'),
+            'banned_words.max' => __('Banned words must be 1000 characters or fewer.'),
+            'preferred_cta_style.max' => __('CTA style must be 120 characters or fewer.'),
+            'writing_examples.max' => __('Writing examples must be 5000 characters or fewer.'),
         ]);
 
         $validated['default_caption_platforms'] = collect((array) ($validated['default_caption_platforms'] ?? []))

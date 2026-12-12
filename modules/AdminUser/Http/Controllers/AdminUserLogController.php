@@ -13,10 +13,12 @@ class AdminUserLogController extends Controller
     public function index(Request $request): View
     {
         $filters = $request->validate([
-            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'user_id' => ['nullable', 'integer', 'min:1', 'exists:users,id'],
             'user_search' => ['nullable', 'string', 'max:120'],
-            'date_from' => ['nullable', 'date'],
-            'date_to' => ['nullable', 'date'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+        ], [
+            'date_to.after_or_equal' => __('The end date must be on or after the start date.'),
         ]);
 
         $selectedUser = null;

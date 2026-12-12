@@ -207,19 +207,28 @@ class AdminNotificationController extends Controller
 
     protected function validateNotification(Request $request, bool $editing = false): array
     {
+        $request->merge([
+            'url' => \Modules\AppWebsiteBuilder\Support\WebsiteUrlInput::normalize((string) $request->input('url', '')),
+        ]);
+
         $rules = [
             'title' => ['nullable', 'string', 'max:255'],
             'message' => ['required', 'string', 'max:5000'],
-            'url' => ['nullable', 'url', 'max:255'],
+            'url' => \Modules\AppWebsiteBuilder\Support\WebsiteUrlInput::rules(required: false, max: 255),
             'is_global' => ['nullable', 'boolean'],
         ];
 
         if (! $editing) {
             $rules['user_ids'] = ['nullable', 'array'];
-            $rules['user_ids.*'] = ['integer', 'exists:users,id'];
+            $rules['user_ids.*'] = ['integer', 'min:1', 'distinct', 'exists:users,id'];
         }
 
-        $validated = $request->validate($rules);
+        $validated = $request->validate($rules, array_merge(
+            \Modules\AppWebsiteBuilder\Support\WebsiteUrlInput::messages('url', 255),
+            [
+                'user_ids.*.exists' => __('One or more selected users no longer exist.'),
+            ],
+        ));
         $validated['is_global'] = $request->boolean('is_global');
         $validated['user_ids'] = array_values(array_map('intval', $validated['user_ids'] ?? []));
 

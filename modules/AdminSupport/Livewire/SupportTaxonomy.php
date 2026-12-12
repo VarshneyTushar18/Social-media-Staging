@@ -5,6 +5,7 @@ namespace Modules\AdminSupport\Livewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -16,6 +17,7 @@ class SupportTaxonomy extends Component
 {
     use WithPagination;
 
+    #[Locked]
     public string $resource = 'categories';
 
     #[Url(as: 'q', except: '')]
@@ -82,11 +84,19 @@ class SupportTaxonomy extends Component
 
     public function save(): void
     {
+        $this->name = trim($this->name);
+        $this->icon = trim($this->icon);
+        $this->color = trim($this->color);
+
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'icon' => ['nullable', 'string', 'max:120'],
-            'color' => ['nullable', 'string', 'max:40'],
+            'name' => ['required', 'string', 'min:2', 'max:255', 'regex:/[\p{L}\p{N}]/u'],
+            'icon' => ['nullable', 'string', 'max:120', 'regex:/^[A-Za-z0-9 _\-]+$/'],
+            'color' => ['nullable', 'string', 'max:40', 'regex:/^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|[A-Za-z]+)$/'],
             'status' => ['required', 'in:0,1'],
+        ], [
+            'name.regex' => __('The name must contain at least one letter or number.'),
+            'icon.regex' => __('The icon may only contain letters, numbers, spaces, dashes, and underscores.'),
+            'color.regex' => __('Enter a valid hex color such as #2563eb.'),
         ]);
 
         $config = $this->config();

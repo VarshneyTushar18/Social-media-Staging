@@ -36,6 +36,7 @@
                     wire:model.defer="searchQuery"
                     :label="__('Search intent')"
                     :error="$errors->first('searchQuery')"
+                    maxlength="255"
                     :placeholder="__('Launch offer, product education, customer win, reminder...')"
                 />
 

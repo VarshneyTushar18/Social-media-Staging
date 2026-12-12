@@ -130,6 +130,8 @@ class AdminManualPaymentController extends Controller
 
     public function updateStatus(Request $request, ManualPayment $manualPayment, string $status): RedirectResponse
     {
+        abort_unless(in_array($status, ['approve', 'cancel', 'pending'], true), 404);
+
         $statusValue = match ($status) {
             'approve' => 1,
             'cancel' => 2,
@@ -207,15 +209,23 @@ class AdminManualPaymentController extends Controller
 
     protected function validateManualPayment(Request $request, ?ManualPayment $manualPayment = null): array
     {
+        $request->merge([
+            'currency' => strtoupper(trim((string) $request->input('currency', ''))),
+        ]);
+
         $validated = $request->validate([
-            'uid' => ['required', 'integer', 'exists:users,id'],
-            'plan_id' => ['required', 'integer', 'exists:plans,id'],
+            'uid' => ['required', 'integer', 'min:1', 'exists:users,id'],
+            'plan_id' => ['required', 'integer', 'min:1', 'exists:plans,id'],
             'payment_id' => ['required', 'string', 'max:190'],
             'payment_info' => ['nullable', 'string', 'max:2000'],
-            'amount' => ['required', 'numeric', 'min:0'],
-            'currency' => ['required', 'string', 'max:10'],
+            'amount' => ['required', 'numeric', 'min:0', 'max:9999999999.99', 'decimal:0,2'],
+            'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'integer', 'in:0,1,2'],
+        ], [
+            'currency.size' => __('Enter a 3-letter currency code such as USD.'),
+            'currency.alpha' => __('Enter a 3-letter currency code such as USD.'),
+            'amount.decimal' => __('The amount may have at most 2 decimal places.'),
         ]);
 
         $validated['currency'] = strtoupper($validated['currency']);

@@ -86,8 +86,14 @@ class AiPublishingForm extends Component
 
     public function addPrompt(): void
     {
+        $this->newPrompt = trim($this->newPrompt);
+
         $validated = $this->validate([
-            'newPrompt' => ['required', 'string', 'max:5000'],
+            'newPrompt' => ['required', 'string', 'min:3', 'max:5000'],
+        ], [
+            'newPrompt.required' => __('Write a prompt before adding it.'),
+            'newPrompt.min' => __('Prompt must be at least 3 characters.'),
+            'newPrompt.max' => __('Prompt must be 5000 characters or fewer.'),
         ]);
 
         $prompt = AiPublishingPrompt::query()->create([
@@ -102,6 +108,11 @@ class AiPublishingForm extends Component
         $this->selectedPromptIds = collect($this->selectedPromptIds)->unique()->values()->all();
         $this->newPrompt = '';
         $this->resetErrorBag('newPrompt');
+    }
+
+    public function updatedPromptSearch(): void
+    {
+        $this->promptSearch = mb_substr($this->promptSearch, 0, 255);
     }
 
     public function deletePrompt(int $promptId): void
@@ -120,25 +131,78 @@ class AiPublishingForm extends Component
     public function save(): mixed
     {
         $allowedMediaSources = array_keys($this->mediaSourceOptions());
+        $languageCodes = collect(world_languages())->pluck('code')->map(fn ($code) => (string) $code)->all();
+        $today = now($this->currentUserTimezone())->toDateString();
+        $originalStartAt = (string) data_get($this->run?->schedule_config, 'start_at', '');
+
+        $this->runName = preg_replace('/\s+/u', ' ', trim($this->runName)) ?? '';
+        $this->campaign_id = trim($this->campaign_id);
+        $this->start_at = trim($this->start_at);
+        $this->end_at = trim($this->end_at);
+        $this->time_slots = collect($this->time_slots)
+            ->map(fn ($slot) => is_string($slot) ? trim($slot) : $slot)
+            ->unique()
+            ->values()
+            ->all();
+
+        $startAtRules = ['required', 'date_format:Y-m-d'];
+
+        if (! $this->run || $this->start_at !== $originalStartAt) {
+            $startAtRules[] = 'after_or_equal:'.$today;
+        }
 
         $validated = $this->validate([
             'runName' => ['nullable', 'string', 'max:180'],
-            'selectedPromptIds' => ['required', 'array', 'min:1'],
-            'selectedPromptIds.*' => ['integer'],
-            'account_ids' => ['required', 'array', 'min:1'],
-            'account_ids.*' => ['integer'],
-            'campaign_id' => ['nullable', 'integer'],
-            'label_ids' => ['nullable', 'array'],
-            'label_ids.*' => ['integer'],
+            'selectedPromptIds' => ['required', 'array', 'min:1', 'max:200'],
+            'selectedPromptIds.*' => ['integer', 'min:1', 'distinct'],
+            'account_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'account_ids.*' => ['integer', 'min:1', 'distinct'],
+            'campaign_id' => ['nullable', 'integer', 'min:1'],
+            'label_ids' => ['nullable', 'array', 'max:100'],
+            'label_ids.*' => ['integer', 'min:1', 'distinct'],
             'include_media' => ['required', Rule::in($allowedMediaSources)],
-            'tone' => ['required', 'string', 'max:50'],
-            'language' => ['required', 'string', 'max:12'],
-            'time_slots' => ['required', 'array', 'min:1'],
+            'tone' => ['required', 'string', 'max:50', Rule::in($this->toneValues())],
+            'language' => ['required', 'string', 'max:12', Rule::in($languageCodes)],
+            'time_slots' => ['required', 'array', 'min:1', 'max:24'],
             'time_slots.*' => ['required', 'date_format:H:i'],
-            'weekdays' => ['required', 'array', 'min:1'],
-            'weekdays.*' => ['required', 'in:mon,tue,wed,thu,fri,sat,sun'],
-            'start_at' => ['required', 'date'],
-            'end_at' => ['required', 'date', 'after_or_equal:start_at'],
+            'weekdays' => ['required', 'array', 'min:1', 'max:7'],
+            'weekdays.*' => ['required', 'distinct', 'in:mon,tue,wed,thu,fri,sat,sun'],
+            'start_at' => $startAtRules,
+            'end_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_at', 'after_or_equal:'.$today],
+        ], [
+            'runName.max' => __('Run name must be 180 characters or fewer.'),
+            'selectedPromptIds.required' => __('Select at least one prompt.'),
+            'selectedPromptIds.min' => __('Select at least one prompt.'),
+            'selectedPromptIds.max' => __('Select 200 prompts or fewer.'),
+            'selectedPromptIds.*.integer' => __('Select prompts from the list.'),
+            'selectedPromptIds.*.min' => __('Select prompts from the list.'),
+            'account_ids.required' => __('Select at least one channel.'),
+            'account_ids.min' => __('Select at least one channel.'),
+            'account_ids.max' => __('Select 200 channels or fewer.'),
+            'account_ids.*.integer' => __('Select channels from the list.'),
+            'account_ids.*.min' => __('Select channels from the list.'),
+            'campaign_id.integer' => __('Choose a campaign from the list.'),
+            'campaign_id.min' => __('Choose a campaign from the list.'),
+            'label_ids.max' => __('Select 100 labels or fewer.'),
+            'label_ids.*.integer' => __('Select labels from the list.'),
+            'label_ids.*.min' => __('Select labels from the list.'),
+            'include_media.in' => __('Choose a media option from the list.'),
+            'tone.in' => __('Choose a tone from the list.'),
+            'language.in' => __('Choose a language from the list.'),
+            'time_slots.required' => __('Add at least one time slot.'),
+            'time_slots.min' => __('Add at least one time slot.'),
+            'time_slots.max' => __('Add 24 time slots or fewer.'),
+            'time_slots.*.required' => __('Choose a time for every slot.'),
+            'time_slots.*.date_format' => __('Time slots must use the HH:MM format.'),
+            'weekdays.required' => __('Choose at least one weekday.'),
+            'weekdays.min' => __('Choose at least one weekday.'),
+            'weekdays.*.in' => __('Choose weekdays from the list.'),
+            'start_at.required' => __('Choose a start date.'),
+            'start_at.date_format' => __('Choose a valid start date.'),
+            'start_at.after_or_equal' => __('Start date cannot be in the past.'),
+            'end_at.required' => __('Choose an end date.'),
+            'end_at.date_format' => __('Choose a valid end date.'),
+            'end_at.after_or_equal' => __('End date must be on or after the start date and not in the past.'),
         ]);
 
         $workspaceOwnerUserId = $this->workspaceOwnerUserId();
@@ -166,6 +230,21 @@ class AiPublishingForm extends Component
             ->map(fn ($id) => (int) $id)
             ->values()
             ->all();
+
+        $scopeErrors = array_filter([
+            'selectedPromptIds' => $promptIds === [] ? __('Select at least one prompt from your library.') : null,
+            'account_ids' => $accountIds === [] ? __('Select at least one channel you can publish to.') : null,
+            'campaign_id' => filled($validated['campaign_id'] ?? null) && ! $campaignId ? __('Choose a campaign from the list.') : null,
+        ]);
+
+        if ($scopeErrors !== []) {
+            foreach ($scopeErrors as $field => $message) {
+                $this->addError($field, $message);
+            }
+
+            return null;
+        }
+
         if ($this->run) {
             abort_unless($this->runBelongsToWorkspace($this->run), 404);
 
@@ -320,28 +399,7 @@ class AiPublishingForm extends Component
                 ['key' => 'sat', 'label' => 'Sat'],
                 ['key' => 'sun', 'label' => 'Sun'],
             ],
-            'toneOptions' => [
-                ['value' => 'professional', 'label' => __('Professional')],
-                ['value' => 'friendly', 'label' => __('Friendly')],
-                ['value' => 'sales', 'label' => __('Sales')],
-                ['value' => 'playful', 'label' => __('Playful')],
-                ['value' => 'casual', 'label' => __('Casual')],
-                ['value' => 'luxury', 'label' => __('Luxury')],
-                ['value' => 'premium', 'label' => __('Premium')],
-                ['value' => 'bold', 'label' => __('Bold')],
-                ['value' => 'confident', 'label' => __('Confident')],
-                ['value' => 'persuasive', 'label' => __('Persuasive')],
-                ['value' => 'educational', 'label' => __('Educational')],
-                ['value' => 'informative', 'label' => __('Informative')],
-                ['value' => 'storytelling', 'label' => __('Storytelling')],
-                ['value' => 'inspirational', 'label' => __('Inspirational')],
-                ['value' => 'empathetic', 'label' => __('Empathetic')],
-                ['value' => 'witty', 'label' => __('Witty')],
-                ['value' => 'humorous', 'label' => __('Humorous')],
-                ['value' => 'minimal', 'label' => __('Minimal')],
-                ['value' => 'urgent', 'label' => __('Urgent')],
-                ['value' => 'formal', 'label' => __('Formal')],
-            ],
+            'toneOptions' => $this->toneOptions(),
             'mediaSourceGroups' => collect($this->mediaSourceGroups())
                 ->map(fn ($options, $label) => [
                     'label' => (string) $label,
@@ -388,6 +446,43 @@ class AiPublishingForm extends Component
         $this->include_hashtags = (bool) data_get($run->generation_config, 'hashtags', true);
         $this->include_cta = (bool) data_get($run->generation_config, 'cta', true);
         $this->allow_emoji = (bool) data_get($run->generation_config, 'emoji', false);
+    }
+
+    protected function toneOptions(): array
+    {
+        return [
+            ['value' => 'professional', 'label' => __('Professional')],
+            ['value' => 'friendly', 'label' => __('Friendly')],
+            ['value' => 'sales', 'label' => __('Sales')],
+            ['value' => 'playful', 'label' => __('Playful')],
+            ['value' => 'casual', 'label' => __('Casual')],
+            ['value' => 'luxury', 'label' => __('Luxury')],
+            ['value' => 'premium', 'label' => __('Premium')],
+            ['value' => 'bold', 'label' => __('Bold')],
+            ['value' => 'confident', 'label' => __('Confident')],
+            ['value' => 'persuasive', 'label' => __('Persuasive')],
+            ['value' => 'educational', 'label' => __('Educational')],
+            ['value' => 'informative', 'label' => __('Informative')],
+            ['value' => 'storytelling', 'label' => __('Storytelling')],
+            ['value' => 'inspirational', 'label' => __('Inspirational')],
+            ['value' => 'empathetic', 'label' => __('Empathetic')],
+            ['value' => 'witty', 'label' => __('Witty')],
+            ['value' => 'humorous', 'label' => __('Humorous')],
+            ['value' => 'minimal', 'label' => __('Minimal')],
+            ['value' => 'urgent', 'label' => __('Urgent')],
+            ['value' => 'formal', 'label' => __('Formal')],
+        ];
+    }
+
+    protected function toneValues(): array
+    {
+        return collect($this->toneOptions())
+            ->pluck('value')
+            ->push((string) data_get($this->run?->generation_config, 'tone', ''))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 
     protected function workspaceOwnerUserId(): int

@@ -24,6 +24,7 @@ use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteRevisionService;
 use Modules\AppWebsiteBuilder\Support\WebsiteSectionSlots;
 use Modules\AppWebsiteBuilder\Support\WebsiteStructureSectionRecovery;
+use Modules\AppWebsiteBuilder\Support\WebsiteUrlInput;
 use Throwable;
 
 #[Title('Website preview')]
@@ -96,9 +97,17 @@ class WebsiteSitePreview extends Component
 
     public function applyAiEdit(WebsiteAiGenerator $generator): void
     {
+        $this->guardWebsiteAgent();
+        $this->guardSiteAccess($this->websiteSite);
+
         try {
+            $this->aiEditPrompt = trim($this->aiEditPrompt);
             $this->validate([
                 'aiEditPrompt' => ['required', 'string', 'min:8', 'max:2000'],
+            ], [
+                'aiEditPrompt.required' => __('Describe the change you want.'),
+                'aiEditPrompt.min' => __('Edit prompt must be at least 8 characters.'),
+                'aiEditPrompt.max' => __('Edit prompt must be 2000 characters or fewer.'),
             ]);
         } catch (ValidationException $exception) {
             $message = collect($exception->errors())->flatten()->first();
@@ -288,6 +297,9 @@ class WebsiteSitePreview extends Component
 
     public function retryAiImages(): void
     {
+        $this->guardWebsiteAgent();
+        $this->guardSiteAccess($this->websiteSite);
+
         if (! WebsitePromptImagePipeline::isAdminAiImagesEnabled()) {
             return;
         }
@@ -334,6 +346,10 @@ class WebsiteSitePreview extends Component
 
     public function restoreSiteRevision(int $revisionId): void
     {
+        $this->guardWebsiteAgent();
+        $this->guardSiteAccess($this->websiteSite);
+        abort_if($revisionId < 1, 404);
+
         WebsiteSiteRevisionService::restore($this->websiteSite, $revisionId);
         $this->websiteSite->refresh();
         session()->flash('status', __('Site content restored from revision.'));
@@ -341,8 +357,31 @@ class WebsiteSitePreview extends Component
 
     public function savePageSeo(string $pageKey, string $seoTitle, string $metaDescription, string $canonicalUrl): void
     {
+        $this->guardWebsiteAgent();
+        $this->guardSiteAccess($this->websiteSite);
+
         $stored = is_array($this->websiteSite->generated_content) ? $this->websiteSite->generated_content : [];
         $stored = WebsitePageSeo::ensureStructure($stored);
+        abort_unless(in_array($pageKey, WebsitePageSeo::pageKeys($stored), true), 404);
+
+        $canonicalUrl = trim($canonicalUrl);
+        $errors = [];
+
+        if (mb_strlen(trim($seoTitle)) > WebsitePageSeo::TITLE_MAX) {
+            $errors[] = __('SEO title must be :max characters or fewer.', ['max' => WebsitePageSeo::TITLE_MAX]);
+        }
+        if (mb_strlen(trim($metaDescription)) > WebsitePageSeo::META_MAX) {
+            $errors[] = __('Meta description must be :max characters or fewer.', ['max' => WebsitePageSeo::META_MAX]);
+        }
+        if ($canonicalUrl !== '' && (mb_strlen($canonicalUrl) > 2048 || preg_match('#^https?://#i', $canonicalUrl) !== 1 || ! WebsiteUrlInput::isValidHost((string) parse_url($canonicalUrl, PHP_URL_HOST)))) {
+            $errors[] = __('Canonical URL must be a full address, for example https://yoursite.com/page.');
+        }
+        if ($errors !== []) {
+            WebsiteBuilderUi::toastError($this, $errors[0], __('SEO'));
+
+            return;
+        }
+
         $patch = WebsitePageSeo::validatePatch([
             'seo_title' => $seoTitle,
             'meta_description' => $metaDescription,

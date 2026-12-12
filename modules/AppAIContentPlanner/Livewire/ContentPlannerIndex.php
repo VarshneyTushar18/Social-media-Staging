@@ -38,11 +38,14 @@ class ContentPlannerIndex extends Component
     {
         abort_unless($this->aiStudioFeatureEnabled('ai_studio_content_planner'), 404);
 
+        $this->calendarBrief = trim($this->calendarBrief);
+        $this->plannerStartDate = trim($this->plannerStartDate);
+
         $validated = $this->validate([
-            'calendarBrief' => ['required', 'string', 'max:5000'],
-            'plannerDays' => ['required', 'integer', 'min:3', 'max:31'],
-            'plannerStartDate' => ['required', 'date'],
-        ]);
+            'calendarBrief' => ['required', 'string', 'min:5', 'max:5000'],
+            'plannerDays' => $this->plannerDaysRules(),
+            'plannerStartDate' => $this->plannerStartDateRules(),
+        ], $this->validationMessages());
 
         try {
             $planOwner = $this->aiStudioPlanOwner();
@@ -106,9 +109,7 @@ class ContentPlannerIndex extends Component
             return;
         }
 
-        $validated = $this->validate([
-            'planName' => ['required', 'string', 'max:120'],
-        ]);
+        $validated = $this->validatePlanDetails();
 
         $payload = [
             'owner_user_id' => $this->workspaceOwnerUserId(),
@@ -149,9 +150,7 @@ class ContentPlannerIndex extends Component
             return;
         }
 
-        $validated = $this->validate([
-            'planName' => ['required', 'string', 'max:120'],
-        ]);
+        $validated = $this->validatePlanDetails();
 
         $plan->update([
             'title' => trim($validated['planName']),
@@ -264,6 +263,53 @@ class ContentPlannerIndex extends Component
             'title' => __('AI Content Planner'),
             'showLoadingBackdrop' => false,
         ]);
+    }
+
+    protected function validatePlanDetails(): array
+    {
+        $this->planName = preg_replace('/\s+/u', ' ', trim($this->planName)) ?? '';
+        $this->calendarBrief = trim($this->calendarBrief);
+        $this->plannerStartDate = trim($this->plannerStartDate);
+
+        return $this->validate([
+            'planName' => ['required', 'string', 'min:2', 'max:120'],
+            'calendarBrief' => ['nullable', 'string', 'max:5000'],
+            'plannerDays' => $this->plannerDaysRules(),
+            'plannerStartDate' => $this->plannerStartDateRules(),
+        ], $this->validationMessages());
+    }
+
+    protected function plannerDaysRules(): array
+    {
+        return ['required', 'integer', 'min:3', 'max:31'];
+    }
+
+    protected function plannerStartDateRules(): array
+    {
+        return [
+            'required',
+            'date_format:Y-m-d',
+            'before_or_equal:'.now($this->currentTimezone())->addYears(2)->toDateString(),
+        ];
+    }
+
+    protected function validationMessages(): array
+    {
+        return [
+            'planName.required' => __('Enter a plan name.'),
+            'planName.min' => __('Plan name must be at least 2 characters.'),
+            'planName.max' => __('Plan name must be 120 characters or fewer.'),
+            'calendarBrief.required' => __('Describe the campaign you want to plan.'),
+            'calendarBrief.min' => __('Campaign brief must be at least 5 characters.'),
+            'calendarBrief.max' => __('Campaign brief must be 5000 characters or fewer.'),
+            'plannerDays.required' => __('Enter the number of days to plan.'),
+            'plannerDays.integer' => __('Days must be a whole number.'),
+            'plannerDays.min' => __('Plan at least 3 days.'),
+            'plannerDays.max' => __('Plan 31 days or fewer.'),
+            'plannerStartDate.required' => __('Choose a start date.'),
+            'plannerStartDate.date_format' => __('Choose a valid start date.'),
+            'plannerStartDate.before_or_equal' => __('Start date must be within the next 2 years.'),
+        ];
     }
 
     protected function restoreLatestSavedPlan(): void

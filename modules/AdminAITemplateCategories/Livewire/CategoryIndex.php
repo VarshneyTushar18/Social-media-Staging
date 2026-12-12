@@ -79,7 +79,16 @@ class CategoryIndex extends Component
 
     public function saveCategory(): void
     {
-        $validated = $this->validate($this->rules());
+        foreach (['name', 'desc', 'icon', 'color', 'status'] as $field) {
+            $this->form[$field] = is_scalar($this->form[$field] ?? null) ? trim((string) $this->form[$field]) : '';
+        }
+
+        $validated = $this->validate($this->rules(), [
+            'form.name.unique' => __('An AI template category with this name already exists.'),
+            'form.icon.not_regex' => __('The icon class contains invalid characters.'),
+            'form.color.in' => __('Please choose a valid highlight color.'),
+            'form.status.in' => __('Please choose a valid status.'),
+        ]);
 
         $payload = [
             'name' => trim($validated['form']['name']),
@@ -190,7 +199,7 @@ class CategoryIndex extends Component
         return [
             'form.name' => ['required', 'string', 'max:100', Rule::unique('ai_template_categories', 'name')->ignore($this->editingCategory?->id)],
             'form.desc' => ['nullable', 'string', 'max:500'],
-            'form.icon' => ['required', 'string', 'max:150'],
+            'form.icon' => ['required', 'string', 'max:150', 'not_regex:/[<>"\'`]/'],
             'form.color' => ['required', Rule::in(collect($this->colorOptions())->pluck('value')->all())],
             'form.status' => ['required', Rule::in(['0', '1'])],
         ];

@@ -14,15 +14,15 @@
 
         <x-ui.card class="space-y-4">
             <form method="GET" action="{{ route('admin-user-logs.index') }}" class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_220px_220px_220px_auto]">
-                <x-ui.input name="user_search" :label="__('User search')" :value="$filters['user_search']" :placeholder="__('Search by name, username, or email')" />
-                <x-ui.select name="user_id" :label="__('User')">
+                <x-ui.input name="user_search" :label="__('User search')" :value="$filters['user_search']" :placeholder="__('Search by name, username, or email')" :error="$errors->first('user_search')" />
+                <x-ui.select name="user_id" :label="__('User')" :error="$errors->first('user_id')">
                     <option value="">{{ __('All users') }}</option>
                     @foreach ($users as $user)
                         <option value="{{ $user->id }}" @selected((string) $filters['user_id'] === (string) $user->id)>{{ $user->name }} ({{ '@'.$user->username }})</option>
                     @endforeach
                 </x-ui.select>
-                <x-ui.date-picker name="date_from" :label="__('Date from')" :value="$filters['date_from']" :placeholder="__('Choose start date')" />
-                <x-ui.date-picker name="date_to" :label="__('Date to')" :value="$filters['date_to']" :placeholder="__('Choose end date')" />
+                <x-ui.date-picker name="date_from" :label="__('Date from')" :value="$filters['date_from']" :placeholder="__('Choose start date')" :error="$errors->first('date_from')" />
+                <x-ui.date-picker name="date_to" :label="__('Date to')" :value="$filters['date_to']" :placeholder="__('Choose end date')" :error="$errors->first('date_to')" />
                 <div class="flex items-end gap-3">
                     <x-ui.button type="submit">{{ __('Apply') }}</x-ui.button>
                     <x-ui.button href="{{ route('admin-user-logs.index') }}" variant="outline" wire:navigate>{{ __('Reset') }}</x-ui.button>

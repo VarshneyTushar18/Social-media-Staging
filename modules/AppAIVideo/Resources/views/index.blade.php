@@ -41,19 +41,16 @@
                 @error('prompt')
                     <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>
                 @enderror
-                @error('duration')
-                    <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>
-                @enderror
             </div>
 
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                <x-ui.select wire:model.live="duration" :label="__('Duration')">
+                <x-ui.select wire:model.live="duration" :label="__('Duration')" :error="$errors->first('duration')">
                     @foreach ($durationOptions as $option)
                         <option value="{{ $option['value'] }}">{{ $option['label'] }} - {{ $option['credits'] }} {{ __('credits') }}</option>
                     @endforeach
                 </x-ui.select>
 
-                <x-ui.select wire:model.live="format" :label="__('Format')">
+                <x-ui.select wire:model.live="format" :label="__('Format')" :error="$errors->first('format')">
                     @foreach ($formatOptions as $option)
                         <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                     @endforeach

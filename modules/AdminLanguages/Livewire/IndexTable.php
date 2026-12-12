@@ -188,22 +188,38 @@ class IndexTable extends Component
 
     public function saveLanguage(): void
     {
+        $this->name = trim($this->name);
+        $this->native_name = trim($this->native_name);
+        $this->selectedLanguage = strtolower(trim($this->selectedLanguage));
+        $this->code = $this->selectedLanguage;
+        $this->icon = strtolower(trim($this->icon));
+
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'native_name' => ['nullable', 'string', 'max:255'],
-            'selectedLanguage' => ['required', 'string', 'max:20'],
+            'selectedLanguage' => ['required', 'string', 'max:10', 'regex:/^[a-z]{2,3}(?:[-_][a-z0-9]{2,4})?$/'],
             'code' => [
                 'required',
                 'string',
                 'max:10',
-                'regex:/^[a-z0-9-]+$/',
+                'regex:/^[a-z]{2,3}(?:[-_][a-z0-9]{2,4})?$/',
                 Rule::unique('languages', 'code')->ignore($this->editingLanguage?->id),
             ],
-            'icon' => ['nullable', 'string', 'max:16'],
+            'icon' => ['nullable', 'string', 'max:16', 'regex:/^[a-z0-9_-]+$/'],
             'direction' => ['required', Rule::in(['ltr', 'rtl'])],
             'is_active' => ['required', Rule::in(['0', '1'])],
             'auto_translate' => ['required', Rule::in(['0', '1'])],
             'is_default' => ['required', Rule::in(['0', '1'])],
+        ], [
+            'selectedLanguage.required' => __('Please choose a language.'),
+            'selectedLanguage.regex' => __('The language code format is invalid (e.g. en, pt-br, fil).'),
+            'code.regex' => __('The language code format is invalid (e.g. en, pt-br, fil).'),
+            'code.unique' => __('This language has already been added.'),
+            'icon.regex' => __('The flag code may only contain letters, numbers, dashes, and underscores.'),
+            'direction.in' => __('Please choose a valid text direction.'),
+            'is_active.in' => __('Please choose a valid status.'),
+            'auto_translate.in' => __('Please choose a valid auto translate option.'),
+            'is_default.in' => __('Please choose a valid default option.'),
         ]);
 
         $payload = [
@@ -353,7 +369,12 @@ class IndexTable extends Component
     public function importCatalog(): void
     {
         $validated = $this->validate([
-            'catalogImportFile' => ['required', 'file', 'mimes:json'],
+            'catalogImportFile' => ['required', 'file', 'mimes:json', 'max:10240'],
+            'importLanguageId' => ['nullable', 'integer', 'min:1'],
+        ], [
+            'catalogImportFile.required' => __('Please choose a JSON file to import.'),
+            'catalogImportFile.mimes' => __('The translation file must be a JSON file.'),
+            'catalogImportFile.max' => __('The translation file may not be larger than 10 MB.'),
         ]);
 
         $language = $this->importLanguageId
@@ -367,7 +388,7 @@ class IndexTable extends Component
         }
 
         if (! $language) {
-            $this->setError(__('No language exists for this import file. Choose a language first or use an exported locale filename.'));
+            $this->addError('catalogImportFile', __('No language exists for this import file. Choose a language first or use an exported locale filename.'));
 
             return;
         }
@@ -375,8 +396,10 @@ class IndexTable extends Component
         $contents = file_get_contents($validated['catalogImportFile']->getRealPath());
         $payload = json_decode($contents ?: '{}', true);
 
-        if (! is_array($payload)) {
-            $this->setError(__('Import translations'));
+        $payload = is_array($payload) ? $this->sanitizeTranslationPayload($payload) : null;
+
+        if ($payload === null) {
+            $this->addError('catalogImportFile', __('The import file must be a JSON object of translation keys and text values.'));
 
             return;
         }
@@ -432,7 +455,7 @@ class IndexTable extends Component
     {
         $allLanguages = Language::query()->get(['is_active', 'is_default', 'auto_translate']);
         $languages = $this->query()
-            ->paginate($this->perPage);
+            ->paginate($this->perPageValue());
 
         $pageIds = $languages->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all();
         $selectedOnPage = array_values(array_intersect($pageIds, $this->selected));
@@ -476,7 +499,7 @@ class IndexTable extends Component
     protected function currentPageIds(): array
     {
         return $this->query()
-            ->paginate($this->perPage, ['*'], $this->pageName, $this->getPage($this->pageName))
+            ->paginate($this->perPageValue(), ['*'], $this->pageName, $this->getPage($this->pageName))
             ->getCollection()
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
@@ -486,9 +509,39 @@ class IndexTable extends Component
     protected function resetPageIfNeeded(): void
     {
         if ($this->getPage($this->pageName) > 1
-            && $this->query()->paginate($this->perPage, ['*'], $this->pageName, $this->getPage($this->pageName))->isEmpty()) {
+            && $this->query()->paginate($this->perPageValue(), ['*'], $this->pageName, $this->getPage($this->pageName))->isEmpty()) {
             $this->previousPage($this->pageName);
         }
+    }
+
+    protected function perPageValue(): int
+    {
+        return in_array((int) $this->perPage, [10, 25, 50], true) ? (int) $this->perPage : 10;
+    }
+
+    protected function sanitizeTranslationPayload(array $payload): ?array
+    {
+        if ($payload !== [] && array_is_list($payload)) {
+            return null;
+        }
+
+        $sanitized = [];
+
+        foreach ($payload as $key => $value) {
+            if ($value !== null && ! is_string($value) && ! is_int($value) && ! is_float($value)) {
+                return null;
+            }
+
+            $key = trim((string) $key);
+
+            if ($key === '' || mb_strlen($key) > 255 || mb_strlen((string) $value) > 65535) {
+                continue;
+            }
+
+            $sanitized[$key] = (string) $value;
+        }
+
+        return $sanitized;
     }
 
     protected function setStatus(string $message): void

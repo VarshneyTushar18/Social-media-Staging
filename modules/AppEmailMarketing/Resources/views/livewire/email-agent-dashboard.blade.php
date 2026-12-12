@@ -79,6 +79,7 @@
                         wire:model="campaignName"
                         :label="__('Campaign name')"
                         :placeholder="__('e.g. Spring product launch')"
+                        maxlength="120"
                         autofocus
                     />
                     @error('campaignName')

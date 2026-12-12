@@ -98,7 +98,7 @@
                     </div>
 
                     <div class="rounded-[1.15rem] border p-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(var(--theme-surface-base-rgb,255,255,255),0.94);">
-                        <x-ui.input wire:model.live.debounce.300ms="promptSearch" :label="__('Search')" :placeholder="__('Search prompt...')" />
+                        <x-ui.input wire:model.live.debounce.300ms="promptSearch" :label="__('Search')" :placeholder="__('Search prompt...')" maxlength="255" />
                     </div>
 
                     <div class="overflow-hidden rounded-[1.15rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(var(--theme-surface-base-rgb,255,255,255),0.94);">
@@ -143,7 +143,7 @@
                         @endforelse
                     </div>
                     </div>
-                    @error('selectedPromptIds')<p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>@enderror
+                    @if ($errors->first('selectedPromptIds') || $errors->first('selectedPromptIds.*'))<p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('selectedPromptIds') ?: $errors->first('selectedPromptIds.*') }}</p>@endif
                 </div>
             </x-ui.card>
 
@@ -212,7 +212,7 @@
                             @endforeach
                         </x-ui.select>
 
-                        <x-ui.select wire:model.defer="tone" :label="__('Tone of voice')">
+                        <x-ui.select wire:model.defer="tone" :label="__('Tone of voice')" :error="$errors->first('tone')">
                             @foreach ($toneOptions as $option)
                                 <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
                             @endforeach
@@ -323,7 +323,7 @@
                                 </button>
                             @endforeach
                         </div>
-                        @error('weekdays')<p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>@enderror
+                        @if ($errors->first('weekdays') || $errors->first('weekdays.*'))<p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('weekdays') ?: $errors->first('weekdays.*') }}</p>@endif
                     </div>
 
                     <div class="grid gap-4">

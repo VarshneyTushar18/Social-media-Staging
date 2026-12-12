@@ -5,6 +5,7 @@ namespace Modules\AppAIContent\Livewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AdminAI\Support\AiOptionCatalog;
@@ -67,8 +68,19 @@ class AIContentIndex extends Component
 
     public function updatedSelectedCategoryId(): void
     {
+        $this->selectedCategoryId = ctype_digit($this->selectedCategoryId) ? $this->selectedCategoryId : '';
         $this->selectedTemplateId = null;
         $this->templateSearch = '';
+    }
+
+    public function updatedCategorySearch(): void
+    {
+        $this->categorySearch = mb_substr($this->categorySearch, 0, 100);
+    }
+
+    public function updatedTemplateSearch(): void
+    {
+        $this->templateSearch = mb_substr($this->templateSearch, 0, 100);
     }
 
     public function selectCategory(int $categoryId): void
@@ -110,12 +122,48 @@ class AIContentIndex extends Component
     {
         abort_unless($this->aiStudioFeatureEnabled('ai_studio_caption_generator'), 404);
 
+        $this->promptTemplate = trim($this->promptTemplate);
+        $this->tone = trim($this->tone);
+        $this->language = trim($this->language);
+        $this->creativity = trim($this->creativity);
+        $this->hashtagMode = trim($this->hashtagMode);
+
+        $languageCodes = collect(world_languages())->pluck('code')->map(fn ($code) => (string) $code)->all();
+        $creativityValues = collect(app(AiOptionCatalog::class)->creativityOptions())
+            ->pluck('value')
+            ->map(fn ($value) => (string) $value)
+            ->push((string) app(OptionStore::class)->get('ai_default_creativity', 'economic'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $toneValues = ['professional', 'friendly', 'sales', 'educational', 'bold', 'casual', (string) $this->aiStudioSetting('default_tone', 'professional')];
+
         $validated = $this->validate([
-            'promptTemplate' => ['required', 'string', 'max:5000'],
-            'selectedPlatforms' => ['required', 'array', 'min:1'],
-            'selectedPlatforms.*' => ['string'],
+            'promptTemplate' => ['required', 'string', 'min:3', 'max:5000'],
+            'selectedPlatforms' => ['required', 'array', 'min:1', 'max:50'],
+            'selectedPlatforms.*' => ['string', 'distinct', Rule::in($this->availablePlatformOptions()->pluck('value')->all())],
             'approximateWords' => ['required', 'integer', 'min:40', 'max:320'],
             'totalResults' => ['required', 'integer', 'min:1', 'max:8'],
+            'tone' => ['required', 'string', 'max:40', Rule::in(array_values(array_unique(array_filter($toneValues))))],
+            'language' => ['required', 'string', 'max:12', Rule::in($languageCodes)],
+            'creativity' => ['required', 'string', 'max:40', Rule::in($creativityValues)],
+            'hashtagMode' => ['required', 'string', Rule::in(['off', 'light', 'auto', 'heavy'])],
+        ], [
+            'promptTemplate.required' => __('Write a prompt or choose a template.'),
+            'promptTemplate.min' => __('Prompt must be at least 3 characters.'),
+            'promptTemplate.max' => __('Prompt must be 5000 characters or fewer.'),
+            'selectedPlatforms.required' => __('Connect at least one social account to generate platform captions.'),
+            'selectedPlatforms.min' => __('Connect at least one social account to generate platform captions.'),
+            'selectedPlatforms.*.in' => __('One of the selected platforms is no longer connected.'),
+            'approximateWords.min' => __('Approximate words must be at least 40.'),
+            'approximateWords.max' => __('Approximate words must be 320 or fewer.'),
+            'totalResults.min' => __('Total results must be at least 1.'),
+            'totalResults.max' => __('Total results must be 8 or fewer.'),
+            'tone.in' => __('Choose a tone from the list.'),
+            'language.in' => __('Choose a language from the list.'),
+            'creativity.in' => __('Choose a creativity level from the list.'),
+            'hashtagMode.in' => __('Choose a hashtag option from the list.'),
         ]);
 
         try {

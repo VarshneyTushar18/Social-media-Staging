@@ -17,13 +17,18 @@ class UpdateOwnedTeamController
         abort_unless($user !== null, 403);
 
         $request->merge([
-            'name' => trim((string) $request->input('name', '')),
+            'name' => preg_replace('/\s+/u', ' ', trim((string) $request->input('name', ''))),
         ]);
 
         $validated = $request->validate([
             'team_id' => ['required', 'integer', 'min:1'],
-            'name' => ['required', 'string', 'max:255'],
-        ], [], [
+            'name' => ['required', 'string', 'min:2', 'max:255', 'regex:/\p{L}/u'],
+        ], [
+            'name.required' => __('Enter a team name.'),
+            'name.min' => __('Team name must be at least 2 characters.'),
+            'name.max' => __('Team name must be 255 characters or fewer.'),
+            'name.regex' => __('Team name must include letters, not only numbers or symbols.'),
+        ], [
             'name' => __('team name'),
         ]);
 

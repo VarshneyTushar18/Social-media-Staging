@@ -120,6 +120,18 @@ class AiConfig extends Component
 
     public function save(): void
     {
+        foreach (array_keys($this->stateKeys()) as $key) {
+            if ($key !== 'ai_model_prices') {
+                $this->{$key} = trim($this->{$key});
+            }
+        }
+
+        $keyRules = ['nullable', 'string', 'max:500', 'not_regex:/\s/'];
+        $storedPageSpeedKey = (string) $this->options->get('seo_google_pagespeed_api_key', '');
+        $embeddingModels = collect($this->catalog->embeddingModelOptions())->pluck('value')
+            ->push((string) $this->options->get('ai_embedding_model', 'text-embedding-3-small'))
+            ->unique()->values()->all();
+
         $validated = $this->validate([
             'ai_status' => ['required', 'in:0,1'],
             'ai_default_provider' => ['required', Rule::in($this->catalog->values('provider'))],
@@ -129,16 +141,16 @@ class AiConfig extends Component
             'ai_maximum_input_length' => ['required', 'integer', 'min:1', 'max:1000000'],
             'ai_maximum_output_length' => ['required', 'integer', 'min:1', 'max:1000000'],
             'ai_text_model' => ['required', 'string', 'max:120', Rule::in($this->modelValuesFor('text', $this->ai_default_provider))],
-            'ai_embedding_model' => ['required', 'string', 'max:120'],
-            'ai_openai_api_key' => ['nullable', 'string', 'max:500'],
-            'ai_openai_url' => ['nullable', 'url', 'max:255'],
-            'ai_anthropic_api_key' => ['nullable', 'string', 'max:500'],
-            'ai_gemini_api_key' => ['nullable', 'string', 'max:500'],
-            'ai_groq_api_key' => ['nullable', 'string', 'max:500'],
-            'ai_ollama_api_key' => ['nullable', 'string', 'max:500'],
-            'ai_ollama_url' => ['nullable', 'url', 'max:255'],
-            'ai_xai_api_key' => ['nullable', 'string', 'max:500'],
-            'ai_openrouter_api_key' => ['nullable', 'string', 'max:500'],
+            'ai_embedding_model' => ['required', 'string', 'max:120', Rule::in($embeddingModels)],
+            'ai_openai_api_key' => $keyRules,
+            'ai_openai_url' => ['nullable', 'url:http,https', 'max:255'],
+            'ai_anthropic_api_key' => $keyRules,
+            'ai_gemini_api_key' => $keyRules,
+            'ai_groq_api_key' => $keyRules,
+            'ai_ollama_api_key' => $keyRules,
+            'ai_ollama_url' => ['nullable', 'url:http,https', 'max:255'],
+            'ai_xai_api_key' => $keyRules,
+            'ai_openrouter_api_key' => $keyRules,
             'ai_content_status' => ['required', 'in:0,1'],
             'ai_content_provider' => ['required', Rule::in($this->catalog->values('provider'))],
             'ai_content_model' => ['required', 'string', 'max:120', Rule::in($this->modelValuesFor('content', $this->ai_content_provider))],
@@ -161,13 +173,17 @@ class AiConfig extends Component
             'ai_code_provider' => ['required', Rule::in($this->catalog->values('provider'))],
             'ai_code_model' => ['required', 'string', 'max:120', Rule::in($this->modelValuesFor('code', $this->ai_code_provider))],
             'ai_seo_status' => ['required', 'in:0,1'],
-            'ai_seo_model' => ['required', 'string', 'max:120'],
+            'ai_seo_model' => ['required', 'string', 'max:120', 'regex:/^[A-Za-z0-9._:\/\-]+$/'],
             'ai_model_prices' => ['nullable', 'string', 'max:8000'],
-            'seo_google_pagespeed_api_key' => ['nullable', 'string', 'max:500'],
+            'seo_google_pagespeed_api_key' => ['nullable', 'string', 'max:1000', 'not_regex:/\s/'],
+        ], [
+            '*.not_regex' => __('This value may not contain spaces.'),
+            '*.url' => __('Enter a valid URL starting with http:// or https://.'),
+            'ai_seo_model.regex' => __('The model name may only contain letters, numbers, dots, colons, slashes, dashes, and underscores.'),
         ]);
 
         foreach ($validated as $key => $value) {
-            if ($key === 'seo_google_pagespeed_api_key' && is_string($value) && trim($value) !== '') {
+            if ($key === 'seo_google_pagespeed_api_key' && is_string($value) && trim($value) !== '' && $value !== $storedPageSpeedKey) {
                 $value = \Illuminate\Support\Facades\Crypt::encryptString(trim($value));
             }
             $this->options->set($key, $value);

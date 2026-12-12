@@ -5,6 +5,7 @@ namespace Modules\AdminThemes\Support;
 use Modules\AdminSettings\Support\OptionStore;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ThemeSettings
 {
@@ -132,6 +133,47 @@ class ThemeSettings
         $this->options->set($this->optionKey($theme), $this->sanitize($theme, $settings));
     }
 
+    public function validationRules(Theme $theme, string $prefix = ''): array
+    {
+        $rules = [];
+        $prefix = $prefix !== '' ? rtrim($prefix, '.').'.' : '';
+
+        foreach ($this->schema($theme) as $key => $field) {
+            $rules[$prefix.$key] = match ($field['type'] ?? 'text') {
+                'color' => ['nullable', 'string', 'max:7', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
+                'select' => ['nullable', Rule::in(array_map('strval', array_keys($field['options'] ?? [])))],
+                'number' => array_values(array_filter([
+                    'nullable',
+                    'numeric',
+                    is_numeric($field['min'] ?? null) ? 'min:'.$field['min'] : null,
+                    is_numeric($field['max'] ?? null) ? 'max:'.$field['max'] : null,
+                ])),
+                'textarea' => ['nullable', 'string', str_contains((string) $key, 'js') ? 'max:10000' : 'max:20000'],
+                default => ['nullable', 'string', 'max:1000'],
+            };
+        }
+
+        return $rules;
+    }
+
+    public function validationMessages(): array
+    {
+        return [
+            '*.regex' => __('The :attribute must be a valid hex color such as #4f46e5.'),
+            '*.in' => __('Please choose a valid option for :attribute.'),
+            '*.numeric' => __('The :attribute must be a number.'),
+        ];
+    }
+
+    public function validationAttributes(Theme $theme, string $prefix = ''): array
+    {
+        $prefix = $prefix !== '' ? rtrim($prefix, '.').'.' : '';
+
+        return collect($this->schema($theme))
+            ->mapWithKeys(fn (array $field, string $key) => [$prefix.$key => __($field['label'] ?? Str::headline($key))])
+            ->all();
+    }
+
     public function fontStack(Theme $theme): string
     {
         $key = (string) $this->get($theme, 'font_family', 'inter');
@@ -170,6 +212,10 @@ class ThemeSettings
     protected function sanitizeColor(mixed $value, string $fallback): string
     {
         $value = is_string($value) ? trim($value) : '';
+
+        if (preg_match('/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/', $value, $short) === 1) {
+            $value = '#'.$short[1].$short[1].$short[2].$short[2].$short[3].$short[3];
+        }
 
         if (preg_match('/^#([0-9a-fA-F]{6})$/', $value) !== 1) {
             return $fallback;

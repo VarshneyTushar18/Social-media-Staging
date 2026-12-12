@@ -4,6 +4,7 @@ namespace Modules\AppWebsiteBuilder\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
@@ -20,9 +21,11 @@ class WebsiteTemplateGallery extends Component
 
     public string $activeCategorySlug = '';
 
+    #[Locked]
     public ?string $previewTemplateId = null;
 
     /** @var array<string, mixed> */
+    #[Locked]
     public array $previewTemplateContent = [];
 
     public string $previewTemplateName = '';
@@ -48,6 +51,12 @@ class WebsiteTemplateGallery extends Component
 
     public function updatedActiveCategorySlug(): void
     {
+        if ($this->activeCategorySlug !== '' && ! array_key_exists($this->activeCategorySlug, WebsiteTemplates::galleryExampleSlugLabels())) {
+            $this->activeCategorySlug = '';
+
+            return;
+        }
+
         if ($this->activeCategorySlug !== '') {
             $this->searchQuery = '';
         }
@@ -61,6 +70,10 @@ class WebsiteTemplateGallery extends Component
 
     public function updatedSearchQuery(): void
     {
+        if (mb_strlen($this->searchQuery) > 120) {
+            $this->searchQuery = mb_substr($this->searchQuery, 0, 120);
+        }
+
         if (trim($this->searchQuery) !== '') {
             $this->activeCategorySlug = '';
         }

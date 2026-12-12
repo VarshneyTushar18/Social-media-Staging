@@ -127,16 +127,33 @@ class AppGroupController extends Controller
     {
         $userId = (int) $request->user()->id;
 
+        $request->merge([
+            'name' => preg_replace('/\s+/u', ' ', trim((string) $request->input('name', ''))),
+            'color' => trim((string) $request->input('color', '')),
+        ]);
+
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['required', 'string', 'min:2', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'color' => ['required', 'string', 'max:24'],
+            'color' => ['required', 'string', 'max:24', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
-            'account_ids' => ['nullable', 'array'],
+            'account_ids' => ['nullable', 'array', 'max:500'],
             'account_ids.*' => [
                 'integer',
+                'distinct',
                 Rule::exists('social_accounts', 'id')->where(fn ($query) => $query->where('created_by_user_id', $userId)),
             ],
+        ], [
+            'name.required' => __('Enter a group name.'),
+            'name.min' => __('Group name must be at least 2 characters.'),
+            'name.max' => __('Group name must be 120 characters or fewer.'),
+            'description.max' => __('Description must be 1000 characters or fewer.'),
+            'color.required' => __('Choose an accent color.'),
+            'color.regex' => __('Choose a valid hex color, for example #2563eb.'),
+            'status.in' => __('Choose a status from the list.'),
+            'account_ids.max' => __('Select 500 accounts or fewer.'),
+            'account_ids.*.exists' => __('Select accounts from your workspace.'),
+            'account_ids.*.integer' => __('Select accounts from your workspace.'),
         ]);
 
         $validated['account_ids'] = array_values($validated['account_ids'] ?? []);

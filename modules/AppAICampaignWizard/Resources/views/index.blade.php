@@ -70,8 +70,8 @@
             </div>
 
             <div class="mt-4 grid gap-4 md:grid-cols-2">
-                <x-ai.language-field name="language" wire:model.defer="language" :value="$language" />
-                <x-ai.tone-field name="tone" wire:model.defer="tone" :value="$tone" :options="$toneOptions" />
+                <x-ai.language-field name="language" wire:model.defer="language" :value="$language" :error="$errors->first('language')" />
+                <x-ai.tone-field name="tone" wire:model.defer="tone" :value="$tone" :options="$toneOptions" :error="$errors->first('tone')" />
             </div>
 
             <div class="mt-4">
@@ -87,9 +87,10 @@
                     <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Target channels') }}</p>
                     <span class="text-xs" style="color: var(--theme-muted-text-color);">{{ count($selectedAccountIds) }} {{ __('selected') }}</span>
                 </div>
-                @error('selectedAccountIds')
-                    <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>
-                @enderror
+                @php($selectedAccountIdsError = (string) ($errors->first('selectedAccountIds') ?: $errors->first('selectedAccountIds.*')))
+                @if ($selectedAccountIdsError !== '')
+                    <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $selectedAccountIdsError }}</p>
+                @endif
                 @if ($accounts->isNotEmpty())
                     <div class="mt-3 grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
                         @foreach ($accounts as $account)

@@ -107,7 +107,16 @@ class TemplateIndex extends Component
 
     public function saveTemplate(): void
     {
-        $validated = $this->validate($this->rules());
+        foreach (['cate_id', 'content', 'status'] as $field) {
+            $this->form[$field] = is_scalar($this->form[$field] ?? null) ? trim((string) $this->form[$field]) : '';
+        }
+
+        $validated = $this->validate($this->rules(), [
+            'form.cate_id.required' => __('Please choose a category.'),
+            'form.cate_id.exists' => __('The selected category no longer exists.'),
+            'form.content.max' => __('The template content may not be greater than 5000 characters.'),
+            'form.status.in' => __('Please choose a valid status.'),
+        ]);
 
         $payload = [
             'cate_id' => (int) $validated['form']['cate_id'],
@@ -227,7 +236,7 @@ class TemplateIndex extends Component
     protected function rules(): array
     {
         return [
-            'form.cate_id' => ['required', 'integer', Rule::exists('ai_template_categories', 'id')],
+            'form.cate_id' => ['required', 'integer', 'min:1', Rule::exists('ai_template_categories', 'id')],
             'form.content' => ['required', 'string', 'max:5000'],
             'form.status' => ['required', Rule::in(['0', '1'])],
         ];

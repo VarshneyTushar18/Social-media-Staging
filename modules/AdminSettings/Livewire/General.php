@@ -75,24 +75,49 @@ class General extends Component
 
     public function save()
     {
+        $fields = [
+            'website_title', 'website_description', 'website_keyword',
+            'website_favicon', 'website_logo_dark', 'website_logo_light', 'website_logo_brand_dark', 'website_logo_brand_light',
+            'format_date', 'format_datetime', 'app_timezone',
+            'contact_company_name', 'contact_company_website', 'contact_email', 'contact_phone_number', 'contact_working_hours', 'contact_location',
+        ];
+
+        foreach ($fields as $field) {
+            $this->{$field} = trim($this->{$field});
+        }
+
+        $mediaRules = ['nullable', 'string', 'max:2048', 'not_regex:/^(?!https?:\/\/)[a-z][a-z0-9+.\-]*:/i', 'not_regex:/[<>"`]/'];
+        $dateFormats = collect($this->dateFormatOptions())->pluck('value')
+            ->push((string) $this->options->get('format_date', 'M d, Y'))
+            ->unique()->values()->all();
+        $dateTimeFormats = collect($this->dateTimeFormatOptions())->pluck('value')
+            ->push((string) $this->options->get('format_datetime', 'M d, Y H:i'))
+            ->unique()->values()->all();
+
         $validated = $this->validate([
-            'website_title' => ['required', 'string', 'max:255'],
+            'website_title' => ['required', 'string', 'min:2', 'max:255'],
             'website_description' => ['nullable', 'string', 'max:500'],
             'website_keyword' => ['nullable', 'string', 'max:500'],
-            'website_favicon' => ['nullable', 'string', 'max:2048'],
-            'website_logo_dark' => ['nullable', 'string', 'max:2048'],
-            'website_logo_light' => ['nullable', 'string', 'max:2048'],
-            'website_logo_brand_dark' => ['nullable', 'string', 'max:2048'],
-            'website_logo_brand_light' => ['nullable', 'string', 'max:2048'],
-            'format_date' => ['required', 'string', 'max:100'],
-            'format_datetime' => ['required', 'string', 'max:100'],
+            'website_favicon' => $mediaRules,
+            'website_logo_dark' => $mediaRules,
+            'website_logo_light' => $mediaRules,
+            'website_logo_brand_dark' => $mediaRules,
+            'website_logo_brand_light' => $mediaRules,
+            'format_date' => ['required', 'string', 'max:100', Rule::in($dateFormats)],
+            'format_datetime' => ['required', 'string', 'max:100', Rule::in($dateTimeFormats)],
             'app_timezone' => ['required', 'timezone:all', Rule::in(timezone_options())],
             'contact_company_name' => ['nullable', 'string', 'max:255'],
-            'contact_company_website' => ['nullable', 'url', 'max:255'],
-            'contact_email' => ['nullable', 'email', 'max:255'],
-            'contact_phone_number' => ['nullable', 'string', 'max:100'],
+            'contact_company_website' => ['nullable', 'url:http,https', 'max:255'],
+            'contact_email' => ['nullable', 'email:rfc', 'max:255'],
+            'contact_phone_number' => ['nullable', 'string', 'max:100', 'regex:/^[\p{L}\d+().\-\s\/#*,:]+$/u'],
             'contact_working_hours' => ['nullable', 'string', 'max:255'],
             'contact_location' => ['nullable', 'string', 'max:255'],
+        ], [
+            '*.not_regex' => __('Enter a valid media path, file id, or http(s) URL.'),
+            'contact_company_website.url' => __('Enter a valid website URL starting with http:// or https://.'),
+            'contact_phone_number.regex' => __('The phone number contains invalid characters.'),
+            'format_date.in' => __('Select a valid date format.'),
+            'format_datetime.in' => __('Select a valid date and time format.'),
         ]);
 
         foreach ($validated as $key => $value) {

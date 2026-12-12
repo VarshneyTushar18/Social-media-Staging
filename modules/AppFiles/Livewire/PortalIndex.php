@@ -13,6 +13,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Modules\AdminUser\Models\User;
+use Modules\AppFiles\Http\Controllers\Concerns\ValidatesPortalFileInput;
 use Modules\AppFiles\Models\AppFile;
 use App\Support\Storage\StorageDriverManager;
 use Modules\AppFiles\Support\FileManager;
@@ -21,6 +22,7 @@ use Modules\AppFiles\Support\FileManager;
 class PortalIndex extends Component
 {
     use WithFileUploads;
+    use ValidatesPortalFileInput;
 
     protected FileManager $files;
     protected StorageDriverManager $storageDriverManager;
@@ -99,12 +101,14 @@ class PortalIndex extends Component
 
     public function updatedQ(): void
     {
+        $this->q = mb_substr($this->q, 0, 100);
         $this->clearSelection();
         $this->resetLoadWindow();
     }
 
     public function updatedCategory(): void
     {
+        $this->category = mb_substr(trim($this->category), 0, 40) ?: 'all';
         $this->clearSelection();
         $this->resetLoadWindow();
     }
@@ -222,10 +226,15 @@ class PortalIndex extends Component
 
     public function createFolder(): void
     {
+        $this->name = trim($this->name);
+        $this->note = trim($this->note);
+
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => $this->folderNameRules(),
             'note' => ['nullable', 'string', 'max:1000'],
-        ]);
+        ], array_merge($this->folderNameMessages(), [
+            'note.max' => __('Note must be 1000 characters or fewer.'),
+        ]));
 
         $user = $this->user();
         $parent = $this->selectedParentFolder($user);
@@ -289,11 +298,16 @@ class PortalIndex extends Component
 
     public function updateFolder(): void
     {
+        $this->edit_name = trim($this->edit_name);
+        $this->edit_note = trim($this->edit_note);
+
         $validated = $this->validate([
-            'editing_folder' => ['required', 'string'],
-            'edit_name' => ['required', 'string', 'max:255'],
+            'editing_folder' => ['required', 'string', 'max:64'],
+            'edit_name' => $this->folderNameRules(),
             'edit_note' => ['nullable', 'string', 'max:1000'],
-        ], [], [
+        ], array_merge($this->folderNameMessages('edit_name'), [
+            'edit_note.max' => __('Note must be 1000 characters or fewer.'),
+        ]), [
             'edit_name' => __('folder name'),
             'edit_note' => __('note'),
         ]);
@@ -345,9 +359,11 @@ class PortalIndex extends Component
             return;
         }
 
+        $this->remote_url = trim($this->remote_url);
+
         $validated = $this->validate([
-            'remote_url' => ['required', 'url', 'max:2048'],
-        ]);
+            'remote_url' => $this->remoteUrlRules(),
+        ], $this->remoteUrlMessages());
 
         $user = $this->user();
         $parent = $this->currentFolder($user);
@@ -380,6 +396,21 @@ class PortalIndex extends Component
 
     public function importGoogleDriveFile(string $fileId, string $accessToken, array $pickerDocument = []): void
     {
+        $fileId = trim($fileId);
+        $accessToken = trim($accessToken);
+
+        if ($fileId === '' || mb_strlen($fileId) > 255 || preg_match('/^[A-Za-z0-9_-]+$/', $fileId) !== 1) {
+            throw ValidationException::withMessages([
+                'google_drive' => __('The selected Google Drive file is invalid.'),
+            ]);
+        }
+
+        if ($accessToken === '' || mb_strlen($accessToken) > 4000) {
+            throw ValidationException::withMessages([
+                'google_drive' => __('Google Drive authorization is missing or invalid. Please try again.'),
+            ]);
+        }
+
         $user = $this->user();
         $parent = $this->currentFolder($user);
         $this->dispatch('appfiles-debug', scope: 'portal', step: 'start', payload: [
@@ -459,7 +490,10 @@ class PortalIndex extends Component
 
     public function deleteItemsByIds(array $selectedIds = []): void
     {
-        $selectedIds = array_values(array_unique(array_filter($selectedIds)));
+        $selectedIds = array_slice(array_values(array_unique(array_filter(
+            $selectedIds,
+            static fn ($value): bool => is_string($value) && $value !== '' && strlen($value) <= 64
+        ))), 0, 500);
 
         if ($selectedIds === []) {
             return;
@@ -500,11 +534,13 @@ class PortalIndex extends Component
         $maxKb = $this->files->maxUploadMb($user) * 1024;
 
         $this->validate([
-            'uploads' => ['required', 'array', 'min:1'],
+            'uploads' => ['required', 'array', 'min:1', 'max:50'],
             'uploads.*' => [
                 'required',
                 File::types($this->files->allowedExtensions())->max($maxKb),
             ],
+        ], [
+            'uploads.max' => __('You can upload up to :max files at a time.'),
         ]);
 
         $parent = $this->currentFolder($user);

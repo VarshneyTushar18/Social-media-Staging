@@ -63,16 +63,25 @@ class RssIndex extends Component
     {
         $this->blog_category_id = $this->normalizeCategoryId($this->blog_category_id);
         $this->tag_ids = collect($this->tag_ids)->map(fn ($id) => (string) $id)->filter()->values()->all();
+        $this->name = trim($this->name);
+        $this->feed_url = trim($this->feed_url);
+        $this->ai_prompt = trim($this->ai_prompt);
 
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
-            'feed_url' => ['required', 'url', 'max:2000'],
-            'blog_category_id' => ['nullable', 'integer', Rule::exists('blog_categories', 'id')],
-            'tag_ids' => ['nullable', 'array'],
-            'tag_ids.*' => ['integer', Rule::exists('blog_tags', 'id')],
+            'feed_url' => ['required', 'url:http,https', 'max:2000'],
+            'blog_category_id' => ['nullable', 'integer', 'min:1', Rule::exists('blog_categories', 'id')],
+            'tag_ids' => ['nullable', 'array', 'max:50'],
+            'tag_ids.*' => ['integer', 'min:1', 'distinct', Rule::exists('blog_tags', 'id')],
             'sync_interval_minutes' => ['required', 'integer', 'min:5', 'max:10080'],
             'max_items_per_run' => ['required', 'integer', 'min:1', 'max:50'],
-            'ai_prompt' => ['nullable', 'string'],
+            'ai_prompt' => ['nullable', 'string', 'max:4000'],
+        ], [
+            'feed_url.url' => __('The feed URL must be a valid http or https URL.'),
+            'blog_category_id.exists' => __('The selected category no longer exists.'),
+            'tag_ids.max' => __('You may select up to 50 tags.'),
+            'tag_ids.*.exists' => __('One or more selected tags no longer exist.'),
+            'ai_prompt.max' => __('The AI prompt may not be greater than 4000 characters.'),
         ]);
 
         $this->validateFeedUrl($validated['feed_url']);

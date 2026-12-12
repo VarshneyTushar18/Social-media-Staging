@@ -3,6 +3,7 @@
 namespace Modules\AdminMenuBuilder\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AdminSettings\Support\OptionStore;
@@ -133,11 +134,34 @@ class MenuBuilder extends Component
 
     public function save(): void
     {
-        $this->validate([
-            'menus.admin.*.label' => ['nullable', 'string', 'max:100'],
-            'menus.admin.*.items.*.label' => ['required', 'string', 'max:100'],
-            'menus.user.*.label' => ['nullable', 'string', 'max:100'],
-            'menus.user.*.items.*.label' => ['required', 'string', 'max:100'],
+        $rules = [
+            'menus' => ['required', 'array:admin,user'],
+        ];
+
+        foreach (['admin', 'user'] as $area) {
+            $sections = $this->loadArea($area);
+            $sectionKeys = array_values(array_filter(array_column($sections, 'key'), fn ($key) => $key !== ''));
+            $itemKeys = collect($sections)
+                ->flatMap(fn (array $section): array => array_column($section['items'] ?? [], 'key'))
+                ->filter(fn ($key) => $key !== '')
+                ->values()
+                ->all();
+
+            $rules["menus.{$area}"] = ['nullable', 'array'];
+            $rules["menus.{$area}.*"] = ['array'];
+            $rules["menus.{$area}.*.key"] = ['required', 'string', 'max:150', 'distinct', Rule::in($sectionKeys)];
+            $rules["menus.{$area}.*.label"] = ['nullable', 'string', 'max:100'];
+            $rules["menus.{$area}.*.items"] = ['nullable', 'array'];
+            $rules["menus.{$area}.*.items.*.key"] = ['required', 'string', 'max:150', Rule::in($itemKeys)];
+            $rules["menus.{$area}.*.items.*.label"] = ['required', 'string', 'max:100'];
+        }
+
+        $this->validate($rules, [
+            'menus.*.*.key.in' => __('This menu section is not recognized. Reload the page and try again.'),
+            'menus.*.*.items.*.key.in' => __('This menu item is not recognized. Reload the page and try again.'),
+            'menus.*.*.label.max' => __('The section title may not be greater than 100 characters.'),
+            'menus.*.*.items.*.label.required' => __('The menu label is required.'),
+            'menus.*.*.items.*.label.max' => __('The menu label may not be greater than 100 characters.'),
         ]);
 
         $payload = collect(['admin', 'user'])

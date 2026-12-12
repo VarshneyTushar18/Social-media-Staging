@@ -4,6 +4,8 @@ namespace Modules\AdminUser\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -17,6 +19,8 @@ use Modules\AdminUser\Support\AdminAgencyMetrics;
 class AgencyIndex extends Component
 {
     use WithPagination;
+
+    protected const SUSPEND_REASONS = ['payment_dispute', 'abuse_spam', 'owner_request', 'other'];
 
     #[Url(as: 'q')]
     public string $search = '';
@@ -108,6 +112,26 @@ class AgencyIndex extends Component
 
         abort_unless($actor?->isSuperAdmin(), 403);
 
+        $this->suspendNote = trim($this->suspendNote);
+
+        $validator = Validator::make([
+            'suspendReason' => $this->suspendReason,
+            'suspendNote' => $this->suspendNote,
+        ], [
+            'suspendReason' => ['required', 'string', Rule::in(self::SUSPEND_REASONS)],
+            'suspendNote' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'suspendReason.required' => __('Select a suspension reason.'),
+            'suspendReason.in' => __('Select a valid suspension reason.'),
+            'suspendNote.max' => __('The note may not be greater than :max characters.'),
+        ]);
+
+        if ($validator->fails()) {
+            $this->dispatch('agency-toast', message: $validator->errors()->first(), tone: 'warning');
+
+            return;
+        }
+
         try {
             app(AdminAgencyLifecycle::class)->suspend(
                 $agency,
@@ -151,7 +175,13 @@ class AgencyIndex extends Component
 
         abort_unless($actor?->isSuperAdmin(), 403);
 
-        if (strcasecmp(trim($this->deleteConfirmName), trim($agency->displayName())) !== 0) {
+        if (! in_array($this->deleteMode, ['archive', 'everything'], true)) {
+            $this->dispatch('agency-toast', message: __('Select a valid delete option.'), tone: 'warning');
+
+            return;
+        }
+
+        if (mb_strlen($this->deleteConfirmName) > 255 || strcasecmp(trim($this->deleteConfirmName), trim($agency->displayName())) !== 0) {
             $this->dispatch('agency-toast', message: __('Type the exact agency name to confirm deletion.'), tone: 'warning');
 
             return;

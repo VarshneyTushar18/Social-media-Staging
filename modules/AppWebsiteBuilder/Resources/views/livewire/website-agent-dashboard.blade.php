@@ -351,6 +351,7 @@
                             <input
                                 type="text"
                                 x-model="subdomainSlug"
+                                maxlength="63"
                                 autocomplete="off"
                                 spellcheck="false"
                                 class="h-12 w-full rounded-xl border px-4 text-sm font-semibold shadow-sm outline-none focus:ring-2"

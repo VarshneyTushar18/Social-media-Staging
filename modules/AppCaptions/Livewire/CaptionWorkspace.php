@@ -48,14 +48,46 @@ class CaptionWorkspace extends Component
     {
         abort_unless($this->captionsEnabled(), 404);
 
+        $this->name = preg_replace('/\s+/u', ' ', trim($this->name)) ?? '';
+        $this->content = trim($this->content);
+        $this->notes = trim($this->notes);
+        $this->tags = trim($this->tags);
+
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['required', 'string', 'min:2', 'max:120'],
             'sourceType' => ['required', Rule::in(['ai', 'manual'])],
             'captionStatus' => ['required', Rule::in(['active', 'draft', 'archived'])],
             'content' => ['required', 'string', 'max:10000'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'tags' => ['nullable', 'string', 'max:1000'],
-        ], [], [
+            'tags' => [
+                'nullable',
+                'string',
+                'max:1000',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $tags = collect(explode(',', (string) $value))->map(fn ($tag) => trim($tag))->filter();
+
+                    if ($tags->count() > 30) {
+                        $fail(__('Use 30 tags or fewer.'));
+
+                        return;
+                    }
+
+                    if ($tags->contains(fn ($tag) => mb_strlen($tag) > 50)) {
+                        $fail(__('Each tag must be 50 characters or fewer.'));
+                    }
+                },
+            ],
+        ], [
+            'name.required' => __('Enter a caption name.'),
+            'name.min' => __('Caption name must be at least 2 characters.'),
+            'name.max' => __('Caption name must be 120 characters or fewer.'),
+            'content.required' => __('Write the caption content.'),
+            'content.max' => __('Caption must be 10000 characters or fewer.'),
+            'notes.max' => __('Notes must be 2000 characters or fewer.'),
+            'tags.max' => __('Tags must be 1000 characters or fewer.'),
+            'sourceType.in' => __('Choose a source from the list.'),
+            'captionStatus.in' => __('Choose a status from the list.'),
+        ], [
             'sourceType' => __('source'),
             'captionStatus' => __('status'),
         ]);
@@ -181,14 +213,16 @@ class CaptionWorkspace extends Component
         abort_unless($this->captionsEnabled(), 404);
 
         $baseQuery = $this->captionQuery();
+        $this->search = mb_substr($this->search, 0, 255);
+        $search = trim($this->search);
 
         $captions = (clone $baseQuery)
-            ->when($this->search !== '', function ($query): void {
-                $query->where(function ($nested): void {
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($nested) use ($search): void {
                     $nested
-                        ->where('name', 'like', '%'.$this->search.'%')
-                        ->orWhere('content', 'like', '%'.$this->search.'%')
-                        ->orWhere('notes', 'like', '%'.$this->search.'%');
+                        ->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('content', 'like', '%'.$search.'%')
+                        ->orWhere('notes', 'like', '%'.$search.'%');
                 });
             })
             ->when(in_array($this->sourceFilter, ['manual', 'ai'], true), fn ($query) => $query->where('source_type', $this->sourceFilter))

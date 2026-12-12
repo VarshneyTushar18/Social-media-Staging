@@ -57,6 +57,10 @@ class ManualPaymentForm extends Component
 
     public function selectUser(string $userId): void
     {
+        if (! ctype_digit($userId) || ! User::query()->whereKey((int) $userId)->exists()) {
+            return;
+        }
+
         $this->uid = $userId;
         $this->userQuery = '';
     }
@@ -68,15 +72,31 @@ class ManualPaymentForm extends Component
 
     public function save(ManualPaymentService $manualPaymentService): mixed
     {
+        $this->payment_id = trim($this->payment_id);
+        $this->payment_info = trim($this->payment_info);
+        $this->amount = trim($this->amount);
+        $this->currency = strtoupper(trim($this->currency));
+        $this->notes = trim($this->notes);
+
         $validated = $this->validate([
-            'uid' => ['required', 'integer', 'exists:users,id'],
-            'plan_id' => ['required', 'integer', 'exists:plans,id'],
+            'uid' => ['required', 'integer', 'min:1', 'exists:users,id'],
+            'plan_id' => ['required', 'integer', 'min:1', 'exists:plans,id'],
             'payment_id' => ['required', 'string', 'max:190'],
             'payment_info' => ['nullable', 'string', 'max:2000'],
-            'amount' => ['required', 'numeric', 'min:0'],
-            'currency' => ['required', 'string', 'max:10'],
+            'amount' => ['required', 'numeric', 'min:0', 'max:9999999999.99', 'decimal:0,2'],
+            'currency' => ['required', 'string', 'size:3', 'alpha:ascii'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'integer', 'in:0,1,2'],
+        ], [
+            'uid.required' => __('Select the user this payment belongs to.'),
+            'currency.size' => __('Enter a 3-letter currency code such as USD.'),
+            'currency.alpha' => __('Enter a 3-letter currency code such as USD.'),
+            'amount.decimal' => __('The amount may have at most 2 decimal places.'),
+        ], [
+            'uid' => __('User'),
+            'plan_id' => __('Plan'),
+            'payment_id' => __('Payment ID'),
+            'payment_info' => __('Payment info'),
         ]);
 
         $payload = [

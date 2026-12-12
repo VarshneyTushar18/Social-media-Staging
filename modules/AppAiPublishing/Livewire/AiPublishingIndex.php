@@ -192,9 +192,15 @@ class AiPublishingIndex extends Component
     {
         abort_unless($this->aiPublishingEnabled(), 404);
 
+        if (! in_array($this->status, ['all', 'queued', 'processing', 'paused', 'completed', 'failed'], true)) {
+            $this->status = 'all';
+        }
+
+        $this->search = mb_substr($this->search, 0, 255);
+
         $filteredQuery = $this->workspaceRunsQuery()
             ->when($this->status !== 'all', fn ($query) => $query->where('status', $this->status))
-            ->when($this->search !== '', fn ($query) => $query->where('name', 'like', '%'.trim($this->search).'%'))
+            ->when(trim($this->search) !== '', fn ($query) => $query->where('name', 'like', '%'.trim($this->search).'%'))
             ->latest('id');
 
         $runs = (clone $filteredQuery)->paginate(9);

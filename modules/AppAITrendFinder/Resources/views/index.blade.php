@@ -122,8 +122,8 @@
             </div>
 
             <div class="mt-4 grid gap-4 md:grid-cols-2">
-                <x-ai.language-field name="language" wire:model.live="language" :value="$language" />
-                <x-ai.tone-field name="tone" wire:model.live="tone" :value="$tone" :options="$toneOptions" />
+                <x-ai.language-field name="language" wire:model.live="language" :value="$language" :error="$errors->first('language')" />
+                <x-ai.tone-field name="tone" wire:model.live="tone" :value="$tone" :options="$toneOptions" :error="$errors->first('tone')" />
             </div>
 
             <div class="mt-4">
@@ -139,9 +139,9 @@
                     <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Target platforms') }}</p>
                     <span class="text-xs" style="color: var(--theme-muted-text-color);"><span x-text="selectedPlatforms.length"></span> {{ __('selected') }}</span>
                 </div>
-                @error('platforms')
-                    <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>
-                @enderror
+                @if ($errors->first('platforms') || $errors->first('platforms.*'))
+                    <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('platforms') ?: $errors->first('platforms.*') }}</p>
+                @endif
                 @php
                     $selectedPlatformValues = collect($platforms)->map(fn ($value) => (string) $value)->all();
                     $platformBrandTones = [

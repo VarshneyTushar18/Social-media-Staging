@@ -6,6 +6,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Schema;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
 use Modules\AppWebsiteBuilder\Support\WebsiteLandingAssets;
+use Modules\AppWebsiteBuilder\Support\WebsitePageSeo;
 use Modules\AppWebsiteBuilder\Support\WebsitePublishedSeo;
 use Modules\AppWebsiteBuilder\Support\WebsiteSubdomain;
 

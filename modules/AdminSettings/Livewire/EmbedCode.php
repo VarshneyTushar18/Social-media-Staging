@@ -40,10 +40,12 @@ class EmbedCode extends Component
     {
         $validated = $this->validate([
             'embed_code_status' => ['required', 'in:0,1'],
-            'embed_code_guest_head' => ['nullable', 'string'],
-            'embed_code_guest_body_end' => ['nullable', 'string'],
-            'embed_code_app_head' => ['nullable', 'string'],
-            'embed_code_app_body_end' => ['nullable', 'string'],
+            'embed_code_guest_head' => ['nullable', 'string', 'max:20000'],
+            'embed_code_guest_body_end' => ['nullable', 'string', 'max:20000'],
+            'embed_code_app_head' => ['nullable', 'string', 'max:20000'],
+            'embed_code_app_body_end' => ['nullable', 'string', 'max:20000'],
+        ], [
+            '*.max' => __('The embed code may not be greater than :max characters.'),
         ]);
 
         foreach ($validated as $key => $value) {

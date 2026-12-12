@@ -4,6 +4,7 @@ namespace Modules\AppChannels\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -32,6 +33,7 @@ class PortalDashboard extends Component
      */
     public array $selectedAccountIds = [];
 
+    #[Locked]
     public string $selectedCapability = '';
 
     /**
@@ -39,6 +41,7 @@ class PortalDashboard extends Component
      */
     public array $accountForm = [];
 
+    #[Locked]
     public ?int $editingAccountId = null;
 
     public bool $showAccountForm = false;
@@ -98,6 +101,7 @@ class PortalDashboard extends Component
 
     public function updatedSearch(): void
     {
+        $this->search = mb_substr($this->search, 0, 100);
         $this->syncSelectedAccounts();
     }
 
@@ -109,6 +113,7 @@ class PortalDashboard extends Component
     public function switchProvider(string $provider): void
     {
         $this->activeProvider = $provider;
+        $this->syncActiveProvider();
     }
 
     public function clearFilters(): void
@@ -336,7 +341,11 @@ class PortalDashboard extends Component
             return;
         }
 
-        $validated = $this->validate($this->accountValidationRules(), [], $this->accountAttributeNames());
+        $this->accountForm = collect($this->accountForm)
+            ->map(fn ($value) => is_string($value) ? trim($value) : $value)
+            ->all();
+
+        $validated = $this->validate($this->accountValidationRules(), $this->accountValidationMessages(), $this->accountAttributeNames());
         $providerKey = (string) $capability['provider_key'];
 
         $payload = [
@@ -671,17 +680,47 @@ class PortalDashboard extends Component
             'accountForm.external_id' => ['nullable', 'string', 'max:255'],
             'accountForm.category' => ['nullable', 'string', Rule::in($capability['categories'] ?? [])],
             'accountForm.account_type' => ['required', 'string', Rule::in($capability['account_types'] ?? [])],
-            'accountForm.profile_url' => ['nullable', 'url', 'max:500'],
-            'accountForm.avatar_url' => ['nullable', 'url', 'max:500'],
-            'accountForm.reconnect_url' => ['nullable', 'url', 'max:500'],
+            'accountForm.profile_url' => ['nullable', 'string', 'url:http,https', 'max:500'],
+            'accountForm.avatar_url' => ['nullable', 'string', 'url:http,https', 'max:500'],
+            'accountForm.reconnect_url' => ['nullable', 'string', 'url:http,https', 'max:500'],
             'accountForm.access_token' => ['nullable', 'string', 'max:5000'],
             'accountForm.refresh_token' => ['nullable', 'string', 'max:5000'],
             'accountForm.scopes' => ['nullable', 'string', 'max:2000'],
-            'accountForm.auth_data_json' => ['nullable', 'json'],
-            'accountForm.metadata_json' => ['nullable', 'json'],
+            'accountForm.auth_data_json' => ['nullable', 'string', 'max:20000', 'json', $this->jsonObjectRule()],
+            'accountForm.metadata_json' => ['nullable', 'string', 'max:20000', 'json', $this->jsonObjectRule()],
             'accountForm.notes' => ['nullable', 'string', 'max:4000'],
             'accountForm.is_active' => ['required', 'in:0,1'],
         ];
+    }
+
+    protected function accountValidationMessages(): array
+    {
+        return [
+            'accountForm.display_name.required' => __('Enter a display name.'),
+            'accountForm.display_name.max' => __('Display name must be 255 characters or fewer.'),
+            'accountForm.category.in' => __('Choose a valid category.'),
+            'accountForm.account_type.required' => __('Choose a connection type.'),
+            'accountForm.account_type.in' => __('Choose a valid connection type.'),
+            'accountForm.profile_url.url' => __('Enter a valid URL starting with http:// or https://.'),
+            'accountForm.avatar_url.url' => __('Enter a valid URL starting with http:// or https://.'),
+            'accountForm.reconnect_url.url' => __('Enter a valid URL starting with http:// or https://.'),
+            'accountForm.auth_data_json.json' => __('Enter valid JSON.'),
+            'accountForm.metadata_json.json' => __('Enter valid JSON.'),
+            'accountForm.is_active.in' => __('Choose a valid status.'),
+        ];
+    }
+
+    protected function jsonObjectRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if (! is_string($value) || trim($value) === '') {
+                return;
+            }
+
+            if (! is_array(json_decode($value, true))) {
+                $fail(__('Enter a JSON object or array.'));
+            }
+        };
     }
 
     protected function accountAttributeNames(): array

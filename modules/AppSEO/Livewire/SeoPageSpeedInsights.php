@@ -11,6 +11,7 @@ use Modules\AppSEO\Models\SeoPagespeedRun;
 use Modules\AppSEO\Support\SeoPagespeedHistory;
 use Modules\AppWebsiteBuilder\Support\GooglePageSpeedClient;
 use Modules\AppWebsiteBuilder\Support\WebsiteExternalPageSnapshot;
+use Modules\AppWebsiteBuilder\Support\WebsiteUrlInput;
 use RuntimeException;
 use Throwable;
 
@@ -52,9 +53,17 @@ class SeoPageSpeedInsights extends Component
         }
     }
 
+    public function updatedStrategy(mixed $value): void
+    {
+        if (! in_array($value, ['mobile', 'desktop'], true)) {
+            $this->strategy = 'mobile';
+        }
+    }
+
     public function loadRun(int $runId): void
     {
         $this->guardAgent();
+        abort_if($runId < 1, 404);
         $this->restoreRun($runId, scroll: true);
     }
 
@@ -85,9 +94,10 @@ class SeoPageSpeedInsights extends Component
         $this->reports = null;
         $this->usedCachedRun = false;
 
+        $this->auditUrl = WebsiteUrlInput::normalize($this->auditUrl);
         $this->validate([
-            'auditUrl' => ['required', 'string', 'max:2048'],
-        ]);
+            'auditUrl' => WebsiteUrlInput::rules(),
+        ], WebsiteUrlInput::messages('auditUrl'));
 
         if (! $client->isConfigured()) {
             $this->addError('auditUrl', __('PageSpeed API key is not configured. Ask your admin to add it under AI Settings → SEO integrations.'));

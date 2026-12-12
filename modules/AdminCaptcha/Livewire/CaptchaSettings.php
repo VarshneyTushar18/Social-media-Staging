@@ -3,6 +3,7 @@
 namespace Modules\AdminCaptcha\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AdminSettings\Support\OptionStore;
@@ -36,14 +37,26 @@ class CaptchaSettings extends Component
 
     public function save(): void
     {
+        foreach (array_keys($this->stateKeys()) as $key) {
+            $this->{$key} = trim($this->{$key});
+        }
+
+        $recaptchaActive = $this->captcha_type === 'recaptcha' && $this->auth_google_recaptcha_status === '1';
+        $turnstileActive = $this->captcha_type === 'turnstile' && $this->auth_cloudflare_turnstile_status === '1';
+
         $validated = $this->validate([
             'captcha_type' => ['required', 'in:disable,recaptcha,turnstile'],
             'auth_google_recaptcha_status' => ['required', 'in:0,1'],
-            'auth_google_recaptcha_site_key' => ['nullable', 'string', 'max:255'],
-            'auth_google_recaptcha_secret_key' => ['nullable', 'string', 'max:255'],
+            'auth_google_recaptcha_site_key' => [Rule::requiredIf($recaptchaActive), 'nullable', 'string', 'max:255', 'not_regex:/\s/'],
+            'auth_google_recaptcha_secret_key' => [Rule::requiredIf($recaptchaActive), 'nullable', 'string', 'max:255', 'not_regex:/\s/'],
             'auth_cloudflare_turnstile_status' => ['required', 'in:0,1'],
-            'auth_cloudflare_turnstile_site_key' => ['nullable', 'string', 'max:255'],
-            'auth_cloudflare_turnstile_secret_key' => ['nullable', 'string', 'max:255'],
+            'auth_cloudflare_turnstile_site_key' => [Rule::requiredIf($turnstileActive), 'nullable', 'string', 'max:255', 'not_regex:/\s/'],
+            'auth_cloudflare_turnstile_secret_key' => [Rule::requiredIf($turnstileActive), 'nullable', 'string', 'max:255', 'not_regex:/\s/'],
+        ], [
+            '*.required' => __('This key is required while this captcha provider is active.'),
+            '*.not_regex' => __('This value may not contain spaces.'),
+            'captcha_type.required' => __('Select a captcha type.'),
+            'captcha_type.in' => __('Select a valid captcha type.'),
         ]);
 
         foreach ($validated as $key => $value) {

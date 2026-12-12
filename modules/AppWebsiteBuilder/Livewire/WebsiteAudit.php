@@ -15,6 +15,7 @@ use Modules\AppWebsiteBuilder\Support\WebsiteAuditRunner;
 use Modules\AppWebsiteBuilder\Support\WebsiteAuditService;
 use Modules\AppWebsiteBuilder\Support\WebsiteOverviewMetrics;
 use Modules\AppWebsiteBuilder\Support\WebsitePublishConfig;
+use Modules\AppWebsiteBuilder\Support\WebsiteUrlInput;
 use RuntimeException;
 use Throwable;
 
@@ -158,6 +159,7 @@ class WebsiteAudit extends Component
 
     public function runWebsiteAudit(WebsiteAuditRunner $runner): void
     {
+        $this->guardWebsiteAgent();
         $user = auth()->user();
         abort_unless($user, 403);
 
@@ -166,9 +168,10 @@ class WebsiteAudit extends Component
         $this->auditReportGeneratedAt = null;
         $this->resetErrorBag();
 
+        $this->auditUrl = WebsiteUrlInput::normalize($this->auditUrl);
         $this->validate([
-            'auditUrl' => ['required', 'string', 'max:2048'],
-        ]);
+            'auditUrl' => WebsiteUrlInput::rules(),
+        ], WebsiteUrlInput::messages('auditUrl'));
 
         try {
             if (function_exists('set_time_limit')) {

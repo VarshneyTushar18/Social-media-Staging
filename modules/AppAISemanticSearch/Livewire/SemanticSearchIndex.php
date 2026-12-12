@@ -21,8 +21,14 @@ class SemanticSearchIndex extends Component
     {
         abort_unless($this->aiStudioFeatureEnabled('ai_studio_semantic_search'), 404);
 
+        $this->searchQuery = preg_replace('/\s+/u', ' ', trim($this->searchQuery)) ?? '';
+
         $validated = $this->validate([
-            'searchQuery' => ['required', 'string', 'max:255'],
+            'searchQuery' => ['required', 'string', 'min:2', 'max:255'],
+        ], [
+            'searchQuery.required' => __('Enter what you want to search for.'),
+            'searchQuery.min' => __('Search must be at least 2 characters.'),
+            'searchQuery.max' => __('Search must be 255 characters or fewer.'),
         ]);
 
         try {

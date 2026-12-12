@@ -100,9 +100,17 @@ class TeamIndex extends Component
             return;
         }
 
+        $this->editForm['name'] = trim((string) ($this->editForm['name'] ?? ''));
+        $this->editForm['description'] = trim((string) ($this->editForm['description'] ?? ''));
+
         $validated = $this->validate([
-            'editForm.name' => ['required', 'string', 'max:255'],
-            'editForm.description' => ['nullable', 'string'],
+            'editForm.name' => ['required', 'string', 'min:2', 'max:255', 'regex:/\p{L}/u'],
+            'editForm.description' => ['nullable', 'string', 'max:5000'],
+        ], [
+            'editForm.name.regex' => __('The team name must contain at least one letter.'),
+        ], [
+            'editForm.name' => __('Team name'),
+            'editForm.description' => __('Description'),
         ]);
 
         $team->update([

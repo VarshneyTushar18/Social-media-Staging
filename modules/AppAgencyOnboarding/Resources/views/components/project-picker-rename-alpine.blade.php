@@ -22,9 +22,29 @@ applyRename(detail) {
     this.name = detail.name;
     this.initialLetter = detail.initial_letter;
 },
+validateName() {
+    const value = (this.name ?? '').trim().replace(/\s+/g, ' ');
+    this.name = value;
+    if (value.length < 2) {
+        return @js(__('Project name must be at least 2 characters.'));
+    }
+    if (value.length > 100) {
+        return @js(__('Project name must be 100 characters or fewer.'));
+    }
+    if (! /\p{L}/u.test(value)) {
+        return @js(__('Project name must include letters, not only numbers or symbols.'));
+    }
+    return '';
+},
 async submitRename(event) {
     event.preventDefault();
     if (this.saving) {
+        return;
+    }
+    const nameError = this.validateName();
+    if (nameError !== '') {
+        window.alert(nameError);
+        this.$refs.nameInput?.focus();
         return;
     }
     this.saving = true;

@@ -2,6 +2,7 @@
 
 namespace Modules\AdminUser\Livewire;
 
+use App\Support\NamedEntityInput;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
 use Livewire\Component;
@@ -35,9 +36,17 @@ class TeamForm extends Component
             return;
         }
 
+        $this->form['name'] = NamedEntityInput::normalize((string) ($this->form['name'] ?? ''));
+        $this->form['description'] = trim((string) ($this->form['description'] ?? ''));
+
         $validated = $this->validate([
-            'form.name' => ['required', 'string', 'max:255'],
-            'form.description' => ['nullable', 'string'],
+            'form.name' => NamedEntityInput::rules(2, 100),
+            'form.description' => ['nullable', 'string', 'max:2000'],
+        ], array_merge(NamedEntityInput::messages('form.name', __('Team name'), 2, 100), [
+            'form.description.max' => __('Description must be 2000 characters or fewer.'),
+        ]), [
+            'form.name' => __('Team name'),
+            'form.description' => __('Description'),
         ]);
 
         $team->update([

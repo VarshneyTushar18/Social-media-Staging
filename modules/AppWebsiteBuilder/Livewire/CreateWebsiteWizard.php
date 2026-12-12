@@ -4,6 +4,7 @@ namespace Modules\AppWebsiteBuilder\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -31,6 +32,14 @@ class CreateWebsiteWizard extends Component
     public const AI_STEP_DESCRIBE = 4;
 
     public const AI_STEP_PAGES = 5;
+
+    protected const SITE_NAME_RULES = ['required', 'string', 'min:2', 'max:24', 'regex:/[\p{L}\p{N}]/u'];
+
+    protected const USER_PROMPT_MAX = 4000;
+
+    protected const LOGO_PROMPT_MAX = 500;
+
+    protected const SITE_LOGO_URL_RULES = ['nullable', 'string', 'max:4096', 'not_regex:/^\s*(?:javascript|vbscript):/i'];
 
     #[Locked]
     public int $step = 1;
@@ -68,6 +77,7 @@ class CreateWebsiteWizard extends Component
      *
      * @var list<string>
      */
+    #[Locked]
     public array $wizardVisiblePageKeys = [];
 
     /**
@@ -75,8 +85,10 @@ class CreateWebsiteWizard extends Component
      *
      * @var array<string, mixed>
      */
+    #[Locked]
     public array $wizardStructurePlan = [];
 
+    #[Locked]
     public string $structureDetectInputHash = '';
 
     public bool $isDetectingStructure = false;
@@ -101,9 +113,11 @@ class CreateWebsiteWizard extends Component
 
     public ?string $creatingTemplateId = null;
 
+    #[Locked]
     public ?string $previewTemplateId = null;
 
     /** @var array<string, mixed> */
+    #[Locked]
     public array $previewTemplateContent = [];
 
     public string $previewTemplateName = '';
@@ -209,9 +223,10 @@ class CreateWebsiteWizard extends Component
 
         abort_unless($this->step === self::AI_STEP_SITE_NAME, 403);
 
+        $this->wizardSiteName = preg_replace('/\s+/', ' ', trim($this->wizardSiteName)) ?? '';
         $this->validate([
-            'wizardSiteName' => ['required', 'string', 'min:2', 'max:24'],
-        ]);
+            'wizardSiteName' => self::SITE_NAME_RULES,
+        ], $this->siteNameMessages());
 
         $this->wizardSiteName = WebsiteLandingHeaderCopy::shortSiteName(trim($this->wizardSiteName));
         $this->step = self::AI_STEP_LOGO;
@@ -237,6 +252,12 @@ class CreateWebsiteWizard extends Component
 
         if ($seed === '' && $siteName === '') {
             $this->addError('suggestLogoPrompt', __('Enter a short logo idea, or go back and set your site name.'));
+
+            return;
+        }
+
+        if (mb_strlen($seed) > self::LOGO_PROMPT_MAX) {
+            $this->addError('suggestLogoPrompt', __('Logo prompt must be :max characters or fewer.', ['max' => self::LOGO_PROMPT_MAX]));
 
             return;
         }
@@ -279,8 +300,13 @@ class CreateWebsiteWizard extends Component
     {
         abort_unless($this->buildPath === 'ai' && $this->step >= self::AI_STEP_LOGO, 403);
 
+        $this->logoPrompt = trim($this->logoPrompt);
         $this->validate([
-            'logoPrompt' => ['required', 'string', 'min:4', 'max:500'],
+            'logoPrompt' => ['required', 'string', 'min:4', 'max:'.self::LOGO_PROMPT_MAX],
+        ], [
+            'logoPrompt.required' => __('Describe the logo you want to generate.'),
+            'logoPrompt.min' => __('Logo prompt must be at least 4 characters.'),
+            'logoPrompt.max' => __('Logo prompt must be :max characters or fewer.', ['max' => self::LOGO_PROMPT_MAX]),
         ]);
 
         if (! WebsitePromptImagePipeline::isAdminAiImagesEnabled()) {
@@ -356,9 +382,10 @@ class CreateWebsiteWizard extends Component
 
         abort_unless($this->step === self::AI_STEP_DESCRIBE, 403);
 
+        $this->userPrompt = trim($this->userPrompt);
         $this->validate([
-            'userPrompt' => ['required', 'string', 'min:20', 'max:4000'],
-        ]);
+            'userPrompt' => ['required', 'string', 'min:20', 'max:'.self::USER_PROMPT_MAX],
+        ], $this->userPromptMessages());
 
         $prompt = trim($this->userPrompt);
         $siteName = trim($this->wizardSiteName);
@@ -495,6 +522,10 @@ class CreateWebsiteWizard extends Component
     {
         $this->guardStructureEditing();
 
+        if (! $this->structureTextIsValid($name, 80, true)) {
+            return;
+        }
+
         try {
             $this->wizardStructurePlan = WebsiteStructurePlanMutator::updatePageField($this->wizardStructurePlan, $slug, 'name', $name);
             $this->invalidateStructureConfirmation();
@@ -506,6 +537,10 @@ class CreateWebsiteWizard extends Component
     public function updateStructurePageDescription(string $slug, string $description): void
     {
         $this->guardStructureEditing();
+
+        if (! $this->structureTextIsValid($description, 500)) {
+            return;
+        }
 
         try {
             $this->wizardStructurePlan = WebsiteStructurePlanMutator::updatePageField($this->wizardStructurePlan, $slug, 'description', $description);
@@ -584,6 +619,10 @@ class CreateWebsiteWizard extends Component
     {
         $this->guardStructureEditing();
 
+        if (! $this->structureTextIsValid($name, 120, true)) {
+            return;
+        }
+
         try {
             $this->wizardStructurePlan = WebsiteStructurePlanMutator::updateSectionField(
                 $this->wizardStructurePlan,
@@ -602,6 +641,10 @@ class CreateWebsiteWizard extends Component
     {
         $this->guardStructureEditing();
 
+        if (! $this->structureTextIsValid($description, 500)) {
+            return;
+        }
+
         try {
             $this->wizardStructurePlan = WebsiteStructurePlanMutator::updateSectionField(
                 $this->wizardStructurePlan,
@@ -614,6 +657,50 @@ class CreateWebsiteWizard extends Component
         } catch (Throwable $exception) {
             $this->addError('structureEdit', $exception->getMessage());
         }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function siteNameMessages(): array
+    {
+        return [
+            'wizardSiteName.required' => __('Enter a site name.'),
+            'wizardSiteName.min' => __('Site name must be at least 2 characters.'),
+            'wizardSiteName.max' => __('Site name must be 24 characters or fewer.'),
+            'wizardSiteName.regex' => __('Site name must include letters or numbers.'),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function userPromptMessages(): array
+    {
+        return [
+            'userPrompt.required' => __('Describe your website.'),
+            'userPrompt.min' => __('Your prompt must be at least 20 characters.'),
+            'userPrompt.max' => __('Your prompt must be :max characters or fewer.', ['max' => self::USER_PROMPT_MAX]),
+        ];
+    }
+
+    protected function structureTextIsValid(string $value, int $max, bool $required = false): bool
+    {
+        $value = trim($value);
+
+        if ($required && $value === '') {
+            $this->addError('structureEdit', __('Name cannot be empty.'));
+
+            return false;
+        }
+
+        if (mb_strlen($value) > $max) {
+            $this->addError('structureEdit', __('Keep this under :max characters.', ['max' => $max]));
+
+            return false;
+        }
+
+        return true;
     }
 
     protected function guardStructureEditing(): void
@@ -640,8 +727,13 @@ class CreateWebsiteWizard extends Component
     {
         abort_unless($this->buildPath === 'template', 403);
 
+        $this->siteType = preg_replace('/\s+/', ' ', trim($this->siteType)) ?? '';
         $this->validate([
             'siteType' => ['required', 'string', 'min:2', 'max:120'],
+        ], [
+            'siteType.required' => __('Enter a website type.'),
+            'siteType.min' => __('Website type must be at least 2 characters.'),
+            'siteType.max' => __('Website type must be 120 characters or fewer.'),
         ]);
 
         if (! WebsiteTemplates::supportsTemplateCatalog(trim($this->siteType))) {
@@ -658,6 +750,7 @@ class CreateWebsiteWizard extends Component
     public function selectSiteTypeExample(string $example): void
     {
         abort_unless($this->buildPath === 'template', 403);
+        abort_if(mb_strlen(trim($example)) > 120, 422);
 
         $this->siteType = trim($example);
         $this->resetErrorBag('siteType');
@@ -673,6 +766,13 @@ class CreateWebsiteWizard extends Component
     public function updatedSiteType(): void
     {
         $this->resetErrorBag('siteType');
+
+        if (mb_strlen(trim($this->siteType)) > 120) {
+            $this->addError('siteType', __('Website type must be 120 characters or fewer.'));
+
+            return;
+        }
+
         $this->syncTemplateWizardStep();
     }
 
@@ -745,6 +845,12 @@ class CreateWebsiteWizard extends Component
             return;
         }
 
+        if (mb_strlen($seed) > self::USER_PROMPT_MAX) {
+            $this->addError('suggestPrompt', __('Your prompt must be :max characters or fewer.', ['max' => self::USER_PROMPT_MAX]));
+
+            return;
+        }
+
         abort_unless($user, 403);
 
         if (function_exists('credit_service')) {
@@ -782,12 +888,31 @@ class CreateWebsiteWizard extends Component
     {
         abort_unless($this->buildPath === 'ai' && $this->step === self::AI_STEP_PAGES, 403);
 
-        $this->validate([
-            'wizardSiteName' => ['required', 'string', 'min:2', 'max:24'],
-            'userPrompt' => ['required', 'string', 'min:20', 'max:4000'],
-            'siteLogoUrl' => ['nullable', 'string', 'max:4096'],
-            'selectedPages' => ['array'],
-        ]);
+        $this->wizardSiteName = preg_replace('/\s+/', ' ', trim($this->wizardSiteName)) ?? '';
+        $this->userPrompt = trim($this->userPrompt);
+        $this->siteLogoUrl = trim($this->siteLogoUrl);
+        $this->logoPrompt = trim($this->logoPrompt);
+        $this->resetErrorBag('generate');
+
+        try {
+            $this->validate([
+                'wizardSiteName' => self::SITE_NAME_RULES,
+                'userPrompt' => ['required', 'string', 'min:20', 'max:'.self::USER_PROMPT_MAX],
+                'siteLogoUrl' => self::SITE_LOGO_URL_RULES,
+                'logoPrompt' => ['nullable', 'string', 'max:'.self::LOGO_PROMPT_MAX],
+                'selectedPages' => ['array', 'max:50'],
+                'selectedPages.*' => ['string', 'max:80'],
+            ], array_merge($this->siteNameMessages(), $this->userPromptMessages(), [
+                'siteLogoUrl.max' => __('Logo address is too long. Upload the logo again.'),
+                'siteLogoUrl.not_regex' => __('Choose a valid logo image.'),
+                'logoPrompt.max' => __('Logo prompt must be :max characters or fewer.', ['max' => self::LOGO_PROMPT_MAX]),
+            ]));
+        } catch (ValidationException $exception) {
+            $this->resetErrorBag();
+            $this->addError('generate', (string) collect($exception->errors())->flatten()->first());
+
+            return;
+        }
 
         $prompt = trim($this->userPrompt);
         $type = WebsiteTemplates::inferPromptSiteProfile($prompt)['label'];

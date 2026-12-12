@@ -37,7 +37,7 @@
         </p>
         <div class="grid gap-4 md:grid-cols-2">
             <x-ui.input wire:model="url" :label="__('Page URL')" placeholder="https://example.com" autocomplete="off" :error="$errors->first('url')" wire:loading.attr="disabled" wire:target="addSite" />
-            <x-ui.input wire:model="label" :label="__('Label')" placeholder="{{ __('Homepage') }}" autocomplete="off" wire:loading.attr="disabled" wire:target="addSite" />
+            <x-ui.input wire:model="label" :label="__('Label')" placeholder="{{ __('Homepage') }}" autocomplete="off" maxlength="120" :error="$errors->first('label')" wire:loading.attr="disabled" wire:target="addSite" />
         </div>
         <x-ui.button type="button" wire:click="addSite" wire:loading.attr="disabled" wire:target="addSite">
             <span wire:loading.remove wire:target="addSite">{{ __('Add site') }}</span>

@@ -32,10 +32,18 @@ class PaymentManualConfigSettings extends Component
 
     public function save(): void
     {
+        $this->payment_manual_prefix = trim($this->payment_manual_prefix);
+        $this->payment_manual_info = trim($this->payment_manual_info);
+
         $validated = $this->validate([
             'payment_manual_status' => ['required', 'in:0,1'],
-            'payment_manual_prefix' => ['required', 'string', 'max:50'],
-            'payment_manual_info' => ['required', 'string', 'max:10000'],
+            'payment_manual_prefix' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9_\-#\/.]+$/'],
+            'payment_manual_info' => ['required', 'string', 'min:2', 'max:10000'],
+        ], [
+            'payment_manual_prefix.regex' => __('The prefix may only contain letters, numbers, dashes, underscores, dots, slashes, and #.'),
+        ], [
+            'payment_manual_prefix' => __('Payment prefix'),
+            'payment_manual_info' => __('Payment info'),
         ]);
 
         foreach ($validated as $key => $value) {

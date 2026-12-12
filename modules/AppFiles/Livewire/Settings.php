@@ -136,10 +136,24 @@ class Settings extends Component
 
     public function save(): void
     {
+        foreach (array_keys($this->defaults()) as $key) {
+            $this->{$key} = trim((string) $this->{$key});
+        }
+
+        $endpointRules = ['nullable', 'string', 'max:255', 'url:http,https'];
+        $regionRules = ['nullable', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'];
+        $bucketRules = ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9._:-]+$/'];
+
         $validated = $this->validate([
             'appfiles_disk' => ['required', 'in:public,amazon,wasabi,contabo'],
             'appfiles_default_max_upload_mb' => ['required', 'integer', 'min:1', 'max:1024'],
-            'appfiles_allowed_extensions' => ['required', 'string', 'max:2000'],
+            'appfiles_allowed_extensions' => [
+                'required',
+                'string',
+                'max:2000',
+                'regex:/^[A-Za-z0-9]+(?:[\s,]+[A-Za-z0-9]+)*[\s,]*$/',
+                'not_regex:/(?:^|[\s,])(?:php\d*|phtml|phar|pht|phps|cgi|htaccess|htpasswd)(?=$|[\s,])/i',
+            ],
             'appfiles_upload_from_url' => ['required', 'in:0,1'],
             'appfiles_google_drive' => ['required', 'in:0,1'],
             'appfiles_google_drive_client_id' => ['nullable', 'string', 'max:255'],
@@ -166,25 +180,34 @@ class Settings extends Component
             'file_pixabay_api_key' => ['nullable', 'string', 'max:255'],
             'appfiles_amazon_access_key_id' => ['nullable', 'string', 'max:255'],
             'appfiles_amazon_secret_access_key' => ['nullable', 'string', 'max:255'],
-            'appfiles_amazon_default_region' => ['nullable', 'string', 'max:100'],
-            'appfiles_amazon_bucket' => ['nullable', 'string', 'max:255'],
-            'appfiles_amazon_endpoint' => ['nullable', 'string', 'max:255'],
-            'appfiles_amazon_url' => ['nullable', 'string', 'max:255'],
+            'appfiles_amazon_default_region' => $regionRules,
+            'appfiles_amazon_bucket' => $bucketRules,
+            'appfiles_amazon_endpoint' => $endpointRules,
+            'appfiles_amazon_url' => $endpointRules,
             'appfiles_amazon_use_path_style_endpoint' => ['required', 'in:0,1'],
             'appfiles_wasabi_access_key_id' => ['nullable', 'string', 'max:255'],
             'appfiles_wasabi_secret_access_key' => ['nullable', 'string', 'max:255'],
-            'appfiles_wasabi_default_region' => ['nullable', 'string', 'max:100'],
-            'appfiles_wasabi_bucket' => ['nullable', 'string', 'max:255'],
-            'appfiles_wasabi_endpoint' => ['nullable', 'string', 'max:255'],
-            'appfiles_wasabi_url' => ['nullable', 'string', 'max:255'],
+            'appfiles_wasabi_default_region' => $regionRules,
+            'appfiles_wasabi_bucket' => $bucketRules,
+            'appfiles_wasabi_endpoint' => $endpointRules,
+            'appfiles_wasabi_url' => $endpointRules,
             'appfiles_wasabi_use_path_style_endpoint' => ['required', 'in:0,1'],
             'appfiles_contabo_access_key_id' => ['nullable', 'string', 'max:255'],
             'appfiles_contabo_secret_access_key' => ['nullable', 'string', 'max:255'],
-            'appfiles_contabo_default_region' => ['nullable', 'string', 'max:100'],
-            'appfiles_contabo_bucket' => ['nullable', 'string', 'max:255'],
-            'appfiles_contabo_endpoint' => ['nullable', 'string', 'max:255'],
-            'appfiles_contabo_url' => ['nullable', 'string', 'max:255'],
+            'appfiles_contabo_default_region' => $regionRules,
+            'appfiles_contabo_bucket' => $bucketRules,
+            'appfiles_contabo_endpoint' => $endpointRules,
+            'appfiles_contabo_url' => $endpointRules,
             'appfiles_contabo_use_path_style_endpoint' => ['required', 'in:0,1'],
+        ], [
+            'appfiles_allowed_extensions.regex' => __('List file extensions separated by commas, without dots (e.g. jpg, png, pdf).'),
+            'appfiles_allowed_extensions.not_regex' => __('Server-executable extensions such as php or phar cannot be allowed.'),
+            'appfiles_disk.in' => __('Please choose a supported storage disk.'),
+            '*_endpoint.url' => __('The endpoint must be a full http or https URL.'),
+            '*_url.url' => __('The public URL must be a full http or https URL.'),
+            '*_default_region.regex' => __('The region may only contain letters, numbers, dashes, and underscores.'),
+            '*_bucket.regex' => __('The bucket name contains invalid characters.'),
+            '*.in' => __('Please choose a valid option.'),
         ]);
 
         $previousClientId = trim((string) $this->options->get('appfiles_google_drive_client_id', ''));

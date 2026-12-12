@@ -15,12 +15,16 @@ class PromptHistoryController extends Controller
     {
         [$user, $team, $planOwner] = $this->context();
 
+        $module = is_string($request->query('module')) ? trim((string) $request->query('module')) : '';
+        $module = preg_match('/^[a-z0-9_]{1,50}$/', $module) === 1 ? $module : '';
+        $search = is_string($request->query('q')) ? mb_substr(trim((string) $request->query('q')), 0, 255) : '';
+
         $query = AIPromptHistory::query()
             ->ownedBy(TeamWorkspaceAccess::workspaceOwnerUserId($user))
             ->requestedBy((int) $user->id)
-            ->when($request->string('module')->toString() !== '', fn ($builder) => $builder->where('module', $request->string('module')->toString()))
-            ->when($request->string('q')->toString() !== '', function ($builder) use ($request) {
-                $term = $request->string('q')->toString();
+            ->when($module !== '', fn ($builder) => $builder->where('module', $module))
+            ->when($search !== '', function ($builder) use ($search) {
+                $term = addcslashes($search, '%_\\');
                 $builder->where(function ($inner) use ($term) {
                     $inner->where('title', 'like', "%{$term}%")
                         ->orWhere('prompt', 'like', "%{$term}%");
@@ -46,8 +50,15 @@ class PromptHistoryController extends Controller
     {
         $history = $this->historyQuery()->whereKey($historyId)->firstOrFail();
 
+        $request->merge([
+            'title' => preg_replace('/\s+/u', ' ', trim((string) $request->input('title', ''))),
+        ]);
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:120'],
+        ], [
+            'title.required' => __('Enter a title for this prompt history.'),
+            'title.max' => __('Title must be 120 characters or fewer.'),
         ]);
 
         $history->update([

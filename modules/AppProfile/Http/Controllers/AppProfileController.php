@@ -37,8 +37,16 @@ class AppProfileController extends Controller
         $user = $request->user();
         $policies = $this->profilePolicies();
 
+        $request->merge(array_filter([
+            'name' => is_string($request->input('name'))
+                ? preg_replace('/\s+/u', ' ', trim($request->input('name')))
+                : null,
+            'username' => is_string($request->input('username')) ? trim($request->input('username')) : null,
+            'email' => is_string($request->input('email')) ? trim($request->input('email')) : null,
+        ], fn ($value): bool => $value !== null));
+
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'min:2', 'max:255', 'regex:/\p{L}/u'],
             'username' => $policies['can_change_username']
                 ? [
                     'required',
@@ -53,15 +61,34 @@ class AppProfileController extends Controller
                 ? [
                     'required',
                     'string',
-                    'email',
+                    'email:rfc',
                     'max:255',
                     Rule::unique('users', 'email')->ignore($user->id),
                 ]
                 : ['nullable'],
-            'locale' => ['nullable', 'string', 'max:10'],
-            'timezone' => ['nullable', 'timezone:all', Rule::in(timezone_options())],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'locale' => ['nullable', 'string', 'max:10', Rule::in($this->allowedLocales($user))],
+            'timezone' => ['nullable', 'string', 'timezone:all', Rule::in(timezone_options())],
+            'avatar' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ], [
+            'name.required' => __('Enter your display name.'),
+            'name.min' => __('Display name must be at least 2 characters.'),
+            'name.max' => __('Display name must be 255 characters or fewer.'),
+            'name.regex' => __('Display name must include letters, not only numbers or symbols.'),
+            'username.alpha_dash' => __('Username may only contain letters, numbers, dashes, and underscores.'),
+            'email.email' => __('Enter a valid email address.'),
+            'locale.in' => __('Choose a language from the list.'),
+            'timezone.in' => __('Choose a timezone from the list.'),
+            'timezone.timezone' => __('Choose a timezone from the list.'),
+            'avatar.image' => __('Profile photo must be a PNG, JPG, or WEBP image.'),
+            'avatar.mimes' => __('Profile photo must be a PNG, JPG, or WEBP image.'),
+            'avatar.max' => __('Profile photo must be 2 MB or smaller.'),
         ]);
+
+        if ($policies['can_change_email'] && strcasecmp((string) $user->email, (string) $validated['email']) === 0) {
+            $validated['email'] = $user->email;
+        } elseif ($policies['can_change_email']) {
+            $validated['email'] = strtolower((string) $validated['email']);
+        }
 
         if (! $policies['can_change_username']) {
             $validated['username'] = $user->username;
@@ -130,6 +157,21 @@ class AppProfileController extends Controller
         }
 
         return available_languages();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function allowedLocales(User $user): array
+    {
+        return collect($this->languages())
+            ->map(fn ($language): string => strtolower((string) data_get($language, 'code', '')))
+            ->push(strtolower($this->defaultLocale()))
+            ->push(strtolower((string) $user->locale))
+            ->filter(fn (string $code): bool => $code !== '')
+            ->unique()
+            ->values()
+            ->all();
     }
 
     protected function defaultLocale(): string

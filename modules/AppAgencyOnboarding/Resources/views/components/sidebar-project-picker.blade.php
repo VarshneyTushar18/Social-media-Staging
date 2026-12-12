@@ -122,7 +122,8 @@
                         x-ref="nameInput"
                         x-model="name"
                         required
-                        maxlength="255"
+                        maxlength="100"
+                        minlength="2"
                         class="min-w-0 flex-1 rounded-lg border-2 px-2.5 py-2 text-[13px] font-semibold outline-none"
                         style="border-color: var(--theme-accent); background-color: var(--theme-input-surface); color: var(--theme-input-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent) 22%, transparent);"
                     />

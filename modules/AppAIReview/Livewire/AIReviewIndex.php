@@ -3,6 +3,7 @@
 namespace Modules\AppAIReview\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AppAIStudio\Models\AIPromptHistory;
@@ -34,9 +35,23 @@ class AIReviewIndex extends Component
     {
         abort_unless($this->aiStudioFeatureEnabled('ai_studio_review'), 404);
 
+        $this->reviewDraft = trim($this->reviewDraft);
+        $this->language = trim($this->language);
+
+        $languageCodes = collect(world_languages())->pluck('code')->map(fn ($code) => (string) $code)->all();
+
         $validated = $this->validate([
-            'reviewDraft' => ['required', 'string', 'max:8000'],
-            'language' => ['required', 'string', 'max:12'],
+            'reviewDraft' => ['required', 'string', 'min:3', 'max:8000'],
+            'language' => ['required', 'string', 'max:12', Rule::in($languageCodes)],
+            'selectedPlatforms' => ['array', 'max:10'],
+            'selectedPlatforms.*' => ['string', 'distinct', Rule::in(['facebook', 'instagram', 'linkedin', 'x', 'tiktok', 'threads', 'youtube', 'pinterest'])],
+        ], [
+            'reviewDraft.required' => __('Paste the draft you want reviewed.'),
+            'reviewDraft.min' => __('Draft must be at least 3 characters.'),
+            'reviewDraft.max' => __('Draft must be 8000 characters or fewer.'),
+            'language.required' => __('Choose an output language.'),
+            'language.in' => __('Choose a language from the list.'),
+            'selectedPlatforms.*.in' => __('Choose a supported platform.'),
         ]);
 
         try {

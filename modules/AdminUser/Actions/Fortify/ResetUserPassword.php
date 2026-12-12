@@ -14,7 +14,7 @@ class ResetUserPassword implements ResetsUserPasswords
     public function reset(User $user, array $input): void
     {
         Validator::make($input, [
-            'password' => $this->passwordRules(),
+            'password' => [...$this->passwordRules(), 'max:255'],
         ])->validate();
 
         $user->forceFill([

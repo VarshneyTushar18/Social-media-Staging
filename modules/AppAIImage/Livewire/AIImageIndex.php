@@ -3,6 +3,7 @@
 namespace Modules\AppAIImage\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\Rule;
 use Throwable;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -35,8 +36,20 @@ class AIImageIndex extends Component
     {
         abort_unless($this->aiStudioFeatureEnabled('ai_studio_image'), 404);
 
+        $this->prompt = trim($this->prompt);
+
         $validated = $this->validate([
-            'prompt' => ['required', 'string', 'max:4000'],
+            'prompt' => ['required', 'string', 'min:3', 'max:4000'],
+            'style' => ['required', 'string', Rule::in(['product', 'lifestyle', 'editorial', 'minimal', 'cinematic', 'social_marketing'])],
+            'ratio' => ['required', 'string', Rule::in(['1:1', '4:5', '16:9', '9:16'])],
+        ], [
+            'prompt.required' => __('Describe the image you want to generate.'),
+            'prompt.min' => __('Image prompt must be at least 3 characters.'),
+            'prompt.max' => __('Image prompt must be 4000 characters or fewer.'),
+            'style.required' => __('Choose an image style.'),
+            'style.in' => __('Choose an image style from the list.'),
+            'ratio.required' => __('Choose an aspect ratio.'),
+            'ratio.in' => __('Choose an aspect ratio from the list.'),
         ]);
         $userPrompt = trim($validated['prompt']);
 

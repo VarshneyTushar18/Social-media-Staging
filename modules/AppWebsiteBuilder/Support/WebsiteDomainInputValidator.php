@@ -79,10 +79,7 @@ class WebsiteDomainInputValidator
             return false;
         }
 
-        return (bool) preg_match(
-            '/^(?!-)[a-z0-9-]{1,63}(?<!-)(\.[a-z0-9-]{1,63})*\.[a-z]{2,}$/',
-            $domain
-        );
+        return WebsiteUrlInput::isValidHost($domain);
     }
 
     public static function isForbiddenHostOrIp(string $target): bool

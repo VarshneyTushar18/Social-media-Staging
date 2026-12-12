@@ -161,6 +161,11 @@ class PublishingCalendar extends Component
             ->toDateString();
     }
 
+    public function updatedSearch(): void
+    {
+        $this->search = mb_substr($this->search, 0, 100);
+    }
+
     public function clearFilters(): void
     {
         $this->search = '';
@@ -172,8 +177,22 @@ class PublishingCalendar extends Component
 
     public function openComposer(?string $date = null, ?int $accountId = null): void
     {
+        if ($date !== null && $date !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            $date = null;
+        }
+
+        if ($accountId !== null && $accountId < 1) {
+            $accountId = null;
+        }
+
         if ($date) {
-            $targetDate = Carbon::parse($date, $this->currentTimezone())->startOfDay();
+            try {
+                $targetDate = Carbon::createFromFormat('Y-m-d', $date, $this->currentTimezone())->startOfDay();
+            } catch (\Throwable) {
+                $this->dispatch('app-toast', type: 'error', title: __('Invalid date'), message: __('Please choose a valid date.'));
+
+                return;
+            }
 
             if ($targetDate->lessThan(now($this->currentTimezone())->startOfDay())) {
                 $this->dispatch(
@@ -342,6 +361,17 @@ class PublishingCalendar extends Component
         $this->composer['schedule_slots'] = $slots->all();
     }
 
+    protected function composerAiSeedTooLong(string $seed): bool
+    {
+        if (mb_strlen($seed) <= 2200) {
+            return false;
+        }
+
+        $this->addError('composer.caption', __('Caption cannot exceed :max characters.', ['max' => 2200]));
+
+        return true;
+    }
+
     public function closeComposer(): void
     {
         $this->composerOpen = false;
@@ -424,6 +454,10 @@ class PublishingCalendar extends Component
             return;
         }
 
+        if ($this->composerAiSeedTooLong($seed)) {
+            return;
+        }
+
         $platforms = $this->composerAiPlatforms();
         $language = $this->composerAiDefaultLanguage();
         $result = $studio->generatePlatformCaptions($seed, $platforms, [
@@ -489,6 +523,12 @@ class PublishingCalendar extends Component
             $this->addError('composer.caption', __('Add a caption before saving it to the library.'));
             return;
         }
+
+        if ($this->composerAiSeedTooLong($content)) {
+            return;
+        }
+
+        $this->composer['caption_library_name'] = trim((string) ($this->composer['caption_library_name'] ?? ''));
 
         $user = auth()->user();
 
@@ -571,6 +611,10 @@ class PublishingCalendar extends Component
             return;
         }
 
+        if ($this->composerAiSeedTooLong($content)) {
+            return;
+        }
+
         $result = $studio->repurposeContent($content, $this->composerAiPlatforms(), [
             'language' => $this->composerAiDefaultLanguage(),
             'tone' => 'professional',
@@ -590,6 +634,10 @@ class PublishingCalendar extends Component
 
         if ($prompt === '') {
             $this->addError('composer.caption', __('Add a short prompt before generating an image.'));
+            return;
+        }
+
+        if ($this->composerAiSeedTooLong($prompt)) {
             return;
         }
 
@@ -652,6 +700,10 @@ class PublishingCalendar extends Component
 
         if ($content === '') {
             $this->addError('composer.caption', __('Add draft content before requesting an AI review.'));
+            return;
+        }
+
+        if ($this->composerAiSeedTooLong($content)) {
             return;
         }
 
@@ -1000,26 +1052,38 @@ class PublishingCalendar extends Component
         ]);
 
         $validated = $this->validate([
-            'composer.account_ids' => ['required', 'array', 'min:1'],
-            'composer.account_ids.*' => ['integer'],
+            'composer.account_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'composer.account_ids.*' => ['integer', 'min:1'],
             'composer.caption' => ['nullable', 'string', 'max:2200'],
             'composer.media_type' => ['nullable', 'in:image,carousel,reel,story,video'],
-            'composer.media_items' => ['nullable', 'array'],
+            'composer.media_items' => ['nullable', 'array', 'max:50'],
             'composer.network_options' => ['nullable', 'array'],
             'composer.schedule_mode' => ['required', 'in:immediately,specific_days_times'],
-            'composer.schedule_slots' => ['nullable', 'array'],
-            'composer.schedule_slots.*' => ['nullable', 'string'],
+            'composer.schedule_slots' => ['nullable', 'array', 'max:100'],
+            'composer.schedule_slots.*' => ['nullable', 'string', 'max:32', 'date'],
             'composer.repeat_rule' => ['nullable', 'in:none,weekday,weekly_custom'],
-            'composer.repeat_until' => ['nullable', 'string'],
-            'composer.repeat_days' => ['nullable', 'array'],
+            'composer.repeat_until' => ['nullable', 'string', 'max:32', 'date'],
+            'composer.repeat_days' => ['nullable', 'array', 'max:7'],
             'composer.repeat_days.*' => ['nullable', 'in:mon,tue,wed,thu,fri,sat,sun'],
-            'composer.label_ids' => ['nullable', 'array'],
-            'composer.campaign_id' => ['nullable', 'integer'],
+            'composer.label_ids' => ['nullable', 'array', 'max:50'],
+            'composer.label_ids.*' => ['integer', 'min:1'],
+            'composer.campaign_id' => ['nullable', 'integer', 'min:1'],
             'composer.notes' => ['nullable', 'string', 'max:400'],
         ], [
             'composer.account_ids.required' => __('Please select at least one channel.'),
             'composer.account_ids.array' => __('Please select at least one channel.'),
             'composer.account_ids.min' => __('Please select at least one channel.'),
+            'composer.account_ids.max' => __('Too many channels selected.'),
+            'composer.account_ids.*.integer' => __('One or more selected channels are invalid.'),
+            'composer.account_ids.*.min' => __('One or more selected channels are invalid.'),
+            'composer.media_items.max' => __('Too many media items attached.'),
+            'composer.schedule_slots.max' => __('Too many schedule times.'),
+            'composer.schedule_slots.*.max' => __('One or more schedule times are invalid.'),
+            'composer.repeat_until.max' => __('Please choose a valid repeat end date.'),
+            'composer.label_ids.*.integer' => __('One or more selected labels are invalid.'),
+            'composer.label_ids.*.min' => __('One or more selected labels are invalid.'),
+            'composer.campaign_id.integer' => __('Please choose a valid campaign.'),
+            'composer.campaign_id.min' => __('Please choose a valid campaign.'),
             'composer.media_type.in' => __('Please choose a valid media type.'),
             'composer.schedule_mode.required' => __('Please choose when this post should be published.'),
             'composer.schedule_mode.in' => __('Please choose a valid publishing mode.'),

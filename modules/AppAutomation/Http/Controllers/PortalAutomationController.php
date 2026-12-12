@@ -54,9 +54,13 @@ class PortalAutomationController extends Controller
     {
         abort_unless($this->access->enabled($request->user()), 404);
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
+        $request->merge([
+            'name' => \App\Support\NamedEntityInput::normalize((string) $request->input('name', '')),
         ]);
+
+        $validated = $request->validate([
+            'name' => \App\Support\NamedEntityInput::rules(2, 120),
+        ], \App\Support\NamedEntityInput::messages('name', __('API key name'), 2, 120));
 
         [, $plain] = $this->keys->create($request->user(), (string) $validated['name']);
 
@@ -92,11 +96,19 @@ class PortalAutomationController extends Controller
     {
         abort_unless($this->access->enabled($request->user()), 404);
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'url' => ['required', 'url', 'max:1000'],
-            'events' => ['nullable', 'string', 'max:500'],
+        $request->merge([
+            'name' => \App\Support\NamedEntityInput::normalize((string) $request->input('name', '')),
+            'url' => \Modules\AppWebsiteBuilder\Support\WebsiteUrlInput::normalize((string) $request->input('url', '')),
         ]);
+
+        $validated = $request->validate([
+            'name' => \App\Support\NamedEntityInput::rules(2, 120),
+            'url' => \Modules\AppWebsiteBuilder\Support\WebsiteUrlInput::rules(required: true, max: 1000),
+            'events' => ['nullable', 'string', 'max:500'],
+        ], array_merge(
+            \App\Support\NamedEntityInput::messages('name', __('Webhook name'), 2, 120),
+            \Modules\AppWebsiteBuilder\Support\WebsiteUrlInput::messages('url', 1000),
+        ));
 
         $workspaceOwnerUserId = $this->access->workspaceOwnerUserId($request->user());
         $teamId = TeamWorkspaceAccess::activeTeam($request->user())?->id;

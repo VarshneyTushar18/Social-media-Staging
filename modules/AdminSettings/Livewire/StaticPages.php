@@ -31,6 +31,8 @@ class StaticPages extends Component
 
     public string $terms_of_use_content = '';
 
+    public string $delete_data_title = '';
+
     public string $delete_data_content = '';
 
     public string $social_pages_title = '';
@@ -78,22 +80,31 @@ class StaticPages extends Component
 
     public function save(): void
     {
+        foreach (['privacy_policy_title', 'terms_of_use_title', 'delete_data_title', 'social_pages_title', 'social_pages_intro'] as $field) {
+            $this->{$field} = trim($this->{$field});
+        }
+
         $rules = [
-            'privacy_policy_title' => ['required', 'string', 'max:255'],
-            'privacy_policy_content' => ['nullable', 'string'],
-            'terms_of_use_title' => ['required', 'string', 'max:255'],
-            'terms_of_use_content' => ['nullable', 'string'],
-            'delete_data_title' => ['required', 'string', 'max:255'],
-            'delete_data_content' => ['nullable', 'string'],
-            'social_pages_title' => ['required', 'string', 'max:255'],
+            'privacy_policy_title' => ['required', 'string', 'min:2', 'max:255'],
+            'privacy_policy_content' => ['nullable', 'string', 'max:200000'],
+            'terms_of_use_title' => ['required', 'string', 'min:2', 'max:255'],
+            'terms_of_use_content' => ['nullable', 'string', 'max:200000'],
+            'delete_data_title' => ['required', 'string', 'min:2', 'max:255'],
+            'delete_data_content' => ['nullable', 'string', 'max:200000'],
+            'social_pages_title' => ['required', 'string', 'min:2', 'max:255'],
             'social_pages_intro' => ['nullable', 'string', 'max:2000'],
         ];
 
+        $messages = [];
+
         foreach (array_keys(self::SOCIAL_NETWORKS) as $network) {
-            $rules['social_'.$network.'_url'] = ['nullable', 'url', 'max:255'];
+            $property = 'social_'.$network.'_url';
+            $this->{$property} = trim($this->{$property});
+            $rules[$property] = ['nullable', 'url:http,https', 'max:255'];
+            $messages[$property.'.url'] = __('Enter a valid URL starting with http:// or https://.');
         }
 
-        $validated = $this->validate($rules);
+        $validated = $this->validate($rules, $messages);
 
         foreach ($validated as $key => $value) {
             $this->options->set($key, $value);

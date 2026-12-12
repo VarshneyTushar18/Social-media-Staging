@@ -43,9 +43,20 @@ class AIVideoIndex extends Component
             abort(404);
         }
 
+        $this->prompt = trim($this->prompt);
+
         $validated = $this->validate([
-            'prompt' => ['required', 'string', 'max:5000'],
+            'prompt' => ['required', 'string', 'min:3', 'max:5000'],
             'duration' => ['required', Rule::in(array_map('strval', $allowedDurations))],
+            'format' => ['required', 'string', Rule::in(['vertical-short', 'landscape', 'square'])],
+        ], [
+            'prompt.required' => __('Describe the video you want to generate.'),
+            'prompt.min' => __('Video prompt must be at least 3 characters.'),
+            'prompt.max' => __('Video prompt must be 5000 characters or fewer.'),
+            'duration.required' => __('Choose a video duration.'),
+            'duration.in' => __('Choose a video duration from the list.'),
+            'format.required' => __('Choose a video format.'),
+            'format.in' => __('Choose a video format from the list.'),
         ]);
 
         $this->resetErrorBag();

@@ -74,14 +74,23 @@ class AppBulkPostController extends Controller
         abort_unless($this->bulkPostsEnabled($request->user()), 404);
 
         $validated = $request->validate([
-            'csv_file' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
-            'interval_minutes' => ['nullable', 'integer', 'min:1'],
-            'account_ids' => ['required', 'array', 'min:1'],
-            'account_ids.*' => ['integer'],
-            'campaign_id' => ['nullable', 'integer'],
-            'label_ids' => ['nullable', 'array'],
-            'label_ids.*' => ['integer'],
+            'csv_file' => ['required', 'file', 'extensions:csv,txt', 'mimes:csv,txt', 'max:10240'],
+            'interval_minutes' => ['nullable', 'integer', 'min:1', 'max:43200'],
+            'account_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'account_ids.*' => ['integer', 'min:1', 'distinct'],
+            'campaign_id' => ['nullable', 'integer', 'min:1'],
+            'label_ids' => ['nullable', 'array', 'max:100'],
+            'label_ids.*' => ['integer', 'min:1', 'distinct'],
             'shorten_urls' => ['nullable', 'in:0,1'],
+        ], [
+            'csv_file.required' => __('Choose a CSV file to import.'),
+            'csv_file.extensions' => __('The file must be a .csv file.'),
+            'csv_file.mimes' => __('The file must be a .csv file.'),
+            'csv_file.max' => __('The CSV file must be 10 MB or smaller.'),
+            'interval_minutes.min' => __('Interval must be at least 1 minute.'),
+            'interval_minutes.max' => __('Interval must be 43200 minutes (30 days) or less.'),
+            'account_ids.required' => __('Select at least one channel.'),
+            'account_ids.min' => __('Select at least one channel.'),
         ]);
 
         $workspaceOwnerUserId = TeamWorkspaceAccess::workspaceOwnerUserId($request->user());

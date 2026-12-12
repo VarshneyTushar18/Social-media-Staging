@@ -19,8 +19,8 @@ class Dashboard extends Component
         $payload = Validator::make([
             'item_ids' => $itemIds,
         ], [
-            'item_ids' => ['required', 'array'],
-            'item_ids.*' => ['string'],
+            'item_ids' => ['required', 'array', 'max:100'],
+            'item_ids.*' => ['string', 'max:150'],
         ])->validate();
 
         save_user_dashboard_layout(auth()->user(), $payload['item_ids']);

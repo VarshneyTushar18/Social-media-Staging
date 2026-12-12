@@ -2,6 +2,7 @@
 
 namespace Modules\AdminUser\Livewire;
 
+use App\Support\NamedEntityInput;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 use Modules\AdminUser\Models\Agency;
@@ -27,9 +28,11 @@ class AgencyForm extends Component
         $agency = $this->agencyRecord();
         abort_if(! $agency, 404);
 
+        $this->agency_name = NamedEntityInput::normalize($this->agency_name);
+
         $validated = $this->validate([
-            'agency_name' => ['required', 'string', 'max:255'],
-        ], [], [
+            'agency_name' => NamedEntityInput::rules(2, 100),
+        ], NamedEntityInput::messages('agency_name', __('Agency name'), 2, 100), [
             'agency_name' => __('Agency name'),
         ]);
 

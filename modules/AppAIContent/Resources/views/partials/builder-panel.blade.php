@@ -83,7 +83,7 @@
     </div>
 
     <div class="grid gap-x-3 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
-        <x-ai.language-field wire:model.defer="language" name="language" :value="$language" :label="__('Language')" :preferred="['vi', 'en']" class="space-y-1.5" />
+        <x-ai.language-field wire:model.defer="language" name="language" :value="$language" :label="__('Language')" :preferred="['vi', 'en']" :error="$errors->first('language')" class="space-y-1.5" />
 
         <x-ai.tone-field
             wire:model.defer="tone"
@@ -91,16 +91,17 @@
             :value="$tone"
             :label="__('Tone Of Voice')"
             :options="$toneOptions"
+            :error="$errors->first('tone')"
             class="space-y-1.5"
         />
 
-        <x-ui.select wire:model.defer="creativity" :label="__('Creativity')" class="space-y-1.5">
+        <x-ui.select wire:model.defer="creativity" :label="__('Creativity')" :error="$errors->first('creativity')" class="space-y-1.5">
             @foreach ($creativityOptions as $option)
                 <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
             @endforeach
         </x-ui.select>
 
-        <x-ui.select wire:model.defer="hashtagMode" :label="__('Add hashtags')" class="space-y-1.5">
+        <x-ui.select wire:model.defer="hashtagMode" :label="__('Add hashtags')" :error="$errors->first('hashtagMode')" class="space-y-1.5">
             @foreach ($hashtagOptions as $option)
                 <option value="{{ $option['value'] }}">{{ $option['label'] }}</option>
             @endforeach
@@ -113,6 +114,7 @@
             max="320"
             step="10"
             :label="__('Approximate words')"
+            :error="$errors->first('approximateWords')"
             class="space-y-1.5"
         />
 
@@ -123,9 +125,14 @@
             max="8"
             step="1"
             :label="__('Total results')"
+            :error="$errors->first('totalResults')"
             class="space-y-1.5"
         />
     </div>
+
+    @if ($errors->first('selectedPlatforms') || $errors->first('selectedPlatforms.*'))
+        <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('selectedPlatforms') ?: $errors->first('selectedPlatforms.*') }}</p>
+    @endif
 
     <div class="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between" style="border-color: rgba(var(--theme-border-color-rgb), 0.5);">
         <x-ui.button type="button" wire:click="generate" wire:loading.attr="disabled" wire:target="generate" :disabled="!($creditPreview['enough'] ?? true)">

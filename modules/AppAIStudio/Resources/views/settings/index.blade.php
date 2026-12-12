@@ -124,10 +124,10 @@
                                     <p class="mt-1 text-sm leading-6" style="color: var(--theme-muted-text-color);">{{ __('Language, tone, review language, and planning horizon.') }}</p>
                                 </div>
                                 <div class="grid gap-4 md:grid-cols-2">
-                                    <x-ai.language-field name="default_language" :value="$userSettings['default_language']" />
-                                    <x-ai.tone-field name="default_tone" :value="$userSettings['default_tone'] ?? $defaults['default_tone']" :options="$toneOptions" />
-                                    <x-ai.language-field name="review_language" :label="__('Review Language')" :value="$userSettings['review_language']" />
-                                    <x-ai.planner-days-field :value="$userSettings['planner_days']" />
+                                    <x-ai.language-field name="default_language" :value="$userSettings['default_language']" :error="$errors->first('default_language')" />
+                                    <x-ai.tone-field name="default_tone" :value="$userSettings['default_tone'] ?? $defaults['default_tone']" :options="$toneOptions" :error="$errors->first('default_tone')" />
+                                    <x-ai.language-field name="review_language" :label="__('Review Language')" :value="$userSettings['review_language']" :error="$errors->first('review_language')" />
+                                    <x-ai.planner-days-field :value="$userSettings['planner_days']" :error="$errors->first('planner_days')" />
                                 </div>
                             </div>
 
@@ -137,16 +137,19 @@
                                     <p class="mt-1 text-sm leading-6" style="color: var(--theme-muted-text-color);">{{ __('Default image and video settings for new generation jobs.') }}</p>
                                 </div>
                                 <div class="grid gap-4 md:grid-cols-2">
-                                    <x-ai.image-style-field :value="$userSettings['image_style'] ?? $defaults['image_style']" :options="$imageStyleOptions" />
-                                    <x-ai.image-ratio-field :value="$userSettings['image_ratio'] ?? $defaults['image_ratio']" :options="$imageRatioOptions" />
-                                    <x-ai.video-format-field :value="$userSettings['video_format'] ?? $defaults['video_format']" :options="$videoFormatOptions" />
-                                    <x-ai.video-duration-field :value="$userSettings['video_duration'] ?? $defaults['video_duration']" :options="$videoDurationOptions" />
+                                    <x-ai.image-style-field :value="$userSettings['image_style'] ?? $defaults['image_style']" :options="$imageStyleOptions" :error="$errors->first('image_style')" />
+                                    <x-ai.image-ratio-field :value="$userSettings['image_ratio'] ?? $defaults['image_ratio']" :options="$imageRatioOptions" :error="$errors->first('image_ratio')" />
+                                    <x-ai.video-format-field :value="$userSettings['video_format'] ?? $defaults['video_format']" :options="$videoFormatOptions" :error="$errors->first('video_format')" />
+                                    <x-ai.video-duration-field :value="$userSettings['video_duration'] ?? $defaults['video_duration']" :options="$videoDurationOptions" :error="$errors->first('video_duration')" />
                                 </div>
                             </div>
                         </div>
 
                         <div class="border-t pt-5" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
                             <x-ai.caption-platforms-field :options="$platformOptions" :selected="$userSettings['default_caption_platforms'] ?? []" />
+                            @if ($errors->first('default_caption_platforms') || $errors->first('default_caption_platforms.*'))
+                                <p class="mt-2 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('default_caption_platforms') ?: $errors->first('default_caption_platforms.*') }}</p>
+                            @endif
                         </div>
 
                         <div class="flex flex-wrap items-center gap-3 border-t pt-5" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
@@ -175,14 +178,14 @@
                             </div>
 
                             <div class="grid gap-4 lg:grid-cols-3">
-                                <x-ui.input name="brand_name" :label="__('Brand name')" :value="$workspaceSettings['brand_name'] ?? ''" :placeholder="__('Stackposts')" />
-                                <x-ui.input name="target_audience" :label="__('Target audience')" :value="$workspaceSettings['target_audience'] ?? ''" :placeholder="__('Agencies, creators, local businesses')" />
-                                <x-ai.cta-style-field :value="$workspaceSettings['preferred_cta_style'] ?? ''" :help="null" />
+                                <x-ui.input name="brand_name" :label="__('Brand name')" :value="$workspaceSettings['brand_name'] ?? ''" :error="$errors->workspace->first('brand_name')" :placeholder="__('Stackposts')" />
+                                <x-ui.input name="target_audience" :label="__('Target audience')" :value="$workspaceSettings['target_audience'] ?? ''" :error="$errors->workspace->first('target_audience')" :placeholder="__('Agencies, creators, local businesses')" />
+                                <x-ai.cta-style-field :value="$workspaceSettings['preferred_cta_style'] ?? ''" :help="null" :error="$errors->workspace->first('preferred_cta_style')" />
                             </div>
 
                             <div class="grid gap-4 lg:grid-cols-2">
-                                <x-ui.textarea name="brand_description" :label="__('Brand description')" rows="4" placeholder="{{ __('What does this brand sell, who is it for, and why is it different?') }}">{{ $workspaceSettings['brand_description'] ?? '' }}</x-ui.textarea>
-                                <x-ai.brand-voice-field :value="$workspaceSettings['brand_voice'] ?? ''" :label="__('Voice principles')" :help="null" rows="4" placeholder="{{ __('Clear, useful, confident, practical, no hype...') }}" />
+                                <x-ui.textarea name="brand_description" :label="__('Brand description')" :error="$errors->workspace->first('brand_description')" rows="4" placeholder="{{ __('What does this brand sell, who is it for, and why is it different?') }}">{{ $workspaceSettings['brand_description'] ?? '' }}</x-ui.textarea>
+                                <x-ai.brand-voice-field :value="$workspaceSettings['brand_voice'] ?? ''" :error="$errors->workspace->first('brand_voice')" :label="__('Voice principles')" :help="null" rows="4" placeholder="{{ __('Clear, useful, confident, practical, no hype...') }}" />
                             </div>
 
                             <details class="rounded-[0.9rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.55); background-color: color-mix(in srgb, var(--theme-surface-base) 98%, var(--theme-body-bg) 2%);">
@@ -191,15 +194,15 @@
                                 </summary>
                                 <div class="space-y-5 border-t p-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
                                     <div class="grid gap-4 lg:grid-cols-3">
-                                        <x-ui.input name="brand_keywords" :label="__('Preferred words / phrases')" :value="$workspaceSettings['brand_keywords'] ?? ''" :placeholder="__('Comma-separated preferred terms')" />
-                                        <x-ai.banned-words-field :value="$workspaceSettings['banned_words'] ?? ''" :help="null" rows="3" />
-                                        <x-ui.textarea name="writing_examples" :label="__('Writing examples')" rows="3" placeholder="{{ __('Paste 1-3 examples that match the brand voice.') }}">{{ $workspaceSettings['writing_examples'] ?? '' }}</x-ui.textarea>
+                                        <x-ui.input name="brand_keywords" :label="__('Preferred words / phrases')" :value="$workspaceSettings['brand_keywords'] ?? ''" :error="$errors->workspace->first('brand_keywords')" :placeholder="__('Comma-separated preferred terms')" />
+                                        <x-ai.banned-words-field :value="$workspaceSettings['banned_words'] ?? ''" :help="null" rows="3" :error="$errors->workspace->first('banned_words')" />
+                                        <x-ui.textarea name="writing_examples" :label="__('Writing examples')" :error="$errors->workspace->first('writing_examples')" rows="3" placeholder="{{ __('Paste 1-3 examples that match the brand voice.') }}">{{ $workspaceSettings['writing_examples'] ?? '' }}</x-ui.textarea>
                                     </div>
 
                                     <div class="grid gap-5 border-t pt-5 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]" style="border-color: rgba(var(--theme-border-color-rgb), 0.55);">
                                         <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                                            <x-ai.language-field name="default_language" :label="__('Workspace Language')" :value="$workspaceSettings['default_language']" />
-                                            <x-ai.tone-field name="default_tone" :label="__('Workspace Tone')" :value="$workspaceSettings['default_tone'] ?? $defaults['default_tone']" :options="$toneOptions" />
+                                            <x-ai.language-field name="default_language" :label="__('Workspace Language')" :value="$workspaceSettings['default_language']" :error="$errors->workspace->first('default_language')" />
+                                            <x-ai.tone-field name="default_tone" :label="__('Workspace Tone')" :value="$workspaceSettings['default_tone'] ?? $defaults['default_tone']" :options="$toneOptions" :error="$errors->workspace->first('default_tone')" />
                                         </div>
                                         <x-ai.caption-platforms-field
                                             :label="__('Workspace Caption Defaults')"
@@ -207,6 +210,9 @@
                                             :options="$platformOptions"
                                             :selected="$workspaceSettings['default_caption_platforms'] ?? []"
                                         />
+                                        @if ($errors->workspace->first('default_caption_platforms') || $errors->workspace->first('default_caption_platforms.*'))
+                                            <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->workspace->first('default_caption_platforms') ?: $errors->workspace->first('default_caption_platforms.*') }}</p>
+                                        @endif
                                     </div>
                                 </div>
                             </details>
