@@ -9,6 +9,9 @@
                 <x-ui.radio-group name="auth_landing_page_status" wire:model.live="auth_landing_page_status" :label="__('Landing page')" :options="$toggleOptions" :value="$auth_landing_page_status" />
                 <x-ui.radio-group name="auth_signup_page_status" wire:model.live="auth_signup_page_status" :label="__('Signup page')" :options="$toggleOptions" :value="$auth_signup_page_status" />
                 <x-ui.radio-group name="auth_activation_email_new_user_status" wire:model.live="auth_activation_email_new_user_status" :label="__('Activation email to new user')" :options="$toggleOptions" :value="$auth_activation_email_new_user_status" />
+                <p class="-mt-2 text-sm leading-6" style="color: var(--theme-muted-text-color);">
+                    {{ __('When enabled, sign-up sends a 6-digit email code on the registration page before the account is created (Individual and Agency). Requires working outbound mail.') }}
+                </p>
                 <x-ui.radio-group name="auth_welcome_email_new_user_status" wire:model.live="auth_welcome_email_new_user_status" :label="__('Welcome email to new user')" :options="$toggleOptions" :value="$auth_welcome_email_new_user_status" />
                 <x-ui.radio-group name="auth_user_change_email_status" wire:model.live="auth_user_change_email_status" :label="__('User can change email')" :options="$toggleOptions" :value="$auth_user_change_email_status" />
                 <x-ui.radio-group name="auth_user_change_username_status" wire:model.live="auth_user_change_username_status" :label="__('User can change username')" :options="$toggleOptions" :value="$auth_user_change_username_status" />

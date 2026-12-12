@@ -2,8 +2,9 @@
 
 namespace App\Livewire\Auth;
 
-use App\Notifications\WelcomeNewUserNotification;
 use App\Concerns\PasswordValidationRules;
+use App\Notifications\WelcomeNewUserNotification;
+use App\Support\RegistrationPendingSignup;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -14,12 +15,15 @@ use Modules\AdminUser\Actions\Fortify\CreateNewUser;
 use Modules\AdminUser\Concerns\ProfileValidationRules;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AdminUser\Support\SignupAccountType;
+use RuntimeException;
 
 #[Title('Register')]
 class RegisterPage extends Component
 {
     use PasswordValidationRules;
     use ProfileValidationRules;
+
+    public string $step = 'form';
 
     public string $name = '';
 
@@ -39,6 +43,12 @@ class RegisterPage extends Component
 
     public string $signup_account_type = SignupAccountType::Agency;
 
+    public string $pendingToken = '';
+
+    public string $verificationCode = '';
+
+    public string $maskedEmail = '';
+
     public function mount(): void
     {
         abort_unless(auth_signup_enabled(), 404);
@@ -46,7 +56,7 @@ class RegisterPage extends Component
         $this->timezone = (string) config('app.timezone', 'UTC');
     }
 
-    public function register(CreateNewUser $creator)
+    public function register(CreateNewUser $creator, RegistrationPendingSignup $pendingSignup)
     {
         $validated = $this->validate($this->rules(), [], [
             'accept_terms' => __('terms and conditions'),
@@ -66,14 +76,99 @@ class RegisterPage extends Component
             }
         }
 
-        $user = $creator->create([
-            ...$validated,
-            'username' => strtolower($validated['username']),
-            'email' => strtolower($validated['email']),
-            'accept_terms' => $validated['accept_terms'] ? '1' : '0',
+        $validated['username'] = strtolower($validated['username']);
+        $validated['email'] = strtolower($validated['email']);
+        $validated['accept_terms'] = $validated['accept_terms'] ? '1' : '0';
+
+        if (auth_activation_email_enabled()) {
+            try {
+                $this->pendingToken = $pendingSignup->start($validated, (string) session()->getId());
+            } catch (RuntimeException $exception) {
+                $this->addError('email', $exception->getMessage());
+
+                return null;
+            }
+
+            $this->maskedEmail = RegistrationPendingSignup::maskEmail($validated['email']);
+            $this->step = 'verify';
+            $this->verificationCode = '';
+            session()->flash('status', __('We sent a 6-digit code to :email.', ['email' => $this->maskedEmail]));
+
+            return null;
+        }
+
+        return $this->finishRegistration($creator, $validated, emailAlreadyVerified: true);
+    }
+
+    public function verifyRegistration(CreateNewUser $creator, RegistrationPendingSignup $pendingSignup)
+    {
+        $this->validate([
+            'verificationCode' => ['required', 'string', 'size:6'],
+        ], [], [
+            'verificationCode' => __('verification code'),
         ]);
 
-        if (! auth_activation_email_enabled()) {
+        $payload = $pendingSignup->verify(
+            $this->pendingToken,
+            $this->verificationCode,
+            (string) session()->getId(),
+        );
+
+        if ($payload === null) {
+            $this->addError('verificationCode', __('That code is invalid or expired. Request a new code or start over.'));
+
+            return null;
+        }
+
+        return $this->finishRegistration($creator, $payload, emailAlreadyVerified: true);
+    }
+
+    public function resendVerificationCode(RegistrationPendingSignup $pendingSignup): void
+    {
+        if ($this->step !== 'verify' || $this->pendingToken === '') {
+            return;
+        }
+
+        $this->resetErrorBag('verificationCode');
+
+        try {
+            $pendingSignup->discard($this->pendingToken);
+            $this->pendingToken = $pendingSignup->start([
+                'name' => $this->name,
+                'email' => strtolower($this->email),
+                'username' => strtolower($this->username),
+                'password' => $this->password,
+                'timezone' => $this->timezone,
+                'accept_terms' => $this->accept_terms ? '1' : '0',
+                'signup_account_type' => $this->signup_account_type,
+            ], (string) session()->getId());
+            session()->flash('status', __('A new code was sent to :email.', ['email' => $this->maskedEmail]));
+        } catch (RuntimeException $exception) {
+            $this->addError('verificationCode', $exception->getMessage());
+        }
+    }
+
+    public function cancelVerification(RegistrationPendingSignup $pendingSignup): void
+    {
+        $pendingSignup->discard($this->pendingToken);
+        $this->pendingToken = '';
+        $this->verificationCode = '';
+        $this->step = 'form';
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    protected function finishRegistration(CreateNewUser $creator, array $validated, bool $emailAlreadyVerified)
+    {
+        $user = $creator->create([
+            ...$validated,
+            'username' => strtolower((string) $validated['username']),
+            'email' => strtolower((string) $validated['email']),
+            'accept_terms' => ($validated['accept_terms'] ?? false) === '1' || ($validated['accept_terms'] ?? false) === true ? '1' : '0',
+        ]);
+
+        if ($emailAlreadyVerified || ! auth_activation_email_enabled()) {
             $user->forceFill([
                 'email_verified_at' => now(),
             ])->save();

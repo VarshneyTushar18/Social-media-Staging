@@ -20,6 +20,48 @@
             <p class="text-center text-sm font-medium text-emerald-600">{{ session('status') }}</p>
         @endif
 
+        @if ($step === 'verify')
+            <div class="flex flex-col gap-6">
+                <div class="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-center space-y-3">
+                    <p class="text-sm leading-7 text-white/70">
+                        {{ __('Enter the 6-digit code we sent to :email. This applies to both Individual and Agency sign-ups.', ['email' => $maskedEmail]) }}
+                    </p>
+                    <p class="text-xs text-white/50">{{ __('Phone verification is not available yet. Use email for now.') }}</p>
+                </div>
+
+                @if (session('status'))
+                    <p class="text-center text-sm font-medium text-emerald-400">{{ session('status') }}</p>
+                @endif
+
+                <form wire:submit.prevent="verifyRegistration" class="flex flex-col gap-4">
+                    <x-ui.input
+                        wire:model="verificationCode"
+                        name="verificationCode"
+                        :label="__('Verification code')"
+                        type="text"
+                        inputmode="numeric"
+                        autocomplete="one-time-code"
+                        maxlength="6"
+                        required
+                        :placeholder="__('6-digit code')"
+                        :error="$errors->first('verificationCode')"
+                    />
+                    <x-ui.button type="submit" class="w-full" wire:loading.attr="disabled" wire:target="verifyRegistration">
+                        <span wire:loading.remove wire:target="verifyRegistration">{{ __('Verify and create account') }}</span>
+                        <span wire:loading wire:target="verifyRegistration">{{ __('Verifying…') }}</span>
+                    </x-ui.button>
+                </form>
+
+                <div class="flex flex-col gap-2 sm:flex-row sm:justify-center">
+                    <x-ui.button type="button" variant="outline" class="w-full sm:w-auto" wire:click="resendVerificationCode" wire:loading.attr="disabled" wire:target="resendVerificationCode">
+                        {{ __('Resend code') }}
+                    </x-ui.button>
+                    <x-ui.button type="button" variant="ghost" class="w-full sm:w-auto" wire:click="cancelVerification">
+                        {{ __('Back to form') }}
+                    </x-ui.button>
+                </div>
+            </div>
+        @else
         <form wire:submit.prevent="register" class="flex flex-col gap-6">
             <div class="grid gap-5 md:grid-cols-2">
                 <x-ui.input
@@ -131,6 +173,7 @@
                 </x-ui.button>
             </div>
         </form>
+        @endif
 
         <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-white/70">
             <span>{{ __('Already have an account?') }}</span>
