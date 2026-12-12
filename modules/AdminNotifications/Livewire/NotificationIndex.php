@@ -81,6 +81,10 @@ class NotificationIndex extends Component
             return;
         }
 
+        if (! ctype_digit($userId) || ! User::query()->whereKey((int) $userId)->exists()) {
+            return;
+        }
+
         if (! in_array($userId, $this->user_ids, true)) {
             $this->user_ids[] = $userId;
         }
@@ -106,14 +110,21 @@ class NotificationIndex extends Component
 
     public function save(NotificationService $notificationService): mixed
     {
+        $this->title = trim($this->title);
+        $this->message = trim($this->message);
+        $this->url = \Modules\AppWebsiteBuilder\Support\WebsiteUrlInput::normalize($this->url);
+
         $validated = $this->validate([
             'title' => ['nullable', 'string', 'max:255'],
             'message' => ['required', 'string', 'max:5000'],
-            'url' => ['nullable', 'url', 'max:255'],
+            'url' => \Modules\AppWebsiteBuilder\Support\WebsiteUrlInput::rules(required: false, max: 255),
             'is_global' => ['boolean'],
             'user_ids' => [$this->isEditing ? 'nullable' : 'array'],
-            'user_ids.*' => ['integer', Rule::exists('users', 'id')],
-        ]);
+            'user_ids.*' => ['integer', 'min:1', 'distinct', Rule::exists('users', 'id')],
+        ], array_merge(\Modules\AppWebsiteBuilder\Support\WebsiteUrlInput::messages('url', 255), [
+            'user_ids.*.exists' => __('One or more selected users no longer exist.'),
+            'user_ids.*.integer' => __('One or more selected users are invalid.'),
+        ]));
 
         if (! $this->isEditing && ! $validated['is_global'] && ($validated['user_ids'] ?? []) === []) {
             $this->addError('user_ids', __('Select at least one user or enable global notification.'));

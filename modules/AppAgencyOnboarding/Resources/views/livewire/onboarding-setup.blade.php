@@ -94,9 +94,14 @@
         </div>
     </section>
 
-    @if ($errors->any())
+    @php
+        $setupUnplacedErrorKey = collect($errors->keys())
+            ->first(fn ($key) => ! in_array($key, ['goals', 'target_audience', 'monthly_budget', 'brand_tone'], true) && ! str_starts_with((string) $key, 'selected_agents'));
+    @endphp
+
+    @if ($setupUnplacedErrorKey)
         <x-ui.card class="border px-5 py-4" style="border-color: rgba(var(--theme-danger-color-rgb, 239, 68, 68), 0.35);">
-            <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first() }}</p>
+            <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first($setupUnplacedErrorKey) }}</p>
         </x-ui.card>
     @endif
 
@@ -247,9 +252,36 @@
                     form.appendChild(input);
                 });
             },
+            validateTextField(refName, errorField, { min = 3, max = 5000, lettersMessage }) {
+                if (! this.validateRequired(refName, errorField)) {
+                    return false;
+                }
+                const value = (this.$refs[refName]?.value ?? '').trim();
+                let message = '';
+                if (value.length < min) {
+                    message = @js(__('This field must be at least :min characters.', ['min' => ':min'])).replace(':min', String(min));
+                } else if (value.length > max) {
+                    message = @js(__('This field must be :max characters or fewer.', ['max' => ':max'])).replace(':max', String(max));
+                } else if (! /\p{L}/u.test(value)) {
+                    message = lettersMessage;
+                }
+                this[errorField] = message;
+                if (message !== '') {
+                    this.$refs[refName]?.focus();
+                }
+                return message === '';
+            },
             validateForm() {
-                const goalsOk = this.validateRequired('setupGoals', 'goalsError');
-                const audienceOk = this.validateRequired('setupAudience', 'audienceError');
+                const goalsOk = this.validateTextField('setupGoals', 'goalsError', {
+                    min: 3,
+                    max: 5000,
+                    lettersMessage: @js(__('Goals must include letters, not only numbers or symbols.')),
+                });
+                const audienceOk = this.validateTextField('setupAudience', 'audienceError', {
+                    min: 3,
+                    max: 500,
+                    lettersMessage: @js(__('Target audience must include letters, not only numbers or symbols.')),
+                });
                 const budgetOk = this.validateRequired('setupBudget', 'budgetError');
                 const toneOk = this.validateRequired('setupTone', 'toneError');
 
@@ -281,6 +313,7 @@
                         id="setup-goals"
                         name="goals"
                         rows="3"
+                        maxlength="5000"
                         x-ref="setupGoals"
                         x-on:input="if (($event.target.value ?? '').trim() !== '') { goalsError = ''; } if (goalsAiSuggested) { goalsEditedByUser = true; goalsFieldEmphasized = true; }"
                         x-on:focus="if (goalsAiSuggested) { goalsFieldEmphasized = true; }"
@@ -319,6 +352,7 @@
                         id="setup-audience"
                         name="target_audience"
                         type="text"
+                        maxlength="500"
                         x-ref="setupAudience"
                         value="{{ old('target_audience', $target_audience) }}"
                         x-on:input="if (($event.target.value ?? '').trim() !== '') { audienceError = ''; } if (audienceAiSuggested) { audienceEditedByUser = true; audienceFieldEmphasized = true; }"
@@ -408,9 +442,9 @@
                 </p>
             </div>
 
-            @error('selected_agents')
-                <p class="mt-3 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>
-            @enderror
+            @if ($errors->first('selected_agents') || $errors->first('selected_agents.*'))
+                <p class="mt-3 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('selected_agents') ?: $errors->first('selected_agents.*') }}</p>
+            @endif
 
             <p class="mt-2 text-xs" style="color: var(--theme-muted-text-color);">{{ __('All agents are selected by default. Deselect any you do not want on this project dashboard.') }}</p>
 

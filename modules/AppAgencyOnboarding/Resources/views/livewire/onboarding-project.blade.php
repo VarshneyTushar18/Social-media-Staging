@@ -218,6 +218,8 @@
                         x-on:input="previewName = $event.target.value; if (($event.target.value ?? '').trim() !== '') { nameError = ''; }"
                         autocomplete="organization"
                         required
+                        minlength="2"
+                        maxlength="100"
                         @if ($errors->has('name')) aria-invalid="true" @endif
                         class="flex h-11 w-full border px-4 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
                         style="border-radius: var(--theme-input-radius, 0.75rem); border-color: @if ($errors->has('name')) rgba(var(--theme-danger-color-rgb, 239, 68, 68), 0.55) @else var(--theme-border-color) @endif; background-color: var(--theme-input-surface); color: var(--theme-input-text);"
@@ -246,6 +248,7 @@
                         x-on:input="previewWebsite = $event.target.value; if (($event.target.value ?? '').trim() !== '') { websiteError = ''; }"
                         autocomplete="url"
                         required
+                        maxlength="255"
                         @if ($errors->has('website')) aria-invalid="true" @endif
                         class="flex h-11 w-full border px-4 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
                         style="border-radius: var(--theme-input-radius, 0.75rem); border-color: @if ($errors->has('website')) rgba(var(--theme-danger-color-rgb, 239, 68, 68), 0.55) @else var(--theme-border-color) @endif; background-color: var(--theme-input-surface); color: var(--theme-input-text);"

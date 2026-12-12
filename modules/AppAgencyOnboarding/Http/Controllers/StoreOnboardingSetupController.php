@@ -5,6 +5,7 @@ namespace Modules\AppAgencyOnboarding\Http\Controllers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Validation\Rule;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 
@@ -18,7 +19,7 @@ class StoreOnboardingSetupController extends Controller
 
         $submittedAgents = $request->input('selected_agents');
         $normalizedAgents = is_array($submittedAgents)
-            ? array_values(array_filter($submittedAgents, fn ($key) => is_string($key) && $key !== ''))
+            ? array_values(array_unique(array_filter($submittedAgents, fn ($key) => is_string($key) && $key !== '')))
             : [];
 
         if ($normalizedAgents === []) {
@@ -37,20 +38,30 @@ class StoreOnboardingSetupController extends Controller
 
         $validated = $request->validate(
             [
-                'goals' => ['required', 'string', 'max:5000'],
-                'target_audience' => ['required', 'string', 'max:500'],
-                'monthly_budget' => ['required', 'string', 'max:120'],
-                'brand_tone' => ['required', 'string', 'max:120'],
-                'selected_agents' => ['required', 'array', 'min:1'],
+                'goals' => ['required', 'string', 'min:3', 'max:5000', 'regex:/\p{L}/u'],
+                'target_audience' => ['required', 'string', 'min:3', 'max:500', 'regex:/\p{L}/u'],
+                'monthly_budget' => ['required', 'string', 'max:120', Rule::in(array_map('strval', array_keys((array) config('modules.appagencyonboarding.budget_options', []))))],
+                'brand_tone' => ['required', 'string', 'max:120', Rule::in(array_map('strval', array_keys((array) config('modules.appagencyonboarding.brand_tone_options', []))))],
+                'selected_agents' => ['required', 'array', 'min:1', 'max:4'],
                 'selected_agents.*' => ['string', 'in:social,seo,email,website'],
             ],
             [
                 'goals.required' => $requiredMessage,
+                'goals.min' => __('Goals must be at least 3 characters.'),
+                'goals.max' => __('Goals must be 5000 characters or fewer.'),
+                'goals.regex' => __('Goals must include letters, not only numbers or symbols.'),
                 'target_audience.required' => $requiredMessage,
+                'target_audience.min' => __('Target audience must be at least 3 characters.'),
+                'target_audience.max' => __('Target audience must be 500 characters or fewer.'),
+                'target_audience.regex' => __('Target audience must include letters, not only numbers or symbols.'),
                 'monthly_budget.required' => $requiredMessage,
+                'monthly_budget.in' => __('Choose a monthly budget from the list.'),
                 'brand_tone.required' => $requiredMessage,
+                'brand_tone.in' => __('Choose a brand tone from the list.'),
                 'selected_agents.required' => __('Choose at least one agent.'),
                 'selected_agents.min' => __('Choose at least one agent.'),
+                'selected_agents.max' => __('Choose agents from the list.'),
+                'selected_agents.*.in' => __('Choose agents from the list.'),
             ],
             [
                 'goals' => __('goals'),

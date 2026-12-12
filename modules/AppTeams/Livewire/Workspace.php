@@ -269,10 +269,13 @@ class Workspace extends Component
         $team = $this->directoryTeamOrFail($this->directory_edit_team_id);
         abort_unless(TeamWorkspaceAccess::userCanManageTeamSettings($this->user(), $team), 403);
 
+        $this->directory_team_name = preg_replace('/\s+/u', ' ', trim($this->directory_team_name)) ?? '';
+        $this->directory_team_description = trim($this->directory_team_description);
+
         $validated = $this->validate([
-            'directory_team_name' => ['required', 'string', 'max:255'],
+            'directory_team_name' => \App\Support\NamedEntityInput::rules(2, 100),
             'directory_team_description' => ['nullable', 'string', 'max:2000'],
-        ]);
+        ], $this->teamNameMessages('directory_team_name', 'directory_team_description'));
 
         $team->update([
             'name' => trim($validated['directory_team_name']),
@@ -303,10 +306,13 @@ class Workspace extends Component
             return null;
         }
 
+        $this->new_team_name = preg_replace('/\s+/u', ' ', trim($this->new_team_name)) ?? '';
+        $this->new_team_description = trim($this->new_team_description);
+
         $validated = $this->validate([
-            'new_team_name' => ['required', 'string', 'max:255'],
+            'new_team_name' => \App\Support\NamedEntityInput::rules(2, 100),
             'new_team_description' => ['nullable', 'string', 'max:2000'],
-        ]);
+        ], $this->teamNameMessages('new_team_name', 'new_team_description'));
 
         $activeProjectId = \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::activeProjectId($user)
             ?? \Modules\AppAgencyOnboarding\Support\AgencyProjectScope::defaultProjectIdForOwner((int) $user->id);
@@ -415,6 +421,20 @@ class Workspace extends Component
         return $this->redirectRoute('portal.teams', navigate: true);
     }
 
+    /**
+     * @return array<string, string>
+     */
+    protected function teamNameMessages(string $nameField, string $descriptionField): array
+    {
+        return [
+            $nameField.'.required' => __('Enter a team name.'),
+            $nameField.'.min' => __('Team name must be at least 2 characters.'),
+            $nameField.'.max' => __('Team name must be 100 characters or fewer.'),
+            $nameField.'.regex' => __('Team name must include letters, not only numbers or symbols.'),
+            $descriptionField.'.max' => __('Description must be 2000 characters or fewer.'),
+        ];
+    }
+
     public function updatedEnabledAgents(): void
     {
         $this->syncEnabledAgentModules();
@@ -440,6 +460,11 @@ class Workspace extends Component
             return;
         }
 
+        $this->invite_member_name = preg_replace('/\s+/u', ' ', trim($this->invite_member_name)) ?? '';
+        $this->invite_member_username = strtolower(trim($this->invite_member_username));
+        $this->email = strtolower(trim($this->email));
+        $this->message = trim($this->message);
+
         $validated = $this->validate([
             'invite_member_name' => $this->nameRules(),
             'invite_member_username' => $this->usernameRules(),
@@ -450,7 +475,15 @@ class Workspace extends Component
             'invite_permissions.*' => ['string', Rule::in(array_keys($this->availableTeamPermissions($team)))],
             'inviteManagedAccounts' => ['nullable', 'array'],
             'inviteManagedAccounts.*' => ['string', Rule::in(array_map('strval', $this->availableManagedAccountIds($team)))],
-        ], [], [
+        ], [
+            'invite_member_name.min' => __('Name must be at least 2 characters.'),
+            'invite_member_name.regex' => __('Name must include letters, not only numbers or symbols.'),
+            'invite_member_username.alpha_dash' => __('Username may only contain letters, numbers, dashes, and underscores.'),
+            'email.email' => __('Enter a valid email address.'),
+            'message.max' => __('Invite message must be 1000 characters or fewer.'),
+            'invite_permissions.*.in' => __('Choose permissions from the list.'),
+            'inviteManagedAccounts.*.in' => __('Choose accounts from the list.'),
+        ], [
             'invite_member_name' => __('Name'),
             'invite_member_username' => __('Username'),
             'email' => __('Email address'),
@@ -655,10 +688,19 @@ class Workspace extends Component
         $team = $this->currentTeamOrFail();
         abort_unless($this->canUseChat($team, $this->user()->id), 403);
 
+        $this->conversation_title = preg_replace('/\s+/u', ' ', trim($this->conversation_title)) ?? '';
+        $this->initial_message = trim($this->initial_message);
+
         $validated = $this->validate([
-            'conversation_title' => ['required', 'string', 'max:255'],
-            'conversation_description' => ['nullable', 'string', 'max:1000'],
+            'conversation_title' => ['required', 'string', 'min:2', 'max:255'],
+            'conversation_description' => ['nullable', 'string', 'max:1000', Rule::in(array_keys($this->conversationTopicOptions()))],
             'initial_message' => ['nullable', 'string', 'max:5000'],
+        ], [
+            'conversation_title.required' => __('Enter a room name.'),
+            'conversation_title.min' => __('Room name must be at least 2 characters.'),
+            'conversation_title.max' => __('Room name must be 255 characters or fewer.'),
+            'conversation_description.in' => __('Choose a topic from the list.'),
+            'initial_message.max' => __('Message must be 5000 characters or fewer.'),
         ]);
 
         $conversation = TeamConversation::query()->create([
@@ -721,6 +763,9 @@ class Workspace extends Component
 
         $validated = $this->validate([
             'body' => ['required', 'string', 'max:5000'],
+        ], [
+            'body.required' => __('Write a message before sending.'),
+            'body.max' => __('Message must be 5000 characters or fewer.'),
         ]);
 
         TeamMessage::query()->create([
@@ -759,9 +804,21 @@ class Workspace extends Component
         abort_if(! $conversation, 404);
         abort_unless($this->canManageChat($team, $this->user()->id), 403);
 
+        $this->edit_conversation_title = preg_replace('/\s+/u', ' ', trim($this->edit_conversation_title)) ?? '';
+
+        $allowedTopics = array_keys($this->conversationTopicOptions());
+        if (filled($conversation->description)) {
+            $allowedTopics[] = (string) $conversation->description;
+        }
+
         $validated = $this->validate([
-            'edit_conversation_title' => ['required', 'string', 'max:255'],
-            'edit_conversation_description' => ['nullable', 'string', 'max:1000'],
+            'edit_conversation_title' => ['required', 'string', 'min:2', 'max:255'],
+            'edit_conversation_description' => ['nullable', 'string', 'max:1000', Rule::in($allowedTopics)],
+        ], [
+            'edit_conversation_title.required' => __('Enter a room name.'),
+            'edit_conversation_title.min' => __('Room name must be at least 2 characters.'),
+            'edit_conversation_title.max' => __('Room name must be 255 characters or fewer.'),
+            'edit_conversation_description.in' => __('Choose a topic from the list.'),
         ]);
 
         $conversation->update([
@@ -797,6 +854,10 @@ class Workspace extends Component
     {
         $team = $this->currentTeamOrFail();
         abort_unless($this->canApprovePosts($team, $this->user()->id), 403);
+
+        $this->validate([
+            "reviewNotes.$reviewId" => ['nullable', 'string', 'max:1000'],
+        ]);
 
         $review = TeamPostReview::query()
             ->where('team_id', $team->id)
@@ -838,6 +899,10 @@ class Workspace extends Component
     {
         $team = $this->currentTeamOrFail();
         abort_unless($this->canApprovePosts($team, $this->user()->id), 403);
+
+        $this->validate([
+            "reviewNotes.$reviewId" => ['nullable', 'string', 'max:1000'],
+        ]);
 
         $review = TeamPostReview::query()
             ->where('team_id', $team->id)

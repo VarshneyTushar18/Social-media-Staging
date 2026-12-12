@@ -2,6 +2,7 @@
 
 namespace Modules\AppAgencyOnboarding\Http\Controllers;
 
+use App\Support\NamedEntityInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,17 +18,13 @@ class UpdateAgencyProjectController
         abort_unless($user !== null && ! $user->isTeamProvisionedMember() && $onboarding->isComplete($user), 403);
 
         $request->merge([
-            'name' => trim((string) $request->input('name', '')),
+            'name' => NamedEntityInput::normalize((string) $request->input('name', '')),
         ]);
 
         $validated = $request->validate([
             'project_id' => ['required', 'integer', 'min:1'],
-            'name' => ['required', 'string', 'min:2', 'max:100', 'regex:/\p{L}/u'],
-        ], [
-            'name.min' => __('Project name must be at least 2 characters.'),
-            'name.max' => __('Project name must be 100 characters or fewer.'),
-            'name.regex' => __('Project name must include letters, not only numbers or symbols.'),
-        ], [
+            'name' => NamedEntityInput::rules(2, 100),
+        ], NamedEntityInput::messages('name', __('Project name'), 2, 100), [
             'name' => __('project name'),
         ]);
 
