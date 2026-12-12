@@ -27,6 +27,10 @@ class SeoPageSpeedInsights extends Component
     #[Url(as: 'run', history: true, except: null)]
     public ?int $runId = null;
 
+    public bool $forceFresh = false;
+
+    public bool $usedCachedRun = false;
+
     public function mount(SeoPagespeedHistory $history): void
     {
         $this->guardAgent();
@@ -79,6 +83,7 @@ class SeoPageSpeedInsights extends Component
         $this->guardAgent();
         $this->resetErrorBag();
         $this->reports = null;
+        $this->usedCachedRun = false;
 
         $this->validate([
             'auditUrl' => ['required', 'string', 'max:2048'],
@@ -96,6 +101,18 @@ class SeoPageSpeedInsights extends Component
         try {
             @set_time_limit(90);
             $snapshots->assertSafePublicUrl($this->auditUrl);
+
+            if (! $this->forceFresh) {
+                $cached = $history->findRecentForUrl($user, $this->auditUrl);
+                if ($cached instanceof SeoPagespeedRun) {
+                    $this->applyRun($cached);
+                    $this->usedCachedRun = true;
+                    $this->js('document.getElementById("pagespeed-report")?.scrollIntoView({ behavior: "smooth", block: "start" })');
+
+                    return;
+                }
+            }
+
             $payloads = $client->fetchMobileAndDesktopReports($this->auditUrl);
 
             if (($payloads['mobile'] ?? null) === null && ($payloads['desktop'] ?? null) === null) {
@@ -109,6 +126,7 @@ class SeoPageSpeedInsights extends Component
 
             $stored = $history->store($user, $this->auditUrl, $payloads);
             $this->runId = $stored?->id;
+            $this->forceFresh = false;
             $this->js('document.getElementById("pagespeed-report")?.scrollIntoView({ behavior: "smooth", block: "start" })');
         } catch (RuntimeException $exception) {
             $this->addError('auditUrl', $exception->getMessage());
@@ -158,6 +176,7 @@ class SeoPageSpeedInsights extends Component
 
     protected function applyRun(SeoPagespeedRun $run): void
     {
+        $this->usedCachedRun = false;
         $reports = is_array($run->reports) ? $run->reports : null;
         $this->reports = $reports;
         $this->runId = (int) $run->id;

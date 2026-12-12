@@ -6,7 +6,7 @@
     <x-ui.sub-header
         :eyebrow="$projectName.' / '.__('SEO')"
         :title="__('PageSpeed Insights')"
-        :description="__('Real Google Lighthouse scores for your URL — clear verdicts, vitals, and developer-ready fix list.')"
+        :description="__('Chrome real-user vitals plus a Lighthouse lab test. Lab scores can move a few points each run; field data is the stable 28-day picture.')"
     />
 
     @unless ($pageSpeedConfigured)
@@ -24,6 +24,10 @@
                 @error('auditUrl')
                     <p class="text-sm font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
                 @enderror
+                <label class="inline-flex items-center gap-2 text-sm" style="color: var(--theme-muted-text-color);">
+                    <input type="checkbox" class="h-4 w-4 rounded border-slate-300" wire:model="forceFresh">
+                    <span>{{ __('Run a new lab test instead of using the last 12 hours for this URL') }}</span>
+                </label>
             </div>
             <x-ui.button type="button" wire:click="runPageSpeedTest" wire:loading.attr="disabled" wire:target="runPageSpeedTest" class="w-full lg:w-auto min-w-[11rem]">
                 <span wire:loading.remove wire:target="runPageSpeedTest">
@@ -37,11 +41,18 @@
             </x-ui.button>
         </div>
         <p class="text-xs leading-relaxed" style="color: var(--theme-muted-text-color);">
-            {{ __('Powered by Google PageSpeed Insights API. Each run tests Mobile and Desktop together (about 20–40 seconds). Same URL data can improve Health check performance signals.') }}
+            {{ __('Google PageSpeed Insights: Chrome field data (stable) + one Lighthouse lab run (can vary). Repeating the same URL reuses your last result for 12 hours unless you request a new test.') }}
         </p>
     </x-ui.card>
 
     @if (is_array($reports))
+        @if ($usedCachedRun)
+            <x-ui.alert
+                variant="info"
+                inline
+                :description="__('Showing your saved result for this URL from the last 12 hours. Check “new lab test” if you need a fresh Lighthouse run.')"
+            />
+        @endif
         @php
             $mobileReport = is_array($reports['mobile'] ?? null) ? $reports['mobile'] : null;
             $desktopReport = is_array($reports['desktop'] ?? null) ? $reports['desktop'] : null;

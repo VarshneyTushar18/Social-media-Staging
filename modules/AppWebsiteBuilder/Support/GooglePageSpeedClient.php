@@ -112,6 +112,7 @@ final class GooglePageSpeedClient
             'url' => $normalized,
             'key' => $key,
             'strategy' => $strategy,
+            'locale' => 'en',
         ], '', '&', PHP_QUERY_RFC3986);
         foreach (['performance', 'accessibility', 'best-practices', 'seo'] as $category) {
             $query .= '&category='.rawurlencode($category);
@@ -144,8 +145,69 @@ final class GooglePageSpeedClient
                 'speed_index' => $this->auditDisplayValue($json, 'speed-index'),
                 'tti' => $this->auditDisplayValue($json, 'interactive'),
             ],
+            'crux' => $this->mapCrux($json),
             'opportunities' => $this->extractOpportunities($json),
             'psi_web_url' => 'https://pagespeed.web.dev/analysis?url='.rawurlencode($normalized).'&form_factor='.($strategy === 'desktop' ? 'desktop' : 'mobile'),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $json
+     * @return array<string, mixed>|null
+     */
+    protected function mapCrux(array $json): ?array
+    {
+        $urlExperience = data_get($json, 'loadingExperience');
+        $originExperience = data_get($json, 'originLoadingExperience');
+        $source = 'url';
+        $experience = is_array($urlExperience) ? $urlExperience : null;
+
+        if ($experience === null || ! is_array($experience['metrics'] ?? null)) {
+            $experience = is_array($originExperience) ? $originExperience : null;
+            $source = 'origin';
+        }
+
+        if (! is_array($experience) || ! is_array($experience['metrics'] ?? null)) {
+            return null;
+        }
+
+        $metrics = $experience['metrics'];
+        $overall = strtoupper((string) ($experience['overall_category'] ?? ''));
+
+        return [
+            'source' => $source,
+            'overall' => in_array($overall, ['FAST', 'AVERAGE', 'SLOW'], true) ? $overall : null,
+            'lcp' => $this->cruxMetric($metrics['LARGEST_CONTENTFUL_PAINT_MS'] ?? null, 'ms'),
+            'fcp' => $this->cruxMetric($metrics['FIRST_CONTENTFUL_PAINT_MS'] ?? null, 'ms'),
+            'cls' => $this->cruxMetric($metrics['CUMULATIVE_LAYOUT_SHIFT_SCORE'] ?? null, 'cls'),
+            'inp' => $this->cruxMetric($metrics['INTERACTION_TO_NEXT_PAINT'] ?? $metrics['EXPERIMENTAL_INTERACTION_TO_NEXT_PAINT'] ?? null, 'ms'),
+            'ttfb' => $this->cruxMetric($metrics['EXPERIMENTAL_TIME_TO_FIRST_BYTE'] ?? null, 'ms'),
+        ];
+    }
+
+    /**
+     * @param  mixed  $metric
+     * @return array{value: string, category: string|null}|null
+     */
+    protected function cruxMetric(mixed $metric, string $unit): ?array
+    {
+        if (! is_array($metric) || ! isset($metric['percentile'])) {
+            return null;
+        }
+
+        $percentile = (float) $metric['percentile'];
+        $category = strtoupper((string) ($metric['category'] ?? ''));
+
+        $value = match ($unit) {
+            'cls' => number_format($percentile / 100, 2),
+            default => $percentile >= 1000
+                ? number_format($percentile / 1000, 2).' s'
+                : ((int) round($percentile)).' ms',
+        };
+
+        return [
+            'value' => $value,
+            'category' => in_array($category, ['FAST', 'AVERAGE', 'SLOW'], true) ? $category : null,
         ];
     }
 

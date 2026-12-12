@@ -33,6 +33,33 @@ final class SeoPagespeedHistory
         ]);
     }
 
+    public function findRecentForUrl(User $actor, string $url, int $maxAgeHours = 12): ?SeoPagespeedRun
+    {
+        if (! Schema::hasTable('seo_pagespeed_runs')) {
+            return null;
+        }
+
+        $needle = $this->normalizeUrl($url);
+        if ($needle === '') {
+            return null;
+        }
+
+        $project = app(AgencyOnboarding::class)->activeProject($actor);
+
+        return SeoPagespeedRun::query()
+            ->forActor((int) $actor->id)
+            ->when(
+                $project !== null,
+                fn ($query) => $query->where('agency_project_id', $project->id),
+                fn ($query) => $query->whereNull('agency_project_id'),
+            )
+            ->where('created_at', '>=', now()->subHours(max(1, $maxAgeHours)))
+            ->latest('id')
+            ->limit(40)
+            ->get()
+            ->first(fn (SeoPagespeedRun $run): bool => $this->normalizeUrl((string) $run->url) === $needle);
+    }
+
     public function findForActor(User $actor, int $runId): ?SeoPagespeedRun
     {
         if (! Schema::hasTable('seo_pagespeed_runs')) {
@@ -98,12 +125,32 @@ final class SeoPagespeedHistory
     protected function urlFromReports(array $reports, string $fallback): string
     {
         foreach (['mobile', 'desktop'] as $strategy) {
-            $url = trim((string) ($reports[$strategy]['url'] ?? ''));
+            $url = $this->normalizeUrl((string) ($reports[$strategy]['url'] ?? ''));
             if ($url !== '') {
                 return $url;
             }
         }
 
-        return trim($fallback);
+        return $this->normalizeUrl($fallback);
+    }
+
+    public function normalizeUrl(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return '';
+        }
+
+        $parts = parse_url($url);
+        if (! is_array($parts) || empty($parts['host'])) {
+            return rtrim(strtolower($url), '/');
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? 'https'));
+        $host = strtolower((string) $parts['host']);
+        $path = isset($parts['path']) ? rtrim((string) $parts['path'], '/') : '';
+        $query = isset($parts['query']) ? '?'.$parts['query'] : '';
+
+        return $scheme.'://'.$host.$path.$query;
     }
 }

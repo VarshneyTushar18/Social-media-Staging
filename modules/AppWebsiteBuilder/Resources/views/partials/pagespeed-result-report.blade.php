@@ -101,7 +101,7 @@
                     {{ $report['url'] ?? '' }}
                 </h2>
                 <p class="mt-2 max-w-2xl text-sm leading-relaxed" style="color: var(--theme-muted-text-color);">
-                    {{ __('Scores reflect a single controlled test, not real-user Google rankings. Use them to prioritize fixes, then re-test after changes.') }}
+                    {{ __('The ring below is a Lighthouse lab simulation and can change a few points between runs. Chrome field data (if shown) is the more stable real-user picture.') }}
                     @if (! empty($report['fetched_at']))
                         <span class="block mt-1 text-xs">{{ __('Tested') }} {{ \Illuminate\Support\Carbon::parse($report['fetched_at'])->format('M d, Y H:i') }}</span>
                     @endif
@@ -117,6 +117,60 @@
             </div>
         </div>
     </div>
+
+    @php
+        $crux = is_array($report['crux'] ?? null) ? $report['crux'] : null;
+        $cruxOverall = strtoupper((string) ($crux['overall'] ?? ''));
+        $cruxTone = match ($cruxOverall) {
+            'FAST' => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
+            'AVERAGE' => 'bg-amber-100 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200',
+            'SLOW' => 'bg-rose-100 text-rose-800 dark:bg-rose-950/45 dark:text-rose-300',
+            default => 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+        };
+        $cruxMetricClass = static function (?array $metric): string {
+            $cat = strtoupper((string) ($metric['category'] ?? ''));
+
+            return match ($cat) {
+                'FAST' => 'border-emerald-500/40 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200',
+                'AVERAGE' => 'border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200',
+                'SLOW' => 'border-rose-500/40 bg-rose-50/80 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200',
+                default => '',
+            };
+        };
+    @endphp
+
+    @if ($crux !== null)
+        <div class="border-b p-5 sm:p-8" style="border-color: rgba(var(--theme-border-color-rgb), 0.45);">
+            <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Real-user experience (Chrome)') }}</h3>
+                @if ($cruxOverall !== '')
+                    <span class="inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide {{ $cruxTone }}">
+                        {{ $cruxOverall === 'FAST' ? __('Good') : ($cruxOverall === 'AVERAGE' ? __('Needs improvement') : __('Poor')) }}
+                    </span>
+                @endif
+            </div>
+            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">
+                {{ ($crux['source'] ?? '') === 'origin'
+                    ? __('28-day Chrome data for this origin (this exact URL did not have enough samples).')
+                    : __('28-day Chrome data for this URL. This is closer to what Google uses than a single lab score.') }}
+            </p>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                @foreach ([
+                    'lcp' => __('LCP'),
+                    'inp' => __('INP'),
+                    'cls' => __('CLS'),
+                    'fcp' => __('FCP'),
+                    'ttfb' => __('TTFB'),
+                ] as $key => $label)
+                    @php $metric = is_array($crux[$key] ?? null) ? $crux[$key] : null; @endphp
+                    <div class="rounded-xl border px-4 py-3 {{ $cruxMetricClass($metric) }}" @if($metric === null) style="border-color: rgba(var(--theme-border-color-rgb), 0.45);" @endif>
+                        <p class="text-[10px] font-bold uppercase tracking-wide opacity-80">{{ $label }}</p>
+                        <p class="mt-2 text-lg font-bold tabular-nums">{{ $metric['value'] ?? '—' }}</p>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
 
     <div class="grid gap-8 border-b p-5 sm:p-8 lg:grid-cols-[minmax(220px,280px)_1fr] lg:gap-10" style="border-color: rgba(var(--theme-border-color-rgb), 0.45);">
         <div class="flex flex-col items-center justify-center text-center">
