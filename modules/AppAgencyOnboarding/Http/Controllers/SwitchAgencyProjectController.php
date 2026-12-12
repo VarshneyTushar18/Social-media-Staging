@@ -26,11 +26,7 @@ class SwitchAgencyProjectController
 
         $user->forceFill(['active_agency_project_id' => $project->id])->save();
 
-        session()->forget([
-            'agency_onboarding_project_ready',
-            'agency_onboarding_project_draft',
-            'agency_onboarding_active_project_id',
-        ]);
+        $onboarding->clearOnboardingProjectSession();
 
         $user = $user->fresh();
 

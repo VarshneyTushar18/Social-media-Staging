@@ -152,18 +152,8 @@ class Workspace extends Component
 
     public function updatedTeamsTab(string $value): void
     {
-        if (! in_array($value, ['overview', 'members', 'chat', 'approvals'], true)) {
+        if (! in_array($value, ['overview', 'members', 'approvals'], true)) {
             $this->teams_tab = 'overview';
-
-            return;
-        }
-
-        if ($value === 'chat') {
-            $team = $this->currentTeamModel($this->accessibleTeams($this->user()->id));
-
-            if ($team && ! TeamWorkspaceAccess::teamHasModule($team, 'chat')) {
-                $this->teams_tab = 'overview';
-            }
         }
     }
 
@@ -191,8 +181,7 @@ class Workspace extends Component
 
         $user = $this->user();
 
-        $validated = $this->validate([
-            'enabled_modules' => ['nullable', 'array'],
+        $this->validate([
             'enabled_agent_features' => ['nullable', 'array'],
         ]);
 
@@ -205,17 +194,9 @@ class Workspace extends Component
             ->values()
             ->all();
 
-        $chatModuleEnabled = collect((array) ($validated['enabled_modules'] ?? []))
-            ->contains(fn ($module) => is_scalar($module) && (string) $module === 'chat');
-
         $moduleAccess = TeamAgentModuleCatalog::moduleAccessForEnabledAgents($user, $enabledAgents);
-        $enabledModules = $moduleAccess['registry'];
+        $enabledModules = TeamWorkspaceAccess::normalizeModuleList($moduleAccess['registry']);
         $enabledFeatures = $moduleAccess['features'];
-
-        if ($chatModuleEnabled) {
-            $enabledModules[] = 'chat';
-            $enabledModules = array_values(array_unique($enabledModules));
-        }
 
         $team->update([
             'enabled_agents' => $enabledAgents,
@@ -442,16 +423,10 @@ class Workspace extends Component
     protected function syncEnabledAgentModules(): void
     {
         $user = $this->user();
-        $chatEnabled = in_array('chat', $this->enabled_modules, true);
         $moduleAccess = TeamAgentModuleCatalog::moduleAccessForEnabledAgents($user, $this->enabled_agents);
 
-        $this->enabled_modules = $moduleAccess['registry'];
+        $this->enabled_modules = TeamWorkspaceAccess::normalizeModuleList($moduleAccess['registry']);
         $this->enabled_agent_features = $moduleAccess['features'];
-
-        if ($chatEnabled) {
-            $this->enabled_modules[] = 'chat';
-            $this->enabled_modules = array_values(array_unique($this->enabled_modules));
-        }
     }
 
     public function createInvite(): void
@@ -1047,14 +1022,10 @@ class Workspace extends Component
             'ownedTeamCount' => $ownedTeamCount,
             'maxOwnedTeams' => $maxOwnedTeams,
             'teamCapabilityGroups' => $team
-                ? TeamCapabilityPresenter::fromAgentSelection(
-                    $team->owner ?? $user,
-                    $this->enabled_agents,
-                    in_array('chat', $this->enabled_modules, true),
-                )
+                ? TeamCapabilityPresenter::fromAgentSelection($team->owner ?? $user, $this->enabled_agents)
                 : (
                     $canCreateOwnedTeam && $projectPreviewAgents !== []
-                        ? TeamCapabilityPresenter::fromAgentSelection($user, $projectPreviewAgents, true)
+                        ? TeamCapabilityPresenter::fromAgentSelection($user, $projectPreviewAgents)
                         : []
                 ),
             'isWorkspaceAdmin' => false,
@@ -1428,7 +1399,7 @@ class Workspace extends Component
 
     protected function permissionGroupKey(string $permissionKey): string
     {
-        if (in_array($permissionKey, ['team.manage', 'member.manage', 'chat.manage', 'chat.participate'], true)) {
+        if (in_array($permissionKey, ['team.manage', 'member.manage'], true)) {
             return 'workspace';
         }
 
@@ -1749,6 +1720,7 @@ class Workspace extends Component
     protected function filterPermissionsForEnabledModules(array $permissions, ?Team $team): array
     {
         return collect($permissions)
+            ->reject(fn ($permission) => str_starts_with((string) $permission, 'chat.'))
             ->filter(fn ($permission) => $this->permissionEnabledForTeam((string) $permission, $team))
             ->map(fn ($permission) => (string) $permission)
             ->unique()

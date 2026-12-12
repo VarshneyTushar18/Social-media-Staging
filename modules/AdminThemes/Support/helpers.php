@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 use Modules\AdminLanguages\Support\LocaleManager;
 use Modules\AdminThemes\Support\Theme;
 use Modules\AdminThemes\Support\ThemeManager;
+use Modules\AdminThemes\Support\ThemePerformance;
 use Modules\AdminThemes\Support\ThemeSettings;
 
 if (! function_exists('theme_manager')) {
@@ -295,6 +296,23 @@ if (! function_exists('theme_font_stack')) {
     function theme_font_stack(?string $area = null): string
     {
         return app(ThemeSettings::class)->fontStack(current_theme($area));
+    }
+}
+
+if (! function_exists('theme_bunny_font_href')) {
+    function theme_bunny_font_href(?string $area = null): ?string
+    {
+        return app(ThemePerformance::class)->bunnyFontHref(current_theme($area));
+    }
+}
+
+if (! function_exists('theme_vite_entry_points')) {
+    /**
+     * @return list<string>
+     */
+    function theme_vite_entry_points(?string $area = null): array
+    {
+        return app(ThemePerformance::class)->viteEntryPoints($area);
     }
 }
 

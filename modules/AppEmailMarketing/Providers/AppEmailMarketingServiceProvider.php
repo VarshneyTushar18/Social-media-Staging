@@ -4,6 +4,7 @@ namespace Modules\AppEmailMarketing\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 
 class AppEmailMarketingServiceProvider extends ServiceProvider
 {
@@ -25,7 +26,7 @@ class AppEmailMarketingServiceProvider extends ServiceProvider
             'label' => __('Email Marketing'),
             'key' => 'agent.email',
             'agent_key' => 'email',
-            'route_name' => 'portal.agents.email.overview',
+            'route_name' => AgentCatalog::primaryRoute('email'),
             'active_when' => ['portal.agents.email.*'],
             'icon' => 'fa-solid fa-envelope',
             'order' => 30,

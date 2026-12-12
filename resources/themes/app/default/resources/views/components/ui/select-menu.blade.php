@@ -37,9 +37,32 @@
     $initialLabel = $normalizedOptions->firstWhere('value', (string) $initialValue)['label']
         ?? $placeholder
         ?? __('Select');
+
+    $wireProperty = null;
+    foreach ($attributes->getAttributes() as $attributeKey => $attributeValue) {
+        if (str_starts_with((string) $attributeKey, 'wire:model')) {
+            $wireProperty = (string) $attributeValue;
+            break;
+        }
+    }
+
 @endphp
 
-<x-ui.field :label="$label" :help="$help" :error="$error" {{ $attributes->except(['class'])->merge(['class' => '']) }}>
+<x-ui.field :label="$label" :help="$help" :error="$error" {{ $attributes->only('class') }}>
+    @once
+        <style>
+            .ui-select-menu-panel {
+                border-color: var(--theme-border-color);
+                background-color: var(--theme-input-surface);
+                color: var(--theme-input-text);
+                box-shadow: 0 24px 70px -28px rgba(15, 23, 42, 0.32);
+            }
+
+            .ui-select-menu-option:not([data-selected='true']):hover {
+                background: rgba(var(--theme-accent-rgb), 0.08);
+            }
+        </style>
+    @endonce
     <div
         x-data="{
             open: false,
@@ -47,6 +70,7 @@
             label: @js($initialLabel),
             search: '',
             searchable: @js((bool) $searchable),
+            wireProperty: @js($wireProperty),
             options: @js($normalizedOptions->all()),
             filteredOptions() {
                 const query = String(this.search || '').trim().toLowerCase();
@@ -70,6 +94,13 @@
                     .join('')
                     .toUpperCase();
             },
+            syncLivewire() {
+                if (! this.wireProperty || typeof this.$wire === 'undefined' || typeof this.$wire.set !== 'function') {
+                    return;
+                }
+
+                this.$wire.set(this.wireProperty, this.value);
+            },
             choose(option) {
                 if (option.disabled) return;
                 this.value = option.value;
@@ -79,6 +110,7 @@
                 this.$refs.input.value = option.value;
                 this.$refs.input.dispatchEvent(new Event('input', { bubbles: true }));
                 this.$refs.input.dispatchEvent(new Event('change', { bubbles: true }));
+                this.syncLivewire();
                 window.dispatchEvent(new CustomEvent('select-menu:change', {
                     detail: {
                         name: @js($name),
@@ -157,8 +189,7 @@
             x-transition:leave-start="opacity-100 translate-y-0"
             x-transition:leave-end="opacity-0 translate-y-1"
             x-on:click.outside="open = false"
-            class="absolute left-0 right-0 top-[calc(100%+0.55rem)] z-[90] overflow-hidden rounded-[1rem] border bg-white p-1.5 shadow-[0_24px_70px_-28px_rgba(15,23,42,0.32)] dark:bg-slate-900"
-            style="border-color: var(--theme-shell-border-color);"
+            class="ui-select-menu-panel absolute left-0 right-0 top-[calc(100%+0.55rem)] z-[90] overflow-hidden rounded-[1rem] border p-1.5"
         >
             <div x-show="searchable" class="p-1.5">
                 <div class="relative">
@@ -180,20 +211,22 @@
                 <template x-for="option in filteredOptions()" :key="option.value">
                     <button
                         type="button"
-                        class="flex w-full items-start justify-between gap-3 rounded-[0.8rem] px-3 py-2.5 text-left transition"
-                        x-bind:class="option.disabled
-                            ? 'cursor-not-allowed opacity-45'
+                        class="ui-select-menu-option flex w-full items-start justify-between gap-3 rounded-[0.8rem] px-3 py-2.5 text-left transition"
+                        x-bind:data-selected="value === option.value ? 'true' : 'false'"
+                        x-bind:style="option.disabled
+                            ? 'cursor: not-allowed; opacity: 0.45; color: var(--theme-muted-text-color);'
                             : value === option.value
-                                ? 'bg-slate-950 text-white shadow-[0_12px_24px_-18px_rgba(15,23,42,0.35)] dark:bg-white dark:text-slate-950'
-                                : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/90'"
+                                ? 'background: rgba(var(--theme-accent-rgb), 0.14); color: var(--theme-header-text-color); box-shadow: inset 0 0 0 1px rgba(var(--theme-accent-rgb), 0.42);'
+                                : 'color: var(--theme-input-text);'"
                         x-on:click="choose(option)"
                     >
                         <span class="flex min-w-0 items-start gap-3">
-                            <span class="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[1rem] border shadow-[0_10px_24px_-18px_rgba(15,23,42,0.25)]"
-                                x-bind:class="value === option.value ? 'border-white/20 bg-white/10 dark:border-slate-700 dark:bg-slate-900' : ''"
-                                style="border-color: rgba(var(--theme-border-color-rgb), 0.52); background:
-                                    radial-gradient(circle at top left, rgba(var(--theme-accent-rgb), 0.14), transparent 58%),
-                                    color-mix(in srgb, var(--theme-surface-base) 96%, transparent);">
+                            <span
+                                class="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[1rem] border shadow-[0_10px_24px_-18px_rgba(15,23,42,0.25)]"
+                                x-bind:style="'border-color: ' + (value === option.value
+                                    ? 'rgba(var(--theme-accent-rgb), 0.45)'
+                                    : 'rgba(var(--theme-border-color-rgb), 0.52)') + '; background: radial-gradient(circle at top left, rgba(var(--theme-accent-rgb), 0.14), transparent 58%), color-mix(in srgb, var(--theme-surface-base) 96%, transparent);'"
+                            >
                                 <template x-if="option.avatarUrl">
                                     <img
                                         x-bind:src="option.avatarUrl"
@@ -204,22 +237,22 @@
                                 </template>
 
                                 <template x-if="!option.avatarUrl && option.icon">
-                                    <i x-bind:class="option.icon" class="text-sm" x-bind:style="value === option.value ? 'color: white;' : 'color: var(--theme-accent);'"></i>
+                                    <i x-bind:class="option.icon" class="text-sm" style="color: var(--theme-accent);"></i>
                                 </template>
 
                                 <template x-if="!option.avatarUrl && !option.icon">
-                                    <span class="text-[11px] font-semibold uppercase tracking-[0.12em]" x-bind:class="value === option.value ? 'text-white dark:text-slate-900' : ''" x-bind:style="value === option.value ? '' : 'color: var(--theme-accent);'" x-text="initials(option.label)"></span>
+                                    <span class="text-[11px] font-semibold uppercase tracking-[0.12em]" style="color: var(--theme-accent);" x-text="initials(option.label)"></span>
                                 </template>
                             </span>
 
                             <span class="min-w-0">
                                 <span class="block truncate text-sm font-semibold" x-text="option.label"></span>
                                 <template x-if="option.description">
-                                    <span class="mt-0.5 block truncate text-[11px]" x-bind:class="value === option.value ? 'text-white/72 dark:text-slate-600' : 'text-slate-400 dark:text-slate-500'" x-text="option.description"></span>
+                                    <span class="mt-0.5 block truncate text-[11px]" style="color: var(--theme-muted-text-color);" x-text="option.description"></span>
                                 </template>
                             </span>
                         </span>
-                        <span class="mt-0.5 shrink-0 text-[12px]" x-show="value === option.value">
+                        <span class="mt-0.5 shrink-0 text-[12px]" style="color: var(--theme-accent);" x-show="value === option.value">
                             <i class="fa-solid fa-check"></i>
                         </span>
                     </button>

@@ -102,6 +102,28 @@
                 @include(theme_view('livewire.auth.partials.captcha', 'guest'))
             @endif
 
+            <x-ui.select-menu
+                wire:model.live="signup_account_type"
+                name="signup_account_type"
+                :label="__('Sign up as')"
+                :value="$signup_account_type"
+                :error="$errors->first('signup_account_type')"
+                :options="[
+                    [
+                        'value' => 'individual',
+                        'label' => __('Individual'),
+                        'description' => __('Personal brand, freelancer, or solo marketer'),
+                        'icon' => 'fa-solid fa-user',
+                    ],
+                    [
+                        'value' => 'agency',
+                        'label' => __('Agency'),
+                        'description' => __('Client workspaces, teams, and multi-project delivery'),
+                        'icon' => 'fa-solid fa-building',
+                    ],
+                ]"
+            />
+
             <div class="pt-1">
                 <x-ui.button type="submit" class="w-full" data-test="register-user-button" wire:loading.attr="disabled" wire:target="register">
                     <span wire:loading.remove wire:target="register">{{ __('Sign Up') }}</span>

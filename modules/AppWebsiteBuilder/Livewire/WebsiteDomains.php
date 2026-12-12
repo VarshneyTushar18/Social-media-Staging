@@ -14,6 +14,7 @@ use Modules\AppWebsiteBuilder\Models\WebsiteSite;
 use Modules\AppWebsiteBuilder\Support\WebsiteCustomDomain;
 use Modules\AppWebsiteBuilder\Support\WebsiteDomainProviders;
 use Modules\AppWebsiteBuilder\Support\WebsitePublishConfig;
+use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteCard;
 
 #[Title('Domains')]
@@ -37,11 +38,10 @@ class WebsiteDomains extends Component
             return;
         }
 
-        $site = WebsiteSite::query()
-            ->where('owner_user_id', $user->id)
-            ->find($siteId);
+        $site = WebsiteSite::query()->find($siteId);
 
         abort_unless($site, 404);
+        $this->guardSiteAccess($site);
 
         session()->forget([
             'website_publish_site_id',
@@ -58,9 +58,7 @@ class WebsiteDomains extends Component
         $user = auth()->user();
         abort_unless($user, 403);
 
-        $site = WebsiteSite::query()
-            ->where('owner_user_id', $user->id)
-            ->find($siteId);
+        $site = WebsiteSite::query()->find($siteId);
 
         abort_unless($site, 404);
         $this->guardSiteAccess($site);
@@ -276,15 +274,6 @@ class WebsiteDomains extends Component
 
     protected function guardSiteAccess(WebsiteSite $site): void
     {
-        $user = auth()->user();
-        abort_unless($user && (int) $site->owner_user_id === (int) $user->id, 403);
-
-        $onboarding = app(AgencyOnboarding::class);
-        $project = $onboarding->activeProject($user);
-        $projectId = $project?->id;
-
-        if ($site->agency_project_id !== null && $projectId !== null && (int) $site->agency_project_id !== (int) $projectId) {
-            abort(403);
-        }
+        WebsiteSiteAccess::assertCanAccessSite(auth()->user(), $site);
     }
 }

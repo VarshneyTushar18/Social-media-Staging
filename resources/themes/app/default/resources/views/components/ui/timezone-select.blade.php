@@ -137,7 +137,7 @@
         <div
             x-cloak
             x-show="open"
-            class="absolute left-0 right-0 bottom-[calc(100%+0.35rem)] z-[90] overflow-hidden border shadow-[0_-16px_40px_-24px_rgba(15,23,42,0.35)]"
+            class="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-[90] overflow-hidden border shadow-[0_16px_40px_-24px_rgba(15,23,42,0.35)]"
             style="border-radius: var(--theme-input-radius, 0.65rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface);"
         >
             <div class="border-b p-2" style="border-color: var(--theme-border-color);">

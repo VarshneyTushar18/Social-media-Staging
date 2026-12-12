@@ -156,7 +156,7 @@ class WebsiteAuditService
             throw new RuntimeException(__('AI audit requires OpenAI as the content provider.'));
         }
 
-        $model = (string) $this->options->get('ai_content_model', 'gpt-4o-mini');
+        $model = (string) $this->options->get('ai_seo_model', $this->options->get('ai_content_model', 'gpt-4o-mini'));
         $apiKey = trim((string) $this->options->get('ai_openai_api_key', ''));
         $baseUrl = rtrim((string) $this->options->get('ai_openai_url', 'https://api.openai.com/v1'), '/');
         $startedAt = microtime(true);
@@ -264,13 +264,19 @@ class WebsiteAuditService
 
         $metrics = is_array($decoded['metrics'] ?? null) ? $decoded['metrics'] : [];
 
-        return [
+        $payload = [
             'score' => max(0, min(100, (int) ($decoded['score'] ?? 0))),
             'summary' => trim((string) ($decoded['summary'] ?? '')),
             'strengths' => $strengths,
             'fixes' => $fixes,
             'metrics' => $metrics,
         ];
+
+        if (is_array($decoded['suggested_seo_patches'] ?? null)) {
+            $payload['suggested_seo_patches'] = $decoded['suggested_seo_patches'];
+        }
+
+        return $payload;
     }
 
     /**
@@ -318,5 +324,23 @@ class WebsiteAuditService
         }
 
         return $decoded;
+    }
+
+    /**
+     * @param  array{source: string, label: string, payload: string}  $context
+     * @param  array<string, mixed>  $technical
+     * @return array<string, mixed>
+     */
+    public function analyzeWithAiForRunner(array $context, array $technical): array
+    {
+        return $this->normalizeResult($this->analyzeWithAi($context, $technical));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function lastOpenAiUsageMetrics(): array
+    {
+        return $this->lastOpenAiUsageMetrics;
     }
 }

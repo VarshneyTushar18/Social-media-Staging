@@ -6,6 +6,7 @@
     'headerItemsEnd' => [],
     'boxedLayout' => false,
     'agencyProjectContext' => null,
+    'agencyAgentSwitcherContext' => null,
 ])
 
 @php
@@ -28,6 +29,10 @@
                 <div class="ml-2 min-w-0 sm:ml-3">
                     @include('appagencyonboarding::components.header-project-picker', ['context' => $agencyProjectContext])
                 </div>
+            @endif
+
+            @if ($agencyAgentSwitcherContext)
+                @include('appagencyonboarding::components.header-agent-switcher', ['context' => $agencyAgentSwitcherContext])
             @endif
 
             @if (count($middleNavItems) > 0)

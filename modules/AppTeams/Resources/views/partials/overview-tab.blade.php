@@ -1,7 +1,5 @@
 @php
     use Modules\AppTeams\Support\TeamAgentModuleCatalog;
-
-    $chatModuleEnabled = in_array('chat', $enabled_modules, true);
 @endphp
 
 <div class="space-y-4">
@@ -78,23 +76,8 @@
             </div>
 
             @if ($canManageTeam)
-                <div class="flex flex-col gap-4 border-t px-5 py-4 sm:flex-row sm:items-center sm:justify-between" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                    <label class="inline-flex cursor-pointer items-center gap-3" data-no-loading>
-                        <input type="checkbox" value="chat" wire:model.defer="enabled_modules" class="peer sr-only" data-no-loading>
-                        <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[0.4rem] border border-slate-300 bg-white text-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-all duration-150 peer-checked:border-[color:var(--theme-accent)] peer-checked:bg-[color:var(--theme-accent)] peer-checked:[&_svg]:opacity-100">
-                            <svg viewBox="0 0 16 16" aria-hidden="true" class="h-3.5 w-3.5 opacity-0 transition-opacity duration-150" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
-                                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
-                            </svg>
-                        </span>
-                        <span class="text-sm font-medium" style="color: var(--theme-header-text-color);">{{ __('Team chat (shared across all agents)') }}</span>
-                    </label>
+                <div class="flex justify-end border-t px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
                     <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="saveTeam">{{ __('Save team') }}</x-ui.button>
-                </div>
-            @else
-                <div class="border-t px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                    <p class="text-sm" style="color: var(--theme-muted-text-color);">
-                        {{ $chatModuleEnabled ? __('Team chat is enabled for this workspace.') : __('Team chat is disabled for this workspace.') }}
-                    </p>
                 </div>
             @endif
     </div>

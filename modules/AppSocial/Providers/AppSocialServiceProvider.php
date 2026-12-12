@@ -5,6 +5,7 @@ namespace Modules\AppSocial\Providers;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 
 class AppSocialServiceProvider extends ServiceProvider
 {
@@ -26,7 +27,7 @@ class AppSocialServiceProvider extends ServiceProvider
             'label' => __('Social Media'),
             'key' => 'agent.social',
             'agent_key' => 'social',
-            'route_name' => 'portal.agents.social.overview',
+            'route_name' => AgentCatalog::primaryRoute('social'),
             'active_when' => ['portal.agents.social.*', 'portal.publishing.*', 'portal.channels', 'portal.channels.*'],
             'icon' => 'fa-solid fa-share-nodes',
             'order' => 10,

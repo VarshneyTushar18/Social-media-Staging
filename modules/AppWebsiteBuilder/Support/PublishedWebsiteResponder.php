@@ -17,13 +17,20 @@ class PublishedWebsiteResponder
             (string) ($raw['user_prompt'] ?? ''),
         );
 
+        $content = WebsitePageSeo::ensureStructure($content);
         $currentPage = WebsiteMultiPage::normalizeCurrentPage($page, $content);
+        $publicBase = ($site->subdomain_slug ?? '') !== ''
+            ? WebsitePublishConfig::publicUrl((string) $site->subdomain_slug)
+            : null;
+        $pageSeo = WebsitePageSeo::forPage($content, $currentPage, $site, $publicBase);
 
         return view('appwebsitebuilder::published.page', [
             'site' => $site,
             'content' => $content,
             'currentPage' => $currentPage,
             'navMode' => WebsiteMultiPage::NAV_MODE_PUBLISHED,
+            'pageSeo' => $pageSeo,
+            'publicBase' => $publicBase,
         ]);
     }
 }

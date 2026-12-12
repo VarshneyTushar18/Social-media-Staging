@@ -8,7 +8,7 @@
 @endphp
 
 <div
-    class="min-w-0 max-w-full space-y-8 lg:space-y-10"
+    class="min-w-0 max-w-full space-y-6 lg:space-y-7"
     x-data="{
         draggingId: null,
         saveTimeout: null,
@@ -85,7 +85,7 @@
     </div>
 
     @if (($welcomeItems ?? []) !== [])
-        <div class="min-w-0 max-w-full space-y-7 lg:space-y-8">
+        <div class="min-w-0 max-w-full space-y-6">
             @foreach ($welcomeItems as $item)
                 <section wire:key="dashboard-welcome-{{ $item['id'] }}" class="min-w-0 max-w-full">
                     {!! $item['content'] !!}
@@ -102,7 +102,7 @@
     @elseif ($dashboardItems !== [])
         <div
             x-ref="board"
-            class="min-w-0 max-w-full grid gap-x-5 gap-y-8 lg:gap-y-10 lg:grid-cols-12"
+            class="min-w-0 max-w-full grid gap-x-5 gap-y-6 lg:gap-y-7 lg:grid-cols-12"
         >
             @foreach ($dashboardItems as $item)
                 <section

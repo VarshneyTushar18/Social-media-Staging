@@ -11,6 +11,7 @@ use App\Http\Middleware\EnsureAgencyOnboarding;
 use App\Http\Middleware\InjectDemoThemeSwitcher;
 use App\Http\Middleware\PreventDemoModeWriteOperations;
 use App\Http\Middleware\ResolveUserPlanState;
+use App\Http\Middleware\SetPerformanceHeaders;
 use App\Http\Middleware\SetAgencyActiveAgent;
 use Illuminate\Http\Request;
 use Modules\AdminLanguages\Http\Middleware\SetLocale;
@@ -50,6 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureAdminAccess::class,
             PreventDemoModeWriteOperations::class,
             InjectDemoThemeSwitcher::class,
+            SetPerformanceHeaders::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

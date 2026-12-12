@@ -17,7 +17,7 @@ class InstallerState
 
     public function isInstalled(): bool
     {
-        if (filter_var(env('APP_INSTALLED', false), FILTER_VALIDATE_BOOL)) {
+        if (config('app.installed')) {
             return true;
         }
 

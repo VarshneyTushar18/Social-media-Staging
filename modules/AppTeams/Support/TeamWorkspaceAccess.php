@@ -200,9 +200,15 @@ class TeamWorkspaceAccess
             return true;
         }
 
-        $teamProjectId = AgencyProjectScope::projectIdForTeam($team);
+        $teamProjectId = AgencyProjectScope::explicitProjectIdForTeam($team);
 
-        return $teamProjectId !== null && $teamProjectId === $activeProjectId;
+        if ($teamProjectId !== null && $teamProjectId > 0) {
+            return $teamProjectId === $activeProjectId;
+        }
+
+        $primaryProjectId = AgencyProjectScope::primaryProjectIdForOwner((int) $user->id);
+
+        return $primaryProjectId !== null && $primaryProjectId === $activeProjectId;
     }
 
     public static function syncSessionTeamWithActiveProject(?User $user): void
@@ -229,7 +235,8 @@ class TeamWorkspaceAccess
             return;
         }
 
-        $teamProjectId = AgencyProjectScope::projectIdForTeam($team);
+        $teamProjectId = AgencyProjectScope::explicitProjectIdForTeam($team)
+            ?? AgencyProjectScope::primaryProjectIdForOwner((int) $user->id);
 
         if ($teamProjectId !== null && $teamProjectId > 0 && $teamProjectId !== $activeProjectId) {
             session()->forget('portal_team_id');
@@ -426,18 +433,27 @@ class TeamWorkspaceAccess
         // to registry defaults. An explicit empty array means "all configurable
         // modules disabled" and must be preserved.
         if (! is_array($modules)) {
-            return collect(array_merge(
+            return self::normalizeModuleList(array_merge(
                 TeamPermissionRegistry::defaultEnabledModuleKeys(),
                 $alwaysEnabledModules
-            ))
-                ->unique()
-                ->values()
-                ->all();
+            ));
         }
 
-        return collect(array_merge($modules, $alwaysEnabledModules))
+        return self::normalizeModuleList(array_merge($modules, $alwaysEnabledModules));
+    }
+
+    /**
+     * @param  array<int, mixed>  $modules
+     * @return array<int, string>
+     */
+    public static function normalizeModuleList(array $modules): array
+    {
+        static $retired = ['chat'];
+
+        return collect($modules)
             ->filter()
             ->map(fn ($module) => (string) $module)
+            ->reject(fn (string $module) => in_array($module, $retired, true))
             ->unique()
             ->values()
             ->all();

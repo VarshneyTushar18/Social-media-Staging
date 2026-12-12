@@ -1,10 +1,15 @@
 @props([
     'align' => 'left',
     'width' => '56',
+    'position' => 'below',
 ])
 
 @php
-    $alignClass = $align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left';
+    $alignClass = $align === 'right' ? 'right-0' : 'left-0';
+    $alignClass .= $position === 'above'
+        ? ($align === 'right' ? ' origin-bottom-right' : ' origin-bottom-left')
+        : ($align === 'right' ? ' origin-top-right' : ' origin-top-left');
+    $positionClass = $position === 'above' ? 'bottom-full mb-2' : 'top-full mt-2';
     $widthClass = match ($width) {
         'auto' => 'w-max min-w-[9.25rem]',
         'full' => 'w-full',
@@ -24,7 +29,7 @@
         x-on:click.stop
         x-on:click.outside="open = false"
         x-on:keydown.escape.window="open = false"
-        class="absolute {{ $alignClass }} z-50 mt-2 {{ $widthClass }} overflow-hidden rounded-[1.1rem] border p-1.5 shadow-[0_18px_38px_-18px_rgba(15,23,42,0.22)]"
+        class="absolute {{ $alignClass }} {{ $positionClass }} z-50 {{ $widthClass }} overflow-hidden rounded-[1.1rem] border p-1.5 shadow-[0_18px_38px_-18px_rgba(15,23,42,0.22)]"
         style="border-color: color-mix(in srgb, var(--theme-border-color) 78%, transparent 22%); background-color: var(--theme-surface-base);"
     >
         {{ $slot }}

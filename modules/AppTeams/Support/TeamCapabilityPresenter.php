@@ -24,7 +24,6 @@ class TeamCapabilityPresenter
 
         $moduleAccess = TeamAgentModuleCatalog::moduleAccessForEnabledAgents($planUser, $enabledAgents);
         $enabledModules = TeamWorkspaceAccess::enabledModules($team);
-        $chatEnabled = in_array('chat', $enabledModules, true);
 
         $enabledFeatures = TeamWorkspaceAccess::storedEnabledAgentFeatures($team)
             ?? $moduleAccess['features'];
@@ -40,7 +39,7 @@ class TeamCapabilityPresenter
                 ->all();
         }
 
-        return self::buildGroups($planUser, $enabledAgents, $enabledModules, $enabledFeatures, $chatEnabled);
+        return self::buildGroups($planUser, $enabledAgents, $enabledModules, $enabledFeatures);
     }
 
     /**
@@ -52,16 +51,9 @@ class TeamCapabilityPresenter
     public static function fromAgentSelection(
         ?User $planUser,
         array $enabledAgents,
-        bool $chatEnabled,
     ): array {
         $moduleAccess = TeamAgentModuleCatalog::moduleAccessForEnabledAgents($planUser, $enabledAgents);
-        $registryModules = $moduleAccess['registry'];
-
-        if ($chatEnabled) {
-            $registryModules[] = 'chat';
-        }
-
-        $registryModules = array_values(array_unique($registryModules));
+        $registryModules = TeamWorkspaceAccess::normalizeModuleList($moduleAccess['registry']);
         $alwaysEnabled = TeamPermissionRegistry::alwaysEnabledModuleKeys();
         $registryModules = array_values(array_unique(array_merge($registryModules, $alwaysEnabled)));
 
@@ -70,7 +62,6 @@ class TeamCapabilityPresenter
             $enabledAgents,
             $registryModules,
             $moduleAccess['features'],
-            $chatEnabled,
         );
     }
 
@@ -85,7 +76,6 @@ class TeamCapabilityPresenter
         array $enabledAgents,
         array $enabledRegistryModules,
         array $enabledFeatures,
-        bool $chatEnabled,
     ): array {
         $groups = [];
         $moduleLabels = TeamPermissionRegistry::moduleLabels(true);
@@ -148,10 +138,6 @@ class TeamCapabilityPresenter
             }
 
             $workspaceCapabilities[] = (string) ($moduleLabels[$moduleKey] ?? str($moduleKey)->headline());
-        }
-
-        if ($chatEnabled && ! in_array('chat', $assignedRegistryKeys, true)) {
-            $workspaceCapabilities[] = (string) ($moduleLabels['chat'] ?? __('Team chat'));
         }
 
         if ($workspaceCapabilities !== []) {

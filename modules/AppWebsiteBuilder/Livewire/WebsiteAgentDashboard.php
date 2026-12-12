@@ -14,6 +14,7 @@ use Modules\AppWebsiteBuilder\Support\WebsiteDomainProviders;
 use Modules\AppWebsiteBuilder\Support\WebsiteDomainRegistrarResolver;
 use Modules\AppWebsiteBuilder\Support\WebsitePublishConfig;
 use Modules\AppWebsiteBuilder\Support\WebsiteSectionPublishGuard;
+use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteCard;
 use Modules\AppWebsiteBuilder\Support\WebsiteSubdomain;
 
@@ -138,11 +139,10 @@ class WebsiteAgentDashboard extends Component
         $provider = strtolower(trim($provider));
         abort_unless(WebsiteDomainRegistrarResolver::supports($provider), 422);
 
-        $site = WebsiteSite::query()
-            ->where('owner_user_id', $user->id)
-            ->find($siteId);
+        $site = WebsiteSite::query()->find($siteId);
 
         abort_unless($site, 404);
+        $this->guardSiteAccess($site);
 
         $this->publishDomainSiteId = $siteId;
         $this->publishDomainProvider = $provider;
@@ -172,11 +172,10 @@ class WebsiteAgentDashboard extends Component
         $user = auth()->user();
         abort_unless($user, 403);
 
-        $site = WebsiteSite::query()
-            ->where('owner_user_id', $user->id)
-            ->find($siteId);
+        $site = WebsiteSite::query()->find($siteId);
 
         abort_unless($site, 404);
+        $this->guardSiteAccess($site);
 
         $this->deleteSiteId = $siteId;
         $this->deleteSiteName = (string) $site->name;
@@ -230,7 +229,7 @@ class WebsiteAgentDashboard extends Component
 
         if (Schema::hasTable('website_sites') && $user) {
             $sites = WebsiteSite::query()
-                ->forProject($project?->id, (int) $user->id)
+                ->forProject($project?->id, WebsiteSiteAccess::siteOwnerUserId($user))
                 ->orderByDesc('created_at')
                 ->limit(20)
                 ->get();
@@ -272,15 +271,6 @@ class WebsiteAgentDashboard extends Component
 
     protected function guardSiteAccess(WebsiteSite $site): void
     {
-        $user = auth()->user();
-        abort_unless($user && (int) $site->owner_user_id === (int) $user->id, 403);
-
-        $onboarding = app(AgencyOnboarding::class);
-        $project = $onboarding->activeProject($user);
-        $projectId = $project?->id;
-
-        if ($site->agency_project_id !== null && $projectId !== null && (int) $site->agency_project_id !== (int) $projectId) {
-            abort(403);
-        }
+        WebsiteSiteAccess::assertCanAccessSite(auth()->user(), $site);
     }
 }

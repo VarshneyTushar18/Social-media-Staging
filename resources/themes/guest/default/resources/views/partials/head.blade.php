@@ -9,6 +9,12 @@
     $siteFaviconType = site_favicon_type($siteFavicon);
     $siteTitle = trim((string) $gaOptions->get('website_title', ''));
     $siteTitle = $siteTitle !== '' ? $siteTitle : config('site.title', config('app.name', 'Laravel'));
+    $bunnyFontHref = theme_bunny_font_href('guest');
+    $cardRadius = theme_setting('card_radius', 'guest', 14);
+    $inputRadius = theme_setting('input_radius', 'guest', 10);
+    $buttonRadius = theme_setting('button_radius', 'guest', 12);
+    $pageMaxWidth = theme_setting('page_max_width', 'guest', '120rem');
+    $sectionSpacing = theme_setting('section_spacing', 'guest', '5rem');
 @endphp
 
 <title>
@@ -30,20 +36,16 @@
 <link rel="icon" href="{{ $siteFavicon }}" type="{{ $siteFaviconType }}">
 <link rel="apple-touch-icon" href="{{ $siteFavicon }}">
 
-<link rel="preconnect" href="https://fonts.bunny.net">
-<link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800|instrument-sans:400,500,600,700|plus-jakarta-sans:400,500,600,700,800|manrope:400,500,600,700,800|outfit:400,500,600,700,800|sora:400,500,600,700,800|space-grotesk:400,500,600,700|public-sans:400,500,600,700,800|ibm-plex-sans:400,500,600,700|dm-sans:400,500,600,700,800" rel="stylesheet" />
-<link rel="stylesheet" href="{{ theme_shared_asset('plugins/fontawesome/css/fontawesome.css') }}">
-<link rel="stylesheet" href="{{ theme_shared_asset('plugins/fontawesome/css/solid.css') }}">
-<link rel="stylesheet" href="{{ theme_shared_asset('plugins/fontawesome/css/regular.css') }}">
-<link rel="stylesheet" href="{{ theme_shared_asset('plugins/fontawesome/css/brands.css') }}">
-<link rel="stylesheet" href="{{ theme_shared_asset('plugins/flags/flag-icon.css') }}">
-@php
-    $cardRadius = theme_setting('card_radius', 'guest', 14);
-    $inputRadius = theme_setting('input_radius', 'guest', 10);
-    $buttonRadius = theme_setting('button_radius', 'guest', 12);
-    $pageMaxWidth = theme_setting('page_max_width', 'guest', '120rem');
-    $sectionSpacing = theme_setting('section_spacing', 'guest', '5rem');
-@endphp
+<link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+@if ($bunnyFontHref)
+    <link rel="preload" as="style" href="{{ $bunnyFontHref }}" fetchpriority="high">
+    <link href="{{ $bunnyFontHref }}" rel="stylesheet">
+@endif
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/fontawesome.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/solid.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/regular.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/brands.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/flags/flag-icon.css'), 'preload' => false])
 <style>
     :root,
     html[data-theme-resolved='dark'] {
@@ -831,4 +833,4 @@
 @if (filled(theme_setting('custom_js', 'guest')))
     <script>{!! theme_setting('custom_js', 'guest') !!}</script>
 @endif
-{!! theme_vite('guest', ['assets/js/app.js', 'resources/themes/shared/js/highcharts.js', 'resources/themes/shared/js/image-editor.js']) !!}
+{!! theme_vite('guest', theme_vite_entry_points('guest')) !!}

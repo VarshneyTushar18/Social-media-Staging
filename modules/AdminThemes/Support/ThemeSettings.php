@@ -8,6 +8,11 @@ use Illuminate\Support\Str;
 
 class ThemeSettings
 {
+    /**
+     * @var array<string, array<string, mixed>>
+     */
+    protected array $resolvedValues = [];
+
     protected array $fontStacks = [
         'inter' => '"Inter", ui-sans-serif, system-ui, sans-serif',
         'instrument-sans' => '"Instrument Sans", ui-sans-serif, system-ui, sans-serif',
@@ -103,11 +108,17 @@ class ThemeSettings
 
     public function values(Theme $theme): array
     {
+        $cacheKey = $theme->id();
+
+        if (isset($this->resolvedValues[$cacheKey])) {
+            return $this->resolvedValues[$cacheKey];
+        }
+
         $stored = $this->options->get($this->optionKey($theme), []);
         $stored = is_string($stored) ? json_decode($stored, true) : $stored;
         $stored = is_array($stored) ? $stored : [];
 
-        return $this->sanitize($theme, array_replace($this->defaults($theme), $stored));
+        return $this->resolvedValues[$cacheKey] = $this->sanitize($theme, array_replace($this->defaults($theme), $stored));
     }
 
     public function get(Theme $theme, string $key, mixed $default = null): mixed
@@ -117,6 +128,7 @@ class ThemeSettings
 
     public function set(Theme $theme, array $settings): void
     {
+        unset($this->resolvedValues[$theme->id()]);
         $this->options->set($this->optionKey($theme), $this->sanitize($theme, $settings));
     }
 

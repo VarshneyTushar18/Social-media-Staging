@@ -65,13 +65,7 @@ class WebsiteExternalPageSnapshot
 
         $startedAt = microtime(true);
 
-        $response = Http::timeout(10)
-            ->withOptions(['verify' => $verify, 'allow_redirects' => ['max' => 5]])
-            ->withHeaders([
-                'User-Agent' => 'Stackposts-WebsiteAudit/1.0',
-                'Accept' => 'text/html,application/xhtml+xml',
-            ])
-            ->get($safeUrl);
+        [$response, $safeUrl] = $this->getWithSafeRedirects($safeUrl, $verify);
 
         $responseTimeMs = (int) round((microtime(true) - $startedAt) * 1000);
 
@@ -104,6 +98,63 @@ class WebsiteExternalPageSnapshot
         if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
             throw new RuntimeException(__('That URL is not allowed.'));
         }
+    }
+
+    /**
+     * @return array{0: \Illuminate\Http\Client\Response, 1: string}
+     */
+    protected function getWithSafeRedirects(string $url, mixed $verify): array
+    {
+        $current = $url;
+        $lastResponse = null;
+
+        for ($hop = 0; $hop < 5; $hop++) {
+            $lastResponse = Http::timeout(10)
+                ->withOptions(['verify' => $verify, 'allow_redirects' => false])
+                ->withHeaders([
+                    'User-Agent' => 'Stackposts-WebsiteAudit/1.0',
+                    'Accept' => 'text/html,application/xhtml+xml',
+                ])
+                ->get($current);
+
+            if (! in_array($lastResponse->status(), [301, 302, 303, 307, 308], true)) {
+                return [$lastResponse, $current];
+            }
+
+            $location = trim((string) $lastResponse->header('Location'));
+
+            if ($location === '') {
+                throw new RuntimeException(__('Could not fetch that page.'));
+            }
+
+            $current = $this->assertSafePublicUrl($this->resolveRedirectLocation($current, $location));
+        }
+
+        throw new RuntimeException(__('Too many redirects.'));
+    }
+
+    protected function resolveRedirectLocation(string $currentUrl, string $location): string
+    {
+        if (Str::startsWith($location, ['http://', 'https://'])) {
+            return $location;
+        }
+
+        $parts = parse_url($currentUrl);
+        $scheme = (string) ($parts['scheme'] ?? 'https');
+        $host = (string) ($parts['host'] ?? '');
+
+        if (Str::startsWith($location, '//')) {
+            return $scheme.':'.$location;
+        }
+
+        if (Str::startsWith($location, '/')) {
+            return $scheme.'://'.$host.$location;
+        }
+
+        $path = (string) ($parts['path'] ?? '/');
+        $dir = rtrim(dirname($path), '/\\');
+
+        return $scheme.'://'.$host.($dir !== '' && $dir !== '.' ? $dir.'/' : '/').$location;
     }
 
     protected function matchTag(string $html, string $tag): string

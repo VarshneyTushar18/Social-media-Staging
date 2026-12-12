@@ -218,6 +218,18 @@ if (! function_exists('credit_summary')) {
     }
 }
 
+if (! function_exists('credit_workspace_summary')) {
+    /**
+     * Credit summary for the workspace plan owner (agency team billing).
+     */
+    function credit_workspace_summary(?\Modules\AdminUser\Models\User $actor): array
+    {
+        $owner = \Modules\AppCredits\Support\CreditBillingUser::resolve($actor);
+
+        return credit_service()->summary($owner);
+    }
+}
+
 if (! function_exists('consume_credits')) {
     function consume_credits(?\Modules\AdminUser\Models\User $user, string $actionKey, array $attributes = []): \Modules\AppCredits\Models\CreditUsageLog
     {

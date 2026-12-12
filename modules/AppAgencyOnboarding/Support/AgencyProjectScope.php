@@ -81,17 +81,44 @@ class AgencyProjectScope
             return null;
         }
 
-        if (self::teamsColumnExists()) {
-            $projectId = (int) ($team->agency_project_id ?? 0);
+        $explicit = self::explicitProjectIdForTeam($team);
 
-            if ($projectId > 0) {
-                return $projectId;
-            }
+        if ($explicit !== null) {
+            return $explicit;
         }
 
         $ownerId = (int) $team->owner_user_id;
 
-        return $ownerId > 0 ? self::defaultProjectIdForOwner($ownerId) : null;
+        return $ownerId > 0 ? self::primaryProjectIdForOwner($ownerId) : null;
+    }
+
+    public static function explicitProjectIdForTeam(?Team $team): ?int
+    {
+        if ($team === null || ! self::teamsColumnExists()) {
+            return null;
+        }
+
+        $projectId = (int) ($team->agency_project_id ?? 0);
+
+        return $projectId > 0 ? $projectId : null;
+    }
+
+    /**
+     * The owner's first completed workspace (stable; does not follow the active project switcher).
+     */
+    public static function primaryProjectIdForOwner(int $ownerUserId): ?int
+    {
+        if ($ownerUserId <= 0 || ! Schema::hasTable('agency_projects')) {
+            return null;
+        }
+
+        $first = AgencyProject::query()
+            ->where('owner_user_id', $ownerUserId)
+            ->whereNotNull('setup_completed_at')
+            ->orderBy('id')
+            ->value('id');
+
+        return $first ? (int) $first : null;
     }
 
     public static function projectForTeam(?Team $team): ?AgencyProject

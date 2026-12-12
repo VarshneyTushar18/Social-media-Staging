@@ -51,7 +51,7 @@ return new class extends Migration
             ->pluck('owner_user_id');
 
         foreach ($ownerIds as $ownerId) {
-            $projectId = AgencyProjectScope::defaultProjectIdForOwner((int) $ownerId);
+            $projectId = AgencyProjectScope::primaryProjectIdForOwner((int) $ownerId);
 
             if ($projectId === null) {
                 continue;

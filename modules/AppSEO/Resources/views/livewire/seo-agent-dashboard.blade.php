@@ -1,100 +1,126 @@
-<div class="space-y-6">
+<div class="space-y-6 min-w-0">
     @php
         $projectName = $project?->name ?? __('Project');
-        $agentColor = $agent['color'] ?? '#0d9488';
     @endphp
 
-    <x-ui.sub-header
-        :eyebrow="$projectName.' / '.__('SEO')"
-        :title="__('SEO dashboard')"
-        :description="__('Audits, tracked keywords, and content briefs for this project.')"
-    >
-        <x-slot:actions>
-            <x-ui.button type="button" wire:click="openNewAudit">
-                <i class="fa-solid fa-plus mr-2 text-[11px]"></i>
-                {{ __('Start site audit') }}
-            </x-ui.button>
-        </x-slot:actions>
-    </x-ui.sub-header>
+    <div class="min-w-0 scroll-mt-[calc(var(--app-shell-header-height,79px)+0.75rem)] pt-2 sm:pt-3">
+        <x-ui.sub-header
+            :eyebrow="$projectName.' / '.__('SEO')"
+            :title="__('SEO health check')"
+            :description="__('Technical signals plus AI interpretation. Cached public fetches are free.')"
+        />
+    </div>
 
     @if (session('success'))
         <x-ui.alert variant="success" :description="session('success')" inline />
     @endif
 
-    <div class="grid gap-4 sm:grid-cols-3">
-        @foreach ([
-            ['label' => __('Audits'), 'value' => $metrics['audits'], 'hint' => __('Completed scans')],
-            ['label' => __('Keywords tracked'), 'value' => $metrics['keywords'], 'hint' => __('Rank monitoring')],
-            ['label' => __('Content briefs'), 'value' => $metrics['briefs'], 'hint' => __('Ready to write')],
-        ] as $card)
-            <x-ui.card class="space-y-2 p-5">
-                <p class="text-xs font-semibold uppercase tracking-wide" style="color: var(--theme-muted-text-color);">{{ $card['label'] }}</p>
-                <p class="text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ $card['value'] }}</p>
-                <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ $card['hint'] }}</p>
-            </x-ui.card>
-        @endforeach
-    </div>
-
-    <x-ui.card class="p-6 sm:p-8">
-        <div class="flex flex-col items-center gap-4 py-6 text-center sm:py-10">
-            <span
-                class="inline-flex h-14 w-14 items-center justify-center rounded-2xl text-lg font-bold text-white"
-                style="background: {{ $agentColor }};"
-            >SE</span>
-            <div class="max-w-md space-y-2">
-                <p class="text-lg font-semibold" style="color: var(--theme-header-text-color);">
-                    {{ __('No SEO work started yet') }}
-                </p>
-                <p class="text-sm leading-relaxed" style="color: var(--theme-muted-text-color);">
-                    {{ __('Run your first audit or add keywords from the Workspace. Metrics stay at zero until you create them here.') }}
-                </p>
-            </div>
-            <x-ui.button type="button" wire:click="openNewAudit">
-                <i class="fa-solid fa-plus mr-2 text-[11px]"></i>
-                {{ __('Start site audit') }}
+    <x-ui.card class="relative p-6 sm:p-8 space-y-4">
+        <div wire:loading.class="pointer-events-none opacity-50" wire:target="runSeoAudit" class="space-y-4 transition-opacity duration-200">
+            <x-ui.input
+                wire:model="auditUrl"
+                :label="__('Website URL')"
+                placeholder="https://example.com"
+                autocomplete="off"
+                wire:loading.attr="disabled"
+                wire:target="runSeoAudit"
+            />
+            @error('auditUrl')
+                <p class="text-sm font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
+            @enderror
+            <p class="text-sm" style="color: var(--theme-muted-text-color);">
+                {{ __('AI cost: :credits per successful run.', ['credits' => $aiCostLabel]) }}
+                @if ($aiRunsRemaining)
+                    · {{ $aiRunsRemaining }}
+                @endif
+                @if ($nonAiRemaining)
+                    · {{ $nonAiRemaining }}
+                @endif
+            </p>
+            <label class="flex cursor-pointer items-center gap-2 text-sm" style="color: var(--theme-muted-text-color);">
+                <input type="checkbox" wire:model.live="forceFreshAudit" class="rounded border-slate-300 text-[var(--theme-accent)] focus:ring-[var(--theme-accent)]" wire:loading.attr="disabled" wire:target="runSeoAudit" />
+                {{ __('Run fresh audit (new scan, may use a credit)') }}
+            </label>
+            <x-ui.button type="button" wire:click="runSeoAudit" wire:loading.attr="disabled" wire:target="runSeoAudit" class="min-w-[12rem]">
+                <span wire:loading.remove wire:target="runSeoAudit">
+                    <i class="fa-solid fa-heart-pulse mr-2 text-[11px]"></i>
+                    {{ __('Run health check') }}
+                </span>
+                <span wire:loading.flex wire:target="runSeoAudit" class="inline-flex items-center gap-2">
+                    <x-ui.spinner size="sm" tone="white" />
+                    {{ __('Please wait…') }}
+                </span>
             </x-ui.button>
         </div>
+
+        @include('appwebsitebuilder::partials.audit-run-progress-panel', ['wireTarget' => 'runSeoAudit'])
     </x-ui.card>
 
-    @if ($showNewAuditModal)
-        <div
-            class="fixed inset-0 z-[80] flex items-center justify-center p-4"
-            style="background: rgba(15, 23, 42, 0.55);"
-            wire:keydown.escape.window="closeNewAudit"
-        >
-            <div
-                class="w-full max-w-md rounded-2xl border p-6 shadow-xl"
-                style="border-color: rgba(var(--theme-border-color-rgb), 0.65); background: var(--theme-surface-overlay);"
-                wire:click.outside="closeNewAudit"
-            >
-                <h2 class="text-lg font-semibold" style="color: var(--theme-header-text-color);">
-                    {{ __('Start site audit') }}
-                </h2>
-                <p class="mt-2 text-sm" style="color: var(--theme-muted-text-color);">
-                    {{ __('Name the property you want to audit (site URL or label).') }}
-                </p>
-
-                <form wire:submit="startAudit" class="mt-5 space-y-4">
-                    <x-ui.input
-                        wire:model="auditSiteName"
-                        :label="__('Site or property name')"
-                        :placeholder="__('e.g. Main marketing site')"
-                        autofocus
-                    />
-                    @error('auditSiteName')
-                        <p class="text-sm text-red-600">{{ $message }}</p>
-                    @enderror
-
-                    <div class="flex justify-end gap-2 pt-2">
-                        <x-ui.button type="button" variant="outline" wire:click="closeNewAudit">
-                            {{ __('Cancel') }}
-                        </x-ui.button>
-                        <x-ui.button type="submit">
-                            {{ __('Start audit') }}
-                        </x-ui.button>
-                    </div>
-                </form>
-            </div>
+    @if (is_array($auditResult))
+        <div wire:loading.class="pointer-events-none opacity-40" wire:target="runSeoAudit" class="transition-opacity duration-200">
+        @include('appwebsitebuilder::partials.audit-result-report', [
+            'auditResult' => $auditResult,
+            'auditRunId' => $auditRunId,
+            'sectionId' => 'seo-audit-report',
+            'generatedAt' => $auditReportGeneratedAt,
+            'showClose' => true,
+            'closeAction' => 'clearAuditReport',
+        ])
         </div>
     @endif
+
+    <x-ui.card class="p-6 sm:p-8 space-y-4">
+        <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Audit history') }}</h2>
+        @if (count($auditHistory ?? []) === 0)
+            <p class="text-sm" style="color: var(--theme-muted-text-color);">
+                {{ __('Past health checks for this project will appear here after you run an audit.') }}
+            </p>
+        @else
+            <ul
+                class="divide-y"
+                style="border-color: rgba(var(--theme-border-color-rgb), 0.4);"
+            >
+                @foreach ($auditHistory as $entry)
+                    @php
+                        $historyRunId = (int) ($entry['run_id'] ?? 0);
+                        $historyScore = (int) ($entry['score'] ?? 0);
+                        $scoreColor = $historyScore >= 75 ? 'text-emerald-600' : ($historyScore >= 50 ? 'text-amber-600' : 'text-rose-600');
+                        $isActive = $historyRunId > 0 && (int) ($auditRunId ?? 0) === $historyRunId;
+                    @endphp
+                    <li
+                        wire:key="hist-{{ $historyRunId }}"
+                        class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between {{ $isActive ? 'rounded-lg bg-[color-mix(in_srgb,var(--theme-accent)_8%,transparent)] px-2 -mx-2' : '' }}"
+                    >
+                        <div class="min-w-0">
+                            <p class="break-all text-sm font-semibold" style="color: var(--theme-header-text-color);">
+                                {{ e((string) ($entry['target_label'] ?? __('Website'))) }}
+                            </p>
+                            <p class="mt-0.5 text-xs" style="color: var(--theme-muted-text-color);">
+                                {{ ! empty($entry['used_ai']) ? __('AI review') : __('Checklist review') }}
+                                @if (! empty($entry['created_at']))
+                                    · {{ $entry['created_at'] }}
+                                @endif
+                            </p>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-3">
+                            <div class="text-right">
+                                <p class="text-xl font-bold tabular-nums {{ $scoreColor }}">{{ $historyScore }}</p>
+                                <p class="text-[10px] font-semibold uppercase tracking-wide" style="color: var(--theme-muted-text-color);">{{ __('Score') }}</p>
+                            </div>
+                            @if ($historyRunId > 0)
+                                <x-ui.button
+                                    :href="route('portal.agents.seo.dashboard', ['run' => $historyRunId])"
+                                    variant="outline"
+                                    size="sm"
+                                    wire:navigate
+                                >
+                                    {{ __('View report') }}
+                                </x-ui.button>
+                            @endif
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </x-ui.card>
 </div>

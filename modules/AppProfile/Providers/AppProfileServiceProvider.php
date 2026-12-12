@@ -5,6 +5,8 @@ namespace Modules\AppProfile\Providers;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard;
+use Modules\AppCredits\Support\CreditBillingUser;
+use Modules\AppCredits\Support\CreditService;
 use Modules\AppCredits\Support\PortalCreditAccess;
 
 class AppProfileServiceProvider extends ServiceProvider
@@ -26,9 +28,13 @@ class AppProfileServiceProvider extends ServiceProvider
             'surfaces' => ['workspace'],
             'order' => 10,
             'data' => fn ($user) => (function () use ($user) {
-                $user?->loadMissing(['plan', 'nextPlan']);
+                $billingUser = CreditBillingUser::resolve($user);
+                $billingUser?->loadMissing(['plan', 'nextPlan']);
 
-                $credits = credit_summary($user);
+                $credits = function_exists('credit_workspace_summary')
+                    ? credit_workspace_summary($user)
+                    : credit_summary($billingUser);
+                $usageBreakdown = app(CreditService::class)->usageBreakdown($billingUser, 5);
                 $used = (int) ($credits['used'] ?? 0);
                 $remaining = $credits['remaining'];
                 $unlimited = (bool) ($credits['unlimited'] ?? false);
@@ -39,10 +45,11 @@ class AppProfileServiceProvider extends ServiceProvider
 
                 return [
                     'user' => $user,
+                    'billingUser' => $billingUser,
                     'todayLabel' => now()->translatedFormat('d M Y'),
-                    'planName' => $user?->plan?->name ?? __('No plan assigned'),
-                    'planExpiryLabel' => $user?->plan_expires_at
-                        ? __('Expires: :date', ['date' => $user->plan_expires_at->format('Y-m-d')])
+                    'planName' => $billingUser?->plan?->name ?? __('No plan assigned'),
+                    'planExpiryLabel' => $billingUser?->plan_expires_at
+                        ? __('Expires: :date', ['date' => $billingUser->plan_expires_at->format('Y-m-d')])
                         : __('Expires: Unlimited'),
                     'credits' => [
                         'used' => $used,
@@ -50,7 +57,12 @@ class AppProfileServiceProvider extends ServiceProvider
                         'unlimited' => $unlimited,
                         'limit' => $limit,
                         'usage_percent' => $usagePercent,
+                        'charges_count' => (int) ($credits['charges_count'] ?? 0),
+                        'started_at' => $credits['started_at'] ?? null,
+                        'last_consumed_at' => $credits['last_consumed_at'] ?? null,
                     ],
+                    'usageBreakdown' => $usageBreakdown,
+                    'usesWorkspaceBilling' => $billingUser && $user && (int) $billingUser->id !== (int) $user->id,
                     'canViewPortalCredits' => PortalCreditAccess::userCanViewPortalCredits($user)
                         && Route::has('portal.credits'),
                     'portalCreditsUrl' => Route::has('portal.credits') ? route('portal.credits') : null,

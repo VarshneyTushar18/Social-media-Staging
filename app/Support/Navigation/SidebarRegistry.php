@@ -122,6 +122,33 @@ class SidebarRegistry
     {
         $item['key'] = $this->resolveItemKey($item);
 
+        $agentKey = (string) ($item['agent_key'] ?? '');
+
+        if (
+            $agentKey !== ''
+            && class_exists(\Modules\AppAgencyOnboarding\Support\AgentCatalog::class)
+        ) {
+            $agentMeta = \Modules\AppAgencyOnboarding\Support\AgentCatalog::get($agentKey);
+
+            if (is_array($agentMeta)) {
+                $item['agent_color'] = (string) ($agentMeta['color'] ?? '');
+                $item['agent_short'] = (string) ($agentMeta['short'] ?? '');
+            }
+        }
+
+        if (
+            ! $forEditor
+            && $agentKey !== ''
+            && class_exists(\Modules\AppAgencyOnboarding\Support\AgentCatalog::class)
+            && \Modules\AppAgencyOnboarding\Support\AgentCatalog::isPreview($agentKey)
+        ) {
+            $item['disabled'] = true;
+            $item['suffix'] = $item['suffix'] ?? __('Soon');
+            $item['route'] = '#';
+            unset($item['route_name'], $item['route_params'], $item['children_resolver']);
+            $item['children'] = [];
+        }
+
         if (! isset($item['route']) && isset($item['route_name']) && Route::has($item['route_name'])) {
             $params = (array) ($item['route_params'] ?? []);
             $path = $params === []
@@ -297,6 +324,32 @@ class SidebarRegistry
         $onboarding = app(\Modules\AppAgencyOnboarding\Support\AgencyOnboarding::class);
 
         if ($user === null || ! $onboarding->shouldFilterPortalNavigationByAgent($user)) {
+            return true;
+        }
+
+        if ($sectionKey === 'agent-coming-soon') {
+            return $onboarding->isMainHubRequest();
+        }
+
+        if ($sectionKey === 'agents') {
+            $itemAgentKey = (string) ($item['agent_key'] ?? '');
+
+            if (
+                $itemAgentKey !== ''
+                && class_exists(\Modules\AppAgencyOnboarding\Support\AgentCatalog::class)
+                && \Modules\AppAgencyOnboarding\Support\AgentCatalog::isPreview($itemAgentKey)
+            ) {
+                return false;
+            }
+
+            if ($onboarding->shouldFilterPortalNavigationByAgent($user) && ! $onboarding->isMainHubRequest()) {
+                if ($itemAgentKey === '') {
+                    return true;
+                }
+
+                return $itemAgentKey === $onboarding->currentAgentContext($user);
+            }
+
             return true;
         }
 

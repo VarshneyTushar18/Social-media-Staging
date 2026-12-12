@@ -464,6 +464,21 @@ class WebsiteTechnicalAudit
             return 0;
         }
 
+        $urlGuard = app(WebsiteExternalPageSnapshot::class);
+        $safeUrls = [];
+
+        foreach ($urls as $url) {
+            try {
+                $safeUrls[] = $urlGuard->assertSafePublicUrl($url);
+            } catch (Throwable) {
+                continue;
+            }
+        }
+
+        if ($safeUrls === []) {
+            return 0;
+        }
+
         $verify = is_file(storage_path('ssl/cacert.pem'))
             ? (realpath(storage_path('ssl/cacert.pem')) ?: storage_path('ssl/cacert.pem'))
             : true;
@@ -471,12 +486,12 @@ class WebsiteTechnicalAudit
         $broken = 0;
 
         try {
-            $responses = Http::pool(function (Pool $pool) use ($urls, $verify, $useHead): void {
-                foreach ($urls as $index => $url) {
+            $responses = Http::pool(function (Pool $pool) use ($safeUrls, $verify, $useHead): void {
+                foreach ($safeUrls as $index => $url) {
                     $request = $pool->as((string) $index)
                         ->connectTimeout(3)
                         ->timeout(4)
-                        ->withOptions(['verify' => $verify, 'allow_redirects' => ['max' => 2]])
+                        ->withOptions(['verify' => $verify, 'allow_redirects' => false])
                         ->withHeaders(['User-Agent' => 'Stackposts-WebsiteAudit/1.0']);
 
                     if ($useHead) {

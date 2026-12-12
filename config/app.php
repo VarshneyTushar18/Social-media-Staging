@@ -43,6 +43,8 @@ return [
 
     'demo_mode' => (bool) env('APP_DEMO', false),
 
+    'installed' => filter_var(env('APP_INSTALLED', false), FILTER_VALIDATE_BOOL),
+
     /*
     |--------------------------------------------------------------------------
     | Application URL

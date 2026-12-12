@@ -202,16 +202,58 @@
                 this[errorField] = '';
                 return true;
             },
+            defaultSelectedAgents: @js($selectedList),
+            resolveSelectedAgents() {
+                let node = this.$el;
+
+                while (node) {
+                    const stack = node._x_dataStack;
+
+                    if (Array.isArray(stack)) {
+                        for (const data of stack) {
+                            if (data && Array.isArray(data.selected) && data.selected.length > 0) {
+                                return [...data.selected];
+                            }
+                        }
+                    }
+
+                    node = node.parentElement;
+                }
+
+                const fromInputs = Array.from(this.$el.querySelectorAll('input[name=\'selected_agents[]\']'))
+                    .map((input) => input.value)
+                    .filter((value) => value !== '');
+
+                return fromInputs.length > 0 ? fromInputs : [...this.defaultSelectedAgents];
+            },
+            syncSelectedAgentInputs(form) {
+                if (! form) {
+                    return;
+                }
+
+                const selected = this.resolveSelectedAgents();
+
+                form.querySelectorAll('input[name=\'selected_agents[]\']').forEach((node) => node.remove());
+
+                selected.forEach((key) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'selected_agents[]';
+                    input.value = key;
+                    form.appendChild(input);
+                });
+            },
             validateForm() {
                 const goalsOk = this.validateRequired('setupGoals', 'goalsError');
                 const audienceOk = this.validateRequired('setupAudience', 'audienceError');
                 const budgetOk = this.validateRequired('setupBudget', 'budgetError');
                 const toneOk = this.validateRequired('setupTone', 'toneError');
+
                 return goalsOk && audienceOk && budgetOk && toneOk;
             },
         }"
         x-init="if (shouldAutoPrefill) { $nextTick(() => prefillRequirements()); }"
-        x-on:submit="if (! validateForm()) { $event.preventDefault(); }"
+        x-on:submit="if (! validateForm()) { $event.preventDefault(); } else { syncSelectedAgentInputs($event.target); }"
     >
         @csrf
 

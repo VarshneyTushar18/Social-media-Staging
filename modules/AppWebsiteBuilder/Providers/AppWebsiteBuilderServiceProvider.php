@@ -5,6 +5,7 @@ namespace Modules\AppWebsiteBuilder\Providers;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 use Modules\AppWebsiteBuilder\Http\Middleware\EnsureWebsiteFeatureAccess;
 use Modules\AppWebsiteBuilder\Http\Middleware\ServePublishedWebsiteByCustomDomain;
 use Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess;
@@ -121,7 +122,7 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'label' => __('Website Builder'),
             'key' => 'agent.website',
             'agent_key' => 'website',
-            'route_name' => 'portal.agents.website.overview',
+            'route_name' => AgentCatalog::primaryRoute('website'),
             'active_when' => ['portal.agents.website.*'],
             'icon' => 'fa-solid fa-globe',
             'order' => 40,

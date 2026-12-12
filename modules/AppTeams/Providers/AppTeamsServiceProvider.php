@@ -40,28 +40,6 @@ class AppTeamsServiceProvider extends ServiceProvider
             ],
         ]);
 
-        TeamPermissionRegistry::registerModule('chat', [
-            'label' => __('Team chat'),
-            'configurable' => true,
-            'enabled_by_default' => true,
-            'permissions' => [
-                'chat.manage' => [
-                    'label' => __('Create chat rooms'),
-                    'defaults' => [
-                        'admin' => ['chat.manage'],
-                    ],
-                ],
-                'chat.participate' => [
-                    'label' => __('Participate in chat'),
-                    'defaults' => [
-                        'admin' => ['chat.participate'],
-                        'editor' => ['chat.participate'],
-                        'member' => ['chat.participate'],
-                    ],
-                ],
-            ],
-        ]);
-
         register_plan_permission([
             'key' => 'teams',
             'label' => __('Teams'),

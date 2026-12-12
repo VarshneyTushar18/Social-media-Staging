@@ -339,6 +339,32 @@
 
             </x-theme.section-card>
 
+            <x-theme.section-card
+                :title="__('SEO integrations')"
+                :description="__('Credentials for SEO agent tools. PageSpeed uses Google’s free API quota; restrict the key to PageSpeed Insights API in Google Cloud.')"
+                body-class="space-y-6 p-6"
+            >
+                <div class="grid gap-4 md:grid-cols-2">
+                    <x-ui.select wire:model.live="ai_seo_status" :label="__('SEO AI interpretation')" :error="$errors->first('ai_seo_status')">
+                        @foreach ($toggleOptions as $option)
+                            <option value="{{ $option['value'] }}">{{ __($option['label']) }}</option>
+                        @endforeach
+                    </x-ui.select>
+                    <x-ui.input wire:model.live="ai_seo_model" :label="__('SEO AI model')" :error="$errors->first('ai_seo_model')" />
+                </div>
+                <x-ui.input
+                    wire:model.live="seo_google_pagespeed_api_key"
+                    type="password"
+                    autocomplete="off"
+                    :label="__('Google PageSpeed Insights API key')"
+                    placeholder="AIza…"
+                    :error="$errors->first('seo_google_pagespeed_api_key')"
+                />
+                <p class="text-sm leading-6" style="color: var(--theme-muted-text-color);">
+                    {{ __('Enable PageSpeed Insights API in Google Cloud, create an API key, then paste it here. Customers use it under SEO → PageSpeed Insights and in health-check performance data.') }}
+                </p>
+            </x-theme.section-card>
+
             <div class="flex items-center gap-4">
                 <x-ui.button type="submit">{{ __('Save changes') }}</x-ui.button>
 

@@ -72,7 +72,7 @@ class TeamAgentModuleCatalog
      */
     public static function underDevelopmentAgentKeys(): array
     {
-        return ['seo', 'email'];
+        return ['email'];
     }
 
     public static function isAgentUnderDevelopment(string $agentKey): bool
