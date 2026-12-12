@@ -164,7 +164,6 @@ class RegisterPage extends Component
         $this->resetErrorBag('verificationCode');
 
         try {
-            $pendingSignup->discard($this->pendingToken);
             $this->pendingToken = $pendingSignup->start([
                 'name' => $this->name,
                 'email' => strtolower($this->email),
@@ -174,15 +173,15 @@ class RegisterPage extends Component
                 'accept_terms' => $this->accept_terms ? '1' : '0',
                 'signup_account_type' => $this->signup_account_type,
             ], (string) session()->getId());
-            session()->flash('status', __('A new code was sent to :email.', ['email' => $this->maskedEmail]));
+            session()->flash('status', __('We emailed your code again to :email.', ['email' => $this->maskedEmail]));
         } catch (RuntimeException $exception) {
             $this->addError('verificationCode', $exception->getMessage());
         }
     }
 
-    public function cancelVerification(RegistrationPendingSignup $pendingSignup): void
+    public function cancelVerification(): void
     {
-        $pendingSignup->discard($this->pendingToken);
+        session()->forget(RegistrationPendingSignup::SESSION_TOKEN_KEY);
         $this->pendingToken = '';
         $this->verificationCode = '';
         $this->step = 'form';

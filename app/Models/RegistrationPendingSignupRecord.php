@@ -12,6 +12,7 @@ class RegistrationPendingSignupRecord extends Model
         'email',
         'token',
         'otp_hash',
+        'otp_encrypted',
         'payload',
         'attempts',
         'expires_at',
@@ -21,6 +22,7 @@ class RegistrationPendingSignupRecord extends Model
     {
         return [
             'payload' => 'array',
+            'otp_encrypted' => 'encrypted',
             'expires_at' => 'datetime',
             'attempts' => 'integer',
         ];

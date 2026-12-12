@@ -50,7 +50,7 @@
                     @endif
                 </div>
 
-                <form wire:submit.prevent="verifyRegistration" class="flex flex-col gap-4 px-6 py-6 sm:px-8">
+                <form wire:submit.prevent="verifyRegistration" onsubmit="return false;" class="flex flex-col gap-4 px-6 py-6 sm:px-8">
                     <x-ui.input
                         wire:model="verificationCode"
                         name="verificationCode"
@@ -82,7 +82,7 @@
                 </div>
             </div>
         @else
-        <form wire:submit.prevent="register" class="flex flex-col gap-6">
+        <form wire:submit.prevent="register" onsubmit="return false;" class="flex flex-col gap-6">
             <div class="grid gap-5 md:grid-cols-2">
                 <x-ui.input
                     class="md:col-span-2"

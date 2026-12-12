@@ -36,21 +36,43 @@ final class RegistrationPendingSignup
 
         RateLimiter::hit($sendKey, 600);
 
-        $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $token = Str::random(48);
-
-        RegistrationPendingSignupRecord::query()
+        $existing = RegistrationPendingSignupRecord::query()
             ->where('email', $email)
-            ->delete();
+            ->where('expires_at', '>', now()->addMinutes(2))
+            ->where('attempts', '<', self::MAX_ATTEMPTS)
+            ->orderByDesc('id')
+            ->first();
 
-        RegistrationPendingSignupRecord::query()->create([
-            'email' => $email,
-            'token' => $token,
-            'otp_hash' => Hash::make($otp),
-            'payload' => $this->preparePayloadForStorage($payload),
-            'attempts' => 0,
-            'expires_at' => now()->addSeconds(self::TTL_SECONDS),
-        ]);
+        $otp = $existing instanceof RegistrationPendingSignupRecord ? (string) ($existing->otp_encrypted ?? '') : '';
+
+        if ($existing instanceof RegistrationPendingSignupRecord && preg_match('/^\d{6}$/', $otp) === 1) {
+            $token = (string) $existing->token;
+            $existing->forceFill([
+                'payload' => $this->preparePayloadForStorage($payload),
+            ])->save();
+
+            RegistrationPendingSignupRecord::query()
+                ->where('email', $email)
+                ->where('id', '!=', $existing->id)
+                ->delete();
+        } else {
+            $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $token = Str::random(48);
+
+            RegistrationPendingSignupRecord::query()
+                ->where('email', $email)
+                ->delete();
+
+            RegistrationPendingSignupRecord::query()->create([
+                'email' => $email,
+                'token' => $token,
+                'otp_hash' => Hash::make($otp),
+                'otp_encrypted' => $otp,
+                'payload' => $this->preparePayloadForStorage($payload),
+                'attempts' => 0,
+                'expires_at' => now()->addSeconds(self::TTL_SECONDS),
+            ]);
+        }
 
         session()->put(self::SESSION_TOKEN_KEY, $token);
 
