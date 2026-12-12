@@ -20,8 +20,14 @@ class OnboardingPlan extends Component
         $user = auth()->user();
         $onboarding = app(AgencyOnboarding::class);
 
-        if ($user && ($onboarding->isAddingAdditionalProject() || $onboarding->hasChosenOnboardingPlan($user))) {
+        if ($user && $onboarding->isAddingAdditionalProject()) {
             $this->redirectRoute('portal.onboarding.project', navigate: false);
+
+            return;
+        }
+
+        if ($user && $onboarding->isComplete($user)) {
+            $this->redirect($onboarding->portalHomeRedirectPath($user), navigate: false);
 
             return;
         }
@@ -36,9 +42,16 @@ class OnboardingPlan extends Component
         $snapshot = $catalog->snapshot();
 
         $user = auth()->user();
+        $onboarding = app(AgencyOnboarding::class);
+        $planChosen = $user !== null && $onboarding->hasChosenOnboardingPlan($user) && $user->hasActivePlan();
 
         return view('appagencyonboarding::livewire.onboarding-plan', [
             'currentStep' => 1,
+            'onboardingSteps' => $user !== null
+                ? $onboarding->onboardingNavigationSteps($user, 'plan')
+                : [],
+            'planChosen' => $planChosen,
+            'currentPlanName' => $planChosen ? ($user->plan?->name ?? __('Current plan')) : null,
             'user' => $user,
             'isIndividualWorkspace' => $user?->signedUpAsIndividual() ?? false,
             'pricing' => $snapshot['pricing'],

@@ -105,6 +105,9 @@ class OnboardingProject extends Component
         return view('appagencyonboarding::livewire.onboarding-project', [
             'currentStep' => $stepper['current'],
             'stepperVariant' => $stepper['variant'],
+            'onboardingSteps' => $user !== null
+                ? $onboarding->onboardingNavigationSteps($user, 'project')
+                : [],
             'hideStepper' => $addingAdditionalProject,
             'addingAdditionalProject' => $addingAdditionalProject,
             'projectStepBackUrl' => $user !== null ? $onboarding->projectStepBackUrl($user) : route('portal.onboarding.plan'),

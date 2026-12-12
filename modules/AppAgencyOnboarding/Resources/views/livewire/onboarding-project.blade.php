@@ -97,7 +97,11 @@
     }"
 >
     @if (! ($hideStepper ?? false))
-        @include('appagencyonboarding::partials.stepper', ['current' => $currentStep, 'variant' => $stepperVariant ?? 'full'])
+        @include('appagencyonboarding::partials.stepper', [
+            'steps' => $onboardingSteps ?? [],
+            'current' => $currentStep,
+            'variant' => $stepperVariant ?? 'full',
+        ])
     @endif
 
     <section

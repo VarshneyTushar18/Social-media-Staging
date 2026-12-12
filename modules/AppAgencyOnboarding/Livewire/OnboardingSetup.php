@@ -87,6 +87,9 @@ class OnboardingSetup extends Component
         return view('appagencyonboarding::livewire.onboarding-setup', [
             'currentStep' => $stepper['current'],
             'stepperVariant' => $stepper['variant'],
+            'onboardingSteps' => $user !== null
+                ? $onboarding->onboardingNavigationSteps($user, 'setup')
+                : [],
             'project' => $project,
             'agents' => AgentCatalog::all(),
             'allowedAgents' => $onboarding->agentsSelectableForSetup($user),

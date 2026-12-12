@@ -1,5 +1,8 @@
 <div class="space-y-6">
-    @include('appagencyonboarding::partials.stepper', ['current' => $currentStep])
+    @include('appagencyonboarding::partials.stepper', [
+        'steps' => $onboardingSteps ?? [],
+        'current' => $currentStep,
+    ])
 
     <section
         class="overflow-hidden rounded-[1.75rem] border"
@@ -144,5 +147,25 @@
                 </div>
             </div>
         </x-ui.card>
+    @endif
+
+    @if ($planChosen ?? false)
+        <div
+            class="flex flex-col gap-4 rounded-[1.25rem] border px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+            style="border-color: rgba(var(--theme-border-color-rgb), 0.64); background-color: rgba(var(--theme-surface-base-rgb,255,255,255),0.96);"
+        >
+            <div>
+                <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">
+                    {{ __('Your plan') }}: {{ $currentPlanName }}
+                </p>
+                <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">
+                    {{ __('You can change your package below or continue to the next step.') }}
+                </p>
+            </div>
+            <x-ui.button href="{{ route('portal.onboarding.project') }}" class="shrink-0">
+                {{ __('Continue to project') }}
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+            </x-ui.button>
+        </div>
     @endif
 </div>

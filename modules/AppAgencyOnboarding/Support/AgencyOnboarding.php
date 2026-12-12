@@ -1329,6 +1329,89 @@ class AgencyOnboarding
     }
 
     /**
+     * Clickable onboarding steps with completion state (while workspace setup is incomplete).
+     *
+     * @return list<array{
+     *     number: int,
+     *     key: string,
+     *     label: string,
+     *     url: string|null,
+     *     complete: bool,
+     *     current: bool,
+     *     summary: string|null,
+     * }>
+     */
+    public function onboardingNavigationSteps(User $user, string $activePage): array
+    {
+        if ($this->isAddingAdditionalProject()) {
+            $project = $this->resolveSetupProject($user);
+            $projectNamed = $project !== null && trim((string) ($project->name ?? '')) !== '';
+
+            return [
+                [
+                    'number' => 1,
+                    'key' => 'project',
+                    'label' => __('Project'),
+                    'url' => route('portal.projects.create'),
+                    'complete' => $projectNamed,
+                    'current' => $activePage === 'project',
+                    'summary' => $projectNamed ? trim((string) $project->name) : null,
+                ],
+                [
+                    'number' => 2,
+                    'key' => 'setup',
+                    'label' => __('Setup'),
+                    'url' => $projectNamed ? route('portal.onboarding.setup') : null,
+                    'complete' => $project?->isSetupComplete() ?? false,
+                    'current' => $activePage === 'setup',
+                    'summary' => null,
+                ],
+            ];
+        }
+
+        $planComplete = $this->hasChosenOnboardingPlan($user) && $user->hasActivePlan();
+        $project = $this->resolveSetupProject($user) ?? $this->draftProject($user);
+        $projectNamed = $project !== null && trim((string) ($project->name ?? '')) !== '';
+
+        $planSummary = $planComplete ? trim((string) ($user->plan?->name ?? '')) : '';
+        if ($planSummary === '') {
+            $planSummary = null;
+        }
+
+        $projectSummary = $projectNamed ? trim((string) $project->name) : null;
+
+        return [
+            [
+                'number' => 1,
+                'key' => 'plan',
+                'label' => __('Plan'),
+                'url' => route('portal.onboarding.plan'),
+                'complete' => $planComplete,
+                'current' => $activePage === 'plan',
+                'summary' => $planSummary,
+            ],
+            [
+                'number' => 2,
+                'key' => 'project',
+                'label' => __('Project'),
+                'url' => $planComplete ? route('portal.onboarding.project') : null,
+                'complete' => $projectNamed,
+                'current' => $activePage === 'project',
+                'summary' => $projectSummary,
+            ],
+            [
+                'number' => 3,
+                'key' => 'setup',
+                'label' => __('Setup'),
+                'url' => $projectNamed ? route('portal.onboarding.setup') : null,
+                'complete' => $project?->isSetupComplete() ?? false,
+                'current' => $activePage === 'setup',
+                'summary' => ($project?->isSetupComplete() ?? false) ? __('Complete') : null,
+            ],
+        ];
+    }
+
+    /**
      * @return array{variant: 'full'|'additional', current: int}
      */
     public function stepperForPage(User $user, string $page): array

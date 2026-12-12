@@ -48,7 +48,11 @@
         },
     }"
 >
-    @include('appagencyonboarding::partials.stepper', ['current' => $currentStep, 'variant' => $stepperVariant ?? 'full'])
+    @include('appagencyonboarding::partials.stepper', [
+        'steps' => $onboardingSteps ?? [],
+        'current' => $currentStep,
+        'variant' => $stepperVariant ?? 'full',
+    ])
 
     <section
         class="overflow-hidden rounded-[1.75rem] border"
