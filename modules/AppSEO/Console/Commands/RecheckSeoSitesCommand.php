@@ -6,10 +6,11 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 use Modules\AppSEO\Models\SeoSite;
 use Modules\AppSEO\Support\SeoSitesRechecker;
+use Throwable;
 
 class RecheckSeoSitesCommand extends Command
 {
-    protected $signature = 'seo:recheck-sites {--limit=200 : Maximum saved sites to re-check}';
+    protected $signature = 'seo:recheck-sites {--limit=0 : Optional cap (0 = all saved sites)}';
 
     protected $description = 'Weekly non-AI SEO health re-check for saved sites.';
 
@@ -21,17 +22,30 @@ class RecheckSeoSitesCommand extends Command
             return self::SUCCESS;
         }
 
-        $limit = max(1, (int) $this->option('limit'));
+        $limit = max(0, (int) $this->option('limit'));
         $ran = 0;
         $skipped = 0;
         $failed = 0;
+        $processed = 0;
 
-        SeoSite::query()
-            ->orderBy('id')
-            ->limit($limit)
-            ->get()
-            ->each(function (SeoSite $site) use ($rechecker, &$ran, &$skipped, &$failed): void {
-                $status = $rechecker->recheck($site);
+        $query = SeoSite::query()->orderBy('id');
+
+        $query->chunkById(50, function ($sites) use ($rechecker, $limit, &$ran, &$skipped, &$failed, &$processed) {
+            foreach ($sites as $site) {
+                if ($limit > 0 && $processed >= $limit) {
+                    return false;
+                }
+
+                $processed++;
+
+                try {
+                    $status = $rechecker->recheck($site);
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $failed++;
+
+                    continue;
+                }
 
                 if ($status === 'ran') {
                     $ran++;
@@ -40,7 +54,8 @@ class RecheckSeoSitesCommand extends Command
                 } else {
                     $failed++;
                 }
-            });
+            }
+        });
 
         $this->info(sprintf('Rechecked saved SEO sites: ran %d, skipped (cap) %d, failed %d.', $ran, $skipped, $failed));
 

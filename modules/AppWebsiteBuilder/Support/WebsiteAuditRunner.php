@@ -88,8 +88,7 @@ final class WebsiteAuditRunner
             : null;
         $builderSummary = is_array($builderSummary) ? $builderSummary : null;
 
-        $cacheOnlyPublic = true;
-        $publicCached = \Modules\AppSEO\Support\SeoPublicAuditCache::get($normalizedUrl);
+        $publicCached = $forceFresh ? null : \Modules\AppSEO\Support\SeoPublicAuditCache::get($normalizedUrl);
         $fromCache = $publicCached !== null;
 
         if (! $fromCache) {

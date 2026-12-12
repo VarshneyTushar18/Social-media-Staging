@@ -30,6 +30,13 @@ class CronsIndex extends Component
 
     public function mount(): void
     {
+        $user = auth()->user();
+        abort_unless(
+            $user && method_exists($user, 'canAccessAdmin') && $user->canAccessAdmin(),
+            403,
+            __('You do not have permission to access this admin page.'),
+        );
+
         $this->secureKey = trim((string) $this->options->get('system_cron_secure_key', ''));
 
         if ($this->secureKey === '') {
@@ -39,6 +46,12 @@ class CronsIndex extends Component
 
     public function regenerateKey(bool $announce = true): void
     {
+        $user = auth()->user();
+        abort_unless(
+            $user && method_exists($user, 'canAccessAdmin') && $user->canAccessAdmin(),
+            403,
+        );
+
         $this->secureKey = Str::random(16);
         $this->options->set('system_cron_secure_key', $this->secureKey);
 
