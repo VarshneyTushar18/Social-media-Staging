@@ -9,6 +9,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Modules\AdminUser\Actions\Fortify\CreateNewUser;
@@ -156,7 +157,23 @@ class RegisterPage extends Component
             return null;
         }
 
-        return $this->finishRegistration($creator, $payload, emailAlreadyVerified: true);
+        $verifiedToken = (string) ($payload['_pending_token'] ?? $token);
+        unset($payload['_pending_token']);
+        $payload['password_confirmation'] = (string) ($payload['password'] ?? '');
+
+        try {
+            $response = $this->finishRegistration($creator, $payload, emailAlreadyVerified: true);
+        } catch (ValidationException $exception) {
+            $this->addError('verificationCode', __('Your code is correct, but we could not create the account: :reason Use Edit registration to fix it.', [
+                'reason' => collect($exception->errors())->flatten()->first() ?? __('invalid details.'),
+            ]));
+
+            return null;
+        }
+
+        $pendingSignup->discard($verifiedToken);
+
+        return $response;
     }
 
     public function resendVerificationCode(RegistrationPendingSignup $pendingSignup): void

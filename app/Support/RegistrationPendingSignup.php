@@ -137,10 +137,12 @@ final class RegistrationPendingSignup
             return null;
         }
 
-        $record->delete();
-        session()->forget(self::SESSION_TOKEN_KEY);
+        $record->forceFill(['attempts' => 0])->save();
 
-        return $this->restorePayloadFromStorage($record->payload ?? []);
+        return [
+            ...$this->restorePayloadFromStorage($record->payload ?? []),
+            '_pending_token' => (string) $record->token,
+        ];
     }
 
     public function discard(string $token): void
