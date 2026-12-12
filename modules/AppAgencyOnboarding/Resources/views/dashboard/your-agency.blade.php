@@ -49,13 +49,13 @@
     <div class="mt-5">
         <label class="relative block min-w-0">
             <span class="sr-only">{{ __('Search teams, projects or people') }}</span>
-            <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm" style="color: var(--theme-muted-text-color);"></i>
+            <i class="fa-solid fa-magnifying-glass pointer-events-none absolute text-sm" style="left: 1.125rem; top: 50%; transform: translateY(-50%); color: var(--theme-muted-text-color);"></i>
             <input
                 type="search"
                 x-model="query"
                 placeholder="{{ __('Search teams, projects or people') }}"
-                class="w-full rounded-full border py-2.5 pl-11 pr-4 text-sm outline-none ring-0"
-                style="border-color: rgba(var(--theme-border-color-rgb),0.55); background: color-mix(in srgb, var(--theme-surface-overlay) 92%, transparent); color: var(--theme-header-text-color);"
+                class="w-full rounded-full border text-sm outline-none ring-0"
+                style="padding: 0.65rem 1rem 0.65rem 2.75rem; border-color: rgba(var(--theme-border-color-rgb),0.55); background: color-mix(in srgb, var(--theme-surface-overlay) 92%, transparent); color: var(--theme-header-text-color);"
             />
         </label>
     </div>
