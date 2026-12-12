@@ -1,11 +1,16 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\AdminUser\Http\Controllers\AgencyExportController;
+use Modules\AdminUser\Http\Controllers\TeamExportController;
+use Modules\AdminUser\Http\Controllers\UserDetailsController;
+use Modules\AdminUser\Http\Controllers\UserExportController;
 use Modules\AdminUser\Http\Controllers\AdminUserLogController;
 use Modules\AdminUser\Http\Controllers\AdminUserReportController;
 use Modules\AdminUser\Http\Controllers\PortalActivityController;
 use Modules\AdminUser\Http\Controllers\UserImpersonationController;
 use Modules\AdminUser\Livewire\AccessIdentity;
+use Modules\AdminUser\Livewire\AdminSystemPlaceholder;
 use Modules\AdminUser\Livewire\AgencyForm;
 use Modules\AdminUser\Livewire\AgencyIndex;
 use Modules\AdminUser\Livewire\RoleForm;
@@ -19,7 +24,9 @@ Route::middleware(['web', 'auth', 'verified'])
     ->name('admin-users.')
     ->group(function (): void {
         Route::livewire('/', UserIndex::class)->name('index');
+        Route::get('/export', UserExportController::class)->name('export');
         Route::livewire('/create', UserForm::class)->name('create');
+        Route::get('/{user}/details', [UserDetailsController::class, 'show'])->name('details');
         Route::post('/{user}/impersonate', [UserImpersonationController::class, 'store'])->name('impersonate');
         Route::livewire('/{user}/edit', UserForm::class)->name('edit');
     });
@@ -52,7 +59,15 @@ Route::middleware(['web', 'auth', 'verified'])
     ->name('admin-user-teams.')
     ->group(function (): void {
         Route::livewire('/', TeamIndex::class)->name('index');
+        Route::get('/export', TeamExportController::class)->name('export');
         Route::livewire('/{team}/edit', \Modules\AdminUser\Livewire\TeamForm::class)->name('edit');
+    });
+
+Route::middleware(['web', 'auth', 'verified'])
+    ->prefix('admin/system')
+    ->name('admin-system.')
+    ->group(function (): void {
+        Route::livewire('/settings', AdminSystemPlaceholder::class)->name('placeholder');
     });
 
 Route::middleware(['web', 'auth', 'verified'])
@@ -60,6 +75,7 @@ Route::middleware(['web', 'auth', 'verified'])
     ->name('admin-agencies.')
     ->group(function (): void {
         Route::livewire('/', AgencyIndex::class)->name('index');
+        Route::get('/export', AgencyExportController::class)->name('export');
         Route::livewire('/{agency}/edit', AgencyForm::class)->name('edit');
     });
 

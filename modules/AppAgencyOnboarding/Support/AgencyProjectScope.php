@@ -15,6 +15,8 @@ class AgencyProjectScope
 
     protected static ?bool $postsColumnExists = null;
 
+    protected static ?bool $filesColumnExists = null;
+
     public static function socialAccountsColumnExists(): bool
     {
         return self::$accountsColumnExists ??= Schema::hasTable('social_accounts')
@@ -37,6 +39,12 @@ class AgencyProjectScope
     {
         return Schema::hasTable('publishing_labels')
             && Schema::hasColumn('publishing_labels', 'agency_project_id');
+    }
+
+    public static function filesColumnExists(): bool
+    {
+        return self::$filesColumnExists ??= Schema::hasTable('files')
+            && Schema::hasColumn('files', 'agency_project_id');
     }
 
     public static function teamsColumnExists(): bool
@@ -248,6 +256,36 @@ class AgencyProjectScope
         $actingUser ??= auth()->user();
 
         if ($actingUser === null) {
+            return $query;
+        }
+
+        $projectId = self::activeProjectId($actingUser);
+
+        if ($projectId === null || $projectId <= 0) {
+            return $query->whereNull($query->qualifyColumn('agency_project_id'));
+        }
+
+        return $query->where($query->qualifyColumn('agency_project_id'), $projectId);
+    }
+
+    public static function constrainFiles(Builder $query, ?User $actingUser = null): Builder
+    {
+        if (! self::filesColumnExists()) {
+            return $query;
+        }
+
+        $actingUser ??= auth()->user();
+
+        if ($actingUser === null) {
+            return $query;
+        }
+
+        $workspaceOwnerId = TeamWorkspaceAccess::workspaceOwnerUserId($actingUser);
+
+        if (
+            ! $actingUser->isTeamProvisionedMember()
+            && (int) $actingUser->id === (int) $workspaceOwnerId
+        ) {
             return $query;
         }
 

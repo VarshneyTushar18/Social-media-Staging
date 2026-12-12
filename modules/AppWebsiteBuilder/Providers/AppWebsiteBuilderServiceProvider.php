@@ -127,7 +127,6 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'icon' => 'fa-solid fa-globe',
             'order' => 40,
             'visible' => fn (): bool => $this->projectHasWebsiteAgent(),
-            'children' => $this->websiteChildren(),
         ]);
 
         register_user_sidebar_item('workspace', [
@@ -239,25 +238,4 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
         return in_array('website', app(AgencyOnboarding::class)->enabledAgentsForProject($user), true);
     }
 
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    protected function websiteChildren(): array
-    {
-        $onboarding = app(AgencyOnboarding::class);
-
-        return array_map(function (array $item) use ($onboarding): array {
-            $item['visible'] = fn (): bool => $onboarding->currentAgentContext() === 'website'
-                && WebsiteTeamAccess::canAccessFeature(auth()->user(), 'dashboard');
-
-            return $item;
-        }, [
-            [
-                'label' => __('Overview'),
-                'route_name' => 'portal.agents.website.overview',
-                'active_when' => ['portal.agents.website.overview'],
-                'order' => 10,
-            ],
-        ]);
-    }
 }

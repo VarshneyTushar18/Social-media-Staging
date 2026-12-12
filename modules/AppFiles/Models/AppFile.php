@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 use Modules\AdminUser\Models\Team;
 use Modules\AdminUser\Models\User;
+use Modules\AppAgencyOnboarding\Support\AgencyProjectScope;
 use Modules\AppTeams\Support\TeamWorkspaceAccess;
 
 class AppFile extends Model
@@ -70,13 +71,15 @@ class AppFile extends Model
         $ownerUserId = TeamWorkspaceAccess::workspaceOwnerUserId($user);
         $teamId = $activeTeam?->id ?: ($user->ownedTeams()->value('id') ?: $user->teams()->value('teams.id'));
 
-        return $query->where(function (Builder $builder) use ($ownerUserId, $teamId): void {
+        $query->where(function (Builder $builder) use ($ownerUserId, $teamId): void {
             $builder->where('owner_user_id', $ownerUserId);
 
             if ($teamId) {
                 $builder->orWhere('team_id', $teamId);
             }
         });
+
+        return AgencyProjectScope::constrainFiles($query, $user);
     }
 
     public function scopeSearch(Builder $query, ?string $term): Builder

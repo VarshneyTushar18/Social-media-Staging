@@ -6,7 +6,9 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Modules\AppAgencyOnboarding\Http\Middleware\RedirectPreviewAgentRoutes;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
+use Modules\AppCredits\Support\PortalCreditAccess;
 
 class AppAgencyOnboardingServiceProvider extends ServiceProvider
 {
@@ -36,6 +38,59 @@ class AppAgencyOnboardingServiceProvider extends ServiceProvider
         }
 
         $this->registerPlanPermissions();
+        $this->registerOwnerDashboardItems();
+    }
+
+    protected function registerOwnerDashboardItems(): void
+    {
+        register_user_dashboard_item('app-agency-onboarding.welcome', [
+            'title' => 'Welcome',
+            'view' => 'appagencyonboarding::dashboard.welcome-agency-owner',
+            'region' => 'welcome',
+            'surfaces' => ['workspace'],
+            'order' => 5,
+            'data' => fn ($user) => (function () use ($user) {
+                $user?->loadMissing(['plan', 'nextPlan']);
+
+                $credits = credit_summary($user);
+                $used = (int) ($credits['used'] ?? 0);
+                $remaining = $credits['remaining'];
+                $unlimited = (bool) ($credits['unlimited'] ?? false);
+                $limit = $unlimited ? null : max($used, (int) ($credits['limit'] ?? 0));
+                $usagePercent = $unlimited
+                    ? 0
+                    : ($limit > 0 ? min(100, (int) round(($used / $limit) * 100)) : 0);
+
+                return [
+                    'user' => $user,
+                    'planName' => $user?->plan?->name ?? __('No plan assigned'),
+                    'workspaceCounts' => $user ? AgencyWorkspaceDashboard::workspaceCounts($user) : ['teams' => 0, 'members' => 0, 'projects' => 0],
+                    'credits' => [
+                        'used' => $used,
+                        'remaining' => $remaining,
+                        'unlimited' => $unlimited,
+                        'limit' => $limit,
+                        'usage_percent' => $usagePercent,
+                    ],
+                    'canViewPortalCredits' => PortalCreditAccess::userCanViewPortalCredits($user)
+                        && Route::has('portal.credits'),
+                    'portalCreditsUrl' => Route::has('portal.credits') ? route('portal.credits') : null,
+                ];
+            })(),
+            'visible' => fn ($user) => AgencyWorkspaceDashboard::usesOwnerLayout($user),
+        ]);
+
+        register_user_dashboard_item('app-agency-onboarding.your-agency', [
+            'title' => 'Your agency',
+            'view' => 'appagencyonboarding::dashboard.your-agency',
+            'region' => 'welcome',
+            'surfaces' => ['workspace'],
+            'order' => 15,
+            'data' => fn ($user) => [
+                'directory' => $user ? AgencyWorkspaceDashboard::directory($user) : ['teams' => [], 'projects' => [], 'members' => []],
+            ],
+            'visible' => fn ($user) => AgencyWorkspaceDashboard::usesOwnerLayout($user),
+        ]);
     }
 
     /**
@@ -74,21 +129,6 @@ class AppAgencyOnboardingServiceProvider extends ServiceProvider
                     default => 50,
                 },
                 'visible' => fn () => $this->projectHasAgent($key),
-                'children' => [
-                    [
-                        'label' => __('Overview'),
-                        'route_name' => $routeName,
-                        'route_params' => $params,
-                        'agent_key' => $key,
-                        'order' => 10,
-                        'active_when' => match ($key) {
-                            'seo' => ['portal.agents.seo.overview'],
-                            'email' => ['portal.agents.email.overview'],
-                            default => ['portal.agents.placeholder'],
-                        },
-                        'visible' => fn () => app(AgencyOnboarding::class)->currentAgentContext() === $key,
-                    ],
-                ],
             ];
         }
 

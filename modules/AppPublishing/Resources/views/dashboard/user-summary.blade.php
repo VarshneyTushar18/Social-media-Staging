@@ -503,7 +503,7 @@
                                         <div class="flex items-center gap-3">
                                             @if ($post['scheduled'])
                                                 <span class="inline-flex items-center gap-1.5">
-                                                    <i class="fa-solid fa-calendar-clock"></i>
+                                                    <i class="fa-solid fa-calendar-days"></i>
                                                     {{ $post['scheduled'] }}
                                                 </span>
                                             @elseif ($post['created'])

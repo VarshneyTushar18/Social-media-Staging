@@ -86,7 +86,7 @@
     ];
 @endphp
 <body class="min-h-screen antialiased" style="background-color: var(--theme-body-bg); color: var(--theme-header-text-color); font-family: var(--theme-font-sans);">
-    <div class="relative isolate">
+    <div class="relative isolate flex min-h-screen flex-col">
         <div class="absolute inset-0 -z-30" style="background: var(--theme-marketing-bg);"></div>
         <div class="absolute inset-0 -z-20 opacity-90" style="background-image: var(--theme-marketing-overlay);"></div>
         <div class="absolute left-[-10rem] top-12 -z-10 h-[24rem] w-[24rem] rounded-full bg-violet-600/18 blur-3xl"></div>
@@ -248,7 +248,7 @@
             </div>
         </header>
 
-        <main class="pt-6 lg:pt-8">
+        <main class="flex-1 pt-6 lg:pt-8">
         @hasSection('content')
             @yield('content')
         @else
@@ -256,7 +256,7 @@
         @endif
         </main>
 
-        <footer class="guest-marketing-shell mx-auto px-5 pb-3 lg:px-8 lg:pb-4">
+        <footer class="guest-marketing-shell mx-auto mt-auto px-5 pb-3 pt-8 lg:px-8 lg:pb-4 lg:pt-10">
             <div class="overflow-hidden rounded-[2rem] border backdrop-blur-xl" style="border-color: var(--theme-header-panel-border); background: var(--theme-panel-bg); box-shadow: var(--theme-panel-shadow);">
                 <div class="grid gap-10 px-6 py-8 lg:grid-cols-[1.2fr_1.5fr_0.7fr] lg:px-8 lg:py-10">
                     <div class="relative max-w-md">

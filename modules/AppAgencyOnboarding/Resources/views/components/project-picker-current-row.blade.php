@@ -12,7 +12,7 @@
 @if ($project)
     <div
         class="mb-0.5 flex min-w-0 items-center gap-2 rounded-[0.7rem] px-2 py-2"
-        x-bind:class="renaming ? '' : 'bg-slate-950 text-white shadow-[0_12px_24px_-18px_rgba(15,23,42,0.4)] dark:bg-white dark:text-slate-950'"
+        x-bind:style="renaming ? 'color: var(--theme-header-text-color);' : 'background-color: color-mix(in srgb, var(--theme-accent) 14%, var(--theme-surface-overlay)); color: var(--theme-header-text-color); box-shadow: 0 12px 24px -18px rgba(15,23,42,0.22);'"
         x-data="{
             @include('appagencyonboarding::components.project-picker-rename-alpine', ['project' => $project])
         }"
@@ -29,11 +29,12 @@
             class="flex min-w-0 flex-1 items-center gap-2"
             x-show="!renaming"
         >
-            <span class="min-w-0 flex-1 truncate text-sm font-semibold" x-bind:title="savedName" x-text="savedName"></span>
+            <span class="min-w-0 flex-1 truncate text-sm font-semibold" style="color: inherit;" x-bind:title="savedName" x-text="savedName"></span>
             @if ($canUpdate)
                 <button
                     type="button"
-                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] transition hover:bg-white/10 dark:hover:bg-slate-950/10"
+                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] transition hover:opacity-80"
+                    style="color: var(--theme-muted-text-color);"
                     title="{{ __('Rename project') }}"
                     x-on:click.stop="startRename()"
                 >

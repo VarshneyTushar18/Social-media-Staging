@@ -232,6 +232,19 @@
         gap: var(--theme-section-spacing);
     }
 
+    html[data-theme-resolved='light'] select {
+        color-scheme: light;
+    }
+
+    html[data-theme-resolved='dark'] select {
+        color-scheme: dark;
+    }
+
+    select option {
+        background-color: var(--theme-input-surface);
+        color: var(--theme-input-text);
+    }
+
     html {
         --app-shell-header-height: 79px;
         scrollbar-width: thin;

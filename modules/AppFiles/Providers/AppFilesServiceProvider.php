@@ -122,7 +122,59 @@ class AppFilesServiceProvider extends ServiceProvider
                         ->all(),
                 ];
             })(),
-            'visible' => fn ($user) => $user && app(\Modules\AppFiles\Support\FileManager::class)->filesEnabled($user),
+            'visible' => fn ($user) => $user
+                && app(\Modules\AppFiles\Support\FileManager::class)->filesEnabled($user)
+                && ! \Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard::usesOwnerLayout($user),
+        ]);
+
+        $storageSummaryData = fn ($user) => (function () use ($user) {
+            if (! $user) {
+                return [
+                    'metrics' => [
+                        'total' => 0,
+                        'files' => 0,
+                        'folders' => 0,
+                        'images' => 0,
+                        'other_assets' => 0,
+                        'storage_bytes' => 0,
+                        'average_file_bytes' => 0,
+                        'limit_mb' => 0,
+                    ],
+                    'storageByCategory' => [],
+                ];
+            }
+
+            $summaryQuery = \Modules\AppFiles\Models\AppFile::query()->ownedBy($user);
+            $filesCount = (clone $summaryQuery)->where('is_folder', false)->count();
+
+            return [
+                'metrics' => [
+                    'total' => (clone $summaryQuery)->count(),
+                    'files' => $filesCount,
+                    'folders' => (clone $summaryQuery)->where('is_folder', true)->count(),
+                    'images' => (clone $summaryQuery)->where('is_image', true)->count(),
+                    'other_assets' => (clone $summaryQuery)->where('is_folder', false)->where('is_image', false)->count(),
+                    'storage_bytes' => (int) (clone $summaryQuery)->where('is_folder', false)->sum('size_bytes'),
+                    'average_file_bytes' => $filesCount > 0
+                        ? (int) round(((clone $summaryQuery)->where('is_folder', false)->sum('size_bytes')) / $filesCount)
+                        : 0,
+                    'limit_mb' => (int) ($user->planLimit('max_storage_size_mb', 0) ?? 0),
+                ],
+                'storageByCategory' => [],
+            ];
+        })();
+
+        register_user_dashboard_item('app-files.storage-summary-compact', [
+            'title' => 'Files',
+            'view' => 'appfiles::dashboard.user-storage-summary-compact',
+            'width' => 'half',
+            'order' => 30,
+            'surfaces' => ['workspace'],
+            'route_name' => 'portal.files.index',
+            'data' => $storageSummaryData,
+            'visible' => fn ($user) => $user
+                && app(\Modules\AppFiles\Support\FileManager::class)->filesEnabled($user)
+                && \Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard::usesOwnerLayout($user),
         ]);
 
         register_plan_permission([

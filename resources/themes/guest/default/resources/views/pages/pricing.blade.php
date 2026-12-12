@@ -6,7 +6,7 @@
 @endphp
 
 @component(theme_view('layouts.marketing', 'guest'), ['pageTitle' => $pageTitle])
-    <section x-data="{ type: {{ $defaultType }} }" class="guest-marketing-shell guest-section-space mx-auto px-6 pb-[28rem] pt-6 lg:px-12 lg:pb-[22rem]">
+    <section x-data="{ type: {{ $defaultType }} }" class="guest-marketing-shell guest-section-space mx-auto px-6 pt-6 lg:px-12">
         <div class="mx-auto max-w-4xl text-center">
             <span data-reveal class="inline-flex items-center rounded-full border border-emerald-400/14 bg-emerald-400/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-emerald-100/90">
                 <i class="fa-solid fa-circle-check mr-2"></i>
@@ -37,12 +37,12 @@
             @endif
         </div>
 
-        <div class="mt-14 xl:relative xl:min-h-[84rem] 2xl:min-h-[74rem]">
+        <div class="mt-14">
             @foreach ($planTypes as $typeKey => $typeLabel)
                 @php
                     $groupPlans = collect($pricing[$typeKey] ?? []);
                 @endphp
-                <div x-cloak x-show="type === {{ $typeKey }}" x-transition.opacity.duration.200ms class="xl:absolute xl:inset-0" style="display: none;">
+                <div x-cloak x-show="type === {{ $typeKey }}" x-transition.opacity.duration.200ms style="display: none;">
                     <div class="grid gap-6 xl:grid-cols-3">
                         @foreach ($groupPlans as $plan)
                             <article data-reveal class="nova-tilt-hover flex h-full flex-col rounded-[2.3rem] border {{ $plan['featured'] ? 'nova-accent-surface--emerald border-emerald-400/30 bg-[linear-gradient(180deg,rgba(18,38,34,0.96)_0%,rgba(10,13,24,0.94)_100%)] shadow-[0_0_0_1px_rgba(16,185,129,0.08),0_40px_90px_-52px_rgba(16,185,129,0.45)]' : 'nova-card-surface border-white/8 bg-[linear-gradient(180deg,rgba(14,17,31,0.94)_0%,rgba(10,13,25,0.88)_100%)] shadow-[0_24px_60px_-42px_rgba(0,0,0,0.7)]' }} p-7 lg:p-8">

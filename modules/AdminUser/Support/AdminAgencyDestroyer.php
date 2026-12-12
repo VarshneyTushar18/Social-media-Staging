@@ -180,6 +180,10 @@ class AdminAgencyDestroyer
             DB::table('posts')->where('user_id', $ownerUserId)->delete();
         }
 
+        if ($projectIds !== [] && Schema::hasTable('files') && Schema::hasColumn('files', 'agency_project_id')) {
+            DB::table('files')->whereIn('agency_project_id', $projectIds)->delete();
+        }
+
         if ($projectIds !== [] && Schema::hasTable('social_accounts') && Schema::hasColumn('social_accounts', 'agency_project_id')) {
             DB::table('social_accounts')->whereIn('agency_project_id', $projectIds)->delete();
         }

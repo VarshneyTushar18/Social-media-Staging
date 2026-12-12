@@ -4,6 +4,7 @@ namespace Modules\AppProfile\Providers;
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard;
 use Modules\AppCredits\Support\CreditBillingUser;
 use Modules\AppCredits\Support\CreditService;
 use Modules\AppCredits\Support\PortalCreditAccess;
@@ -67,7 +68,7 @@ class AppProfileServiceProvider extends ServiceProvider
                     'portalCreditsUrl' => Route::has('portal.credits') ? route('portal.credits') : null,
                 ];
             })(),
-            'visible' => fn ($user) => $user !== null,
+            'visible' => fn ($user) => $user !== null && ! AgencyWorkspaceDashboard::usesOwnerLayout($user),
         ]);
 
         register_header_item([
