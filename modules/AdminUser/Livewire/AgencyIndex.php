@@ -41,6 +41,8 @@ class AgencyIndex extends Component
 
     public string $deleteConfirmName = '';
 
+    public string $deleteMode = 'archive';
+
     public string $suspendReason = 'payment_dispute';
 
     public string $suspendNote = '';
@@ -155,8 +157,14 @@ class AgencyIndex extends Component
             return;
         }
 
+        $deleteEverything = $this->deleteMode === 'everything';
+
         try {
-            app(AdminAgencyLifecycle::class)->softDelete($agency, $actor);
+            if ($deleteEverything) {
+                app(AdminAgencyLifecycle::class)->hardDelete($agency, $actor);
+            } else {
+                app(AdminAgencyLifecycle::class)->softDelete($agency, $actor);
+            }
         } catch (\RuntimeException $exception) {
             $this->dispatch('agency-toast', message: $exception->getMessage(), tone: 'danger');
 
@@ -164,13 +172,21 @@ class AgencyIndex extends Component
         }
 
         $this->deleteConfirmName = '';
+        $this->deleteMode = 'archive';
         $this->closeDrawer();
-        $this->dispatch('agency-toast', message: __('Agency deleted'), tone: 'success');
+        $this->dispatch(
+            'agency-toast',
+            message: $deleteEverything
+                ? __('Agency, owner account and workspace data deleted')
+                : __('Agency archived. The owner account was kept.'),
+            tone: 'success',
+        );
     }
 
     public function prepareDeleteDialog(int $agencyId): void
     {
         $this->deleteConfirmName = '';
+        $this->deleteMode = 'archive';
         $this->loadImpact($agencyId);
     }
 

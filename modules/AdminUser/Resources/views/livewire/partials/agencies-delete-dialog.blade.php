@@ -10,7 +10,33 @@
             {{ __('Active subscription: :plan. Cancel billing first. Delete unlocks once the subscription ends.', ['plan' => $agency->planLabel()]) }}
         </p>
     @else
-        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('This soft-deletes the agency for 30 days. Workspace data is retained until permanently removed.') }}</p>
+        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Choose what happens to this agency and its owner.') }}</p>
+
+        <div class="mt-3 space-y-2" role="radiogroup" aria-label="{{ __('Delete option') }}">
+            <label
+                class="flex cursor-pointer items-start gap-3 rounded-xl border p-3"
+                style="border-color: var(--theme-border-color);"
+                x-bind:style="$wire.deleteMode === 'archive' ? 'border-color: var(--theme-accent, #2563eb); background: rgba(37, 99, 235, 0.06);' : 'border-color: var(--theme-border-color);'"
+            >
+                <input type="radio" wire:model="deleteMode" value="archive" class="mt-1" />
+                <span>
+                    <span class="block text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Archive agency only') }}</span>
+                    <span class="mt-0.5 block text-xs leading-5" style="color: var(--theme-muted-text-color);">{{ __('Removes the agency from this list. The owner account, team members, projects and data are kept, and the owner can still sign in.') }}</span>
+                </span>
+            </label>
+
+            <label
+                class="flex cursor-pointer items-start gap-3 rounded-xl border p-3"
+                style="border-color: var(--theme-border-color);"
+                x-bind:style="$wire.deleteMode === 'everything' ? 'border-color: #dc2626; background: rgba(220, 38, 38, 0.06);' : 'border-color: var(--theme-border-color);'"
+            >
+                <input type="radio" wire:model="deleteMode" value="everything" class="mt-1" />
+                <span>
+                    <span class="block text-sm font-semibold text-red-600">{{ __('Delete everything') }}</span>
+                    <span class="mt-0.5 block text-xs leading-5" style="color: var(--theme-muted-text-color);">{{ __('Permanently deletes the owner account (:email), team member accounts, projects, teams, posts, files, social accounts, websites and SEO data. This cannot be undone.', ['email' => $agency->owner?->email ?? __('unknown')]) }}</span>
+                </span>
+            </label>
+        </div>
 
         @php $impactCounts = $impactCounts ?? []; @endphp
         @if ($impactCounts !== [])
@@ -37,7 +63,10 @@
                     wire:click="softDeleteAgency({{ $agency->id }})"
                     x-on:click="open = false"
                     x-bind:disabled="($wire.deleteConfirmName || '').trim() !== @js($agency->displayName()).trim()"
-                >{{ __('Delete permanently') }}</x-ui.button>
+                >
+                    <span x-show="$wire.deleteMode !== 'everything'">{{ __('Archive agency') }}</span>
+                    <span x-show="$wire.deleteMode === 'everything'" x-cloak>{{ __('Delete everything') }}</span>
+                </x-ui.button>
             @endif
         </div>
     </x-slot:footer>

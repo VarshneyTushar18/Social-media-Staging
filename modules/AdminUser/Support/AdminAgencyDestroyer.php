@@ -37,7 +37,7 @@ class AdminAgencyDestroyer
                     $this->purgeOwnerWorkspace($ownerUserId);
                 }
 
-                $agency->delete();
+                $agency->forceDelete();
 
                 if ($owner) {
                     $owner->delete();
