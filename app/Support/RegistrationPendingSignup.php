@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Notifications\RegistrationEmailOtpNotification;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
@@ -12,7 +11,7 @@ use RuntimeException;
 
 final class RegistrationPendingSignup
 {
-    private const CACHE_PREFIX = 'registration_pending:';
+    public const SESSION_KEY = 'registration_pending_signup';
 
     private const TTL_SECONDS = 900;
 
@@ -40,24 +39,27 @@ final class RegistrationPendingSignup
         $token = Str::random(48);
 
         $stored = [
+            'token' => $token,
             'otp_hash' => Hash::make($otp),
             'payload' => $this->preparePayloadForStorage($payload),
             'attempts' => 0,
-            'session_id' => $sessionId,
+            'expires_at' => now()->addSeconds(self::TTL_SECONDS)->timestamp,
         ];
 
-        Cache::put(self::CACHE_PREFIX.$token, $stored, self::TTL_SECONDS);
+        session()->put(self::SESSION_KEY, $stored);
 
         Notification::route('mail', $email)->notify(new RegistrationEmailOtpNotification($otp));
 
         return $token;
     }
 
-  /**
+    /**
      * @return array<string, mixed>|null
      */
     public function verify(string $token, string $code, string $sessionId): ?array
     {
+        unset($sessionId);
+
         $token = trim($token);
         $code = preg_replace('/\D+/', '', trim($code)) ?? '';
 
@@ -65,20 +67,25 @@ final class RegistrationPendingSignup
             return null;
         }
 
-        $key = self::CACHE_PREFIX.$token;
         /** @var array<string, mixed>|null $stored */
-        $stored = Cache::get($key);
+        $stored = session()->get(self::SESSION_KEY);
 
-        if (! is_array($stored) || ($stored['session_id'] ?? '') !== $sessionId) {
+        if (! is_array($stored) || ($stored['token'] ?? '') !== $token) {
+            return null;
+        }
+
+        if (now()->timestamp > (int) ($stored['expires_at'] ?? 0)) {
+            session()->forget(self::SESSION_KEY);
+
             return null;
         }
 
         $attempts = (int) ($stored['attempts'] ?? 0) + 1;
         $stored['attempts'] = $attempts;
-        Cache::put($key, $stored, self::TTL_SECONDS);
+        session()->put(self::SESSION_KEY, $stored);
 
         if ($attempts > self::MAX_ATTEMPTS) {
-            Cache::forget($key);
+            session()->forget(self::SESSION_KEY);
 
             return null;
         }
@@ -87,16 +94,58 @@ final class RegistrationPendingSignup
             return null;
         }
 
-        Cache::forget($key);
+        session()->forget(self::SESSION_KEY);
 
         return $this->restorePayloadFromStorage($stored['payload'] ?? []);
     }
 
     public function discard(string $token): void
     {
-        if (trim($token) !== '') {
-            Cache::forget(self::CACHE_PREFIX.trim($token));
+        $token = trim($token);
+        if ($token === '') {
+            return;
         }
+
+        /** @var array<string, mixed>|null $stored */
+        $stored = session()->get(self::SESSION_KEY);
+
+        if (! is_array($stored) || ($stored['token'] ?? '') !== $token) {
+            return;
+        }
+
+        session()->forget(self::SESSION_KEY);
+    }
+
+    /**
+     * @return array{name: string, email: string, username: string, password: string, timezone: string, accept_terms: string, signup_account_type: string}|null
+     */
+    public function activePendingForSession(): ?array
+    {
+        /** @var array<string, mixed>|null $stored */
+        $stored = session()->get(self::SESSION_KEY);
+
+        if (! is_array($stored) || ($stored['token'] ?? '') === '') {
+            return null;
+        }
+
+        if (now()->timestamp > (int) ($stored['expires_at'] ?? 0)) {
+            session()->forget(self::SESSION_KEY);
+
+            return null;
+        }
+
+        $payload = $this->restorePayloadFromStorage($stored['payload'] ?? []);
+
+        return [
+            'token' => (string) $stored['token'],
+            'name' => (string) ($payload['name'] ?? ''),
+            'email' => (string) ($payload['email'] ?? ''),
+            'username' => (string) ($payload['username'] ?? ''),
+            'password' => (string) ($payload['password'] ?? ''),
+            'timezone' => (string) ($payload['timezone'] ?? ''),
+            'accept_terms' => (string) ($payload['accept_terms'] ?? '0'),
+            'signup_account_type' => (string) ($payload['signup_account_type'] ?? ''),
+        ];
     }
 
     public static function maskEmail(string $email): string

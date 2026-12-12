@@ -49,11 +49,34 @@ class RegisterPage extends Component
 
     public string $maskedEmail = '';
 
-    public function mount(): void
+    public function mount(RegistrationPendingSignup $pendingSignup): void
     {
         abort_unless(auth_signup_enabled(), 404);
 
         $this->timezone = (string) config('app.timezone', 'UTC');
+
+        if (! auth_activation_email_enabled()) {
+            return;
+        }
+
+        $pending = $pendingSignup->activePendingForSession();
+        if ($pending === null) {
+            return;
+        }
+
+        $this->pendingToken = $pending['token'];
+        $this->step = 'verify';
+        $this->maskedEmail = RegistrationPendingSignup::maskEmail($pending['email']);
+        $this->name = $pending['name'];
+        $this->email = $pending['email'];
+        $this->username = $pending['username'];
+        $this->password = $pending['password'];
+        $this->password_confirmation = $pending['password'];
+        $this->timezone = $pending['timezone'] !== '' ? $pending['timezone'] : $this->timezone;
+        $this->accept_terms = $pending['accept_terms'] === '1';
+        $this->signup_account_type = $pending['signup_account_type'] !== ''
+            ? $pending['signup_account_type']
+            : $this->signup_account_type;
     }
 
     public function register(CreateNewUser $creator, RegistrationPendingSignup $pendingSignup)
@@ -102,14 +125,23 @@ class RegisterPage extends Component
 
     public function verifyRegistration(CreateNewUser $creator, RegistrationPendingSignup $pendingSignup)
     {
+        $this->verificationCode = preg_replace('/\D+/', '', $this->verificationCode) ?? '';
+
         $this->validate([
-            'verificationCode' => ['required', 'string', 'size:6'],
+            'verificationCode' => ['required', 'string', 'digits:6'],
         ], [], [
             'verificationCode' => __('verification code'),
         ]);
 
+        $token = trim($this->pendingToken);
+        if ($token === '') {
+            $pending = $pendingSignup->activePendingForSession();
+            $token = $pending['token'] ?? '';
+            $this->pendingToken = $token;
+        }
+
         $payload = $pendingSignup->verify(
-            $this->pendingToken,
+            $token,
             $this->verificationCode,
             (string) session()->getId(),
         );
@@ -182,6 +214,8 @@ class RegisterPage extends Component
 
         Auth::guard(config('fortify.guard'))->login($user);
         request()->session()->regenerate();
+
+        session()->forget(RegistrationPendingSignup::SESSION_KEY);
 
         return redirect()->intended(app(AgencyOnboarding::class)->postAuthRedirectPath($user));
     }
