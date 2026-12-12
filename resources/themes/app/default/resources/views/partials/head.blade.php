@@ -8,39 +8,8 @@
     $gaTrackApp = (string) $gaOptions->get('google_analytics_track_app', '0') === '1';
     $siteFavicon = site_favicon_url();
     $siteFaviconType = site_favicon_type($siteFavicon);
-@endphp
-
-<title>
-    {{ filled($title ?? null) ? $title.' - '.config('app.name', 'Laravel') : config('app.name', 'Laravel') }}
-</title>
-
-@if ($gaEnabled && $gaTrackApp && $gaMeasurementId !== '')
-    <script async src="https://www.googletagmanager.com/gtag/js?id={{ $gaMeasurementId }}"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', @js($gaMeasurementId));
-    </script>
-@endif
-
-@include(theme_view('partials.embed-code-head', 'app'))
-
-@php
     $skipAppFavicon = filter_var($skipAppFavicon ?? false, FILTER_VALIDATE_BOOLEAN);
-@endphp
-@if (! $skipAppFavicon)
-    <link rel="icon" href="{{ $siteFavicon }}" type="{{ $siteFaviconType }}">
-    <link rel="apple-touch-icon" href="{{ $siteFavicon }}">
-@endif
-
-<link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
-@php($bunnyFontHref = theme_bunny_font_href('app'))
-@if ($bunnyFontHref)
-    <link rel="preload" as="style" href="{{ $bunnyFontHref }}" fetchpriority="high">
-    <link href="{{ $bunnyFontHref }}" rel="stylesheet">
-@endif
-@php
+    $bunnyFontHref = theme_bunny_font_href('app');
     $cardRadius = theme_setting('card_radius', 'app', 14);
     $inputRadius = theme_setting('input_radius', 'app', 10);
     $buttonRadius = theme_setting('button_radius', 'app', 12);
@@ -89,6 +58,33 @@
     $darkDanger = theme_setting('dark_danger_color', 'app', '#f87171');
     $darkDangerRgb = theme_color_rgb('dark_danger_color', 'app', '#f87171');
 @endphp
+
+<title>
+    {{ filled($title ?? null) ? $title.' - '.config('app.name', 'Laravel') : config('app.name', 'Laravel') }}
+</title>
+
+@if ($gaEnabled && $gaTrackApp && $gaMeasurementId !== '')
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ $gaMeasurementId }}"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', @js($gaMeasurementId));
+    </script>
+@endif
+
+@include(theme_view('partials.embed-code-head', 'app'))
+
+@if (! $skipAppFavicon)
+    <link rel="icon" href="{{ $siteFavicon }}" type="{{ $siteFaviconType }}">
+    <link rel="apple-touch-icon" href="{{ $siteFavicon }}">
+@endif
+
+<link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+@if ($bunnyFontHref)
+    <link rel="preload" as="style" href="{{ $bunnyFontHref }}" fetchpriority="high">
+    <link href="{{ $bunnyFontHref }}" rel="stylesheet">
+@endif
 <style>
     :root {
         --theme-accent: {{ $lightAccent }};
