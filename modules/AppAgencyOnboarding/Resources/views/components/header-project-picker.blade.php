@@ -19,6 +19,7 @@
 @if ($project)
     <div
         class="relative shrink-0"
+        data-portal-tour="project-switcher"
         x-data="{
             open: false,
             projectId: @js((int) $project->id),

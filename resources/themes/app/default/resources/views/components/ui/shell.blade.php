@@ -1070,5 +1070,15 @@
         </div>
         @include(theme_view('partials.embed-code-body', 'app'))
         @livewireScripts
+        @php
+            $showPortalWorkspaceTour = $shellArea === 'user'
+                && auth()->check()
+                && request()->routeIs('portal.dashboard', 'portal.dashboard.*')
+                && class_exists(\Modules\AppAgencyOnboarding\Support\PortalWorkspaceTour::class)
+                && app(\Modules\AppAgencyOnboarding\Support\PortalWorkspaceTour::class)->shouldShow(auth()->user());
+        @endphp
+        @if ($showPortalWorkspaceTour)
+            @include('appagencyonboarding::partials.portal-workspace-tour')
+        @endif
     </body>
 </html>

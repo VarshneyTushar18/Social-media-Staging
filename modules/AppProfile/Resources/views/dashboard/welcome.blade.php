@@ -12,6 +12,7 @@
 @endphp
 
 <div
+    data-portal-tour="dashboard-welcome"
     class="min-w-0 max-w-full overflow-hidden rounded-2xl border"
     style="border-color: rgba(var(--theme-border-color-rgb), 0.72); background-color: var(--theme-surface-overlay); box-shadow: 0 1px 0 rgba(var(--theme-border-color-rgb), 0.04), 0 24px 48px -40px rgba(15, 23, 42, 0.18);"
 >

@@ -5,6 +5,7 @@ use Modules\AppAgencyOnboarding\Http\Controllers\OnboardingHomeController;
 use Modules\AppAgencyOnboarding\Http\Controllers\StoreOnboardingPlanController;
 use Modules\AppAgencyOnboarding\Http\Controllers\StoreOnboardingProjectController;
 use Modules\AppAgencyOnboarding\Http\Controllers\CancelAdditionalProjectController;
+use Modules\AppAgencyOnboarding\Http\Controllers\CompletePortalWorkspaceTourController;
 use Modules\AppAgencyOnboarding\Http\Controllers\PrefillOnboardingSetupRequirementsController;
 use Modules\AppAgencyOnboarding\Http\Controllers\StoreOnboardingSetupController;
 use Modules\AppAgencyOnboarding\Http\Controllers\DeleteAgencyProjectController;
@@ -16,6 +17,9 @@ use Modules\AppAgencyOnboarding\Livewire\OnboardingSetup;
 
 Route::middleware(['web', 'auth'])->group(function (): void {
     Route::redirect('portal/main', '/portal/dashboard')->name('portal.main');
+
+    Route::post('portal/dashboard/tour/complete', CompletePortalWorkspaceTourController::class)
+        ->name('portal.dashboard.tour.complete');
 
     Route::get('portal/onboarding', OnboardingHomeController::class)->name('portal.onboarding');
 

@@ -109,7 +109,11 @@
     </div>
 @else
     @foreach ($sections as $section)
-        <section class="{{ $loop->first ? '' : 'mt-2.5 border-t border-slate-300/65 pt-2.5 dark:border-slate-800' }}" @if (! $loop->first) style="border-color: var(--theme-border-color);" @endif>
+        <section
+            class="{{ $loop->first ? '' : 'mt-2.5 border-t border-slate-300/65 pt-2.5 dark:border-slate-800' }}"
+            @if (! $loop->first) style="border-color: var(--theme-border-color);" @endif
+            @if (($section['key'] ?? '') === 'content-tools') data-portal-tour="sidebar-agents" @endif
+        >
             @if (! empty($section['label']))
                 <div class="h-5 px-2.5">
                     <p class="overflow-hidden text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500/90"

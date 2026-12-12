@@ -1527,6 +1527,7 @@ class AgencyOnboarding
             'portal.onboarding.project.store',
             'portal.onboarding.setup.store',
             'portal.onboarding.setup',
+            'portal.dashboard.tour.complete',
             'portal.projects.switch',
             'portal.projects.update',
             'portal.projects.create',

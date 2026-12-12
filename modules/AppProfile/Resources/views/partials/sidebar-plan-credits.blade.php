@@ -1,4 +1,5 @@
 @auth
+    <div data-portal-tour="plan-credits">
     @php($user = auth()->user())
     @php($billingUser = $user?->creditBillingUser())
     @php($hasBillingAccess = $billingUser?->hasActivePlan())
@@ -76,5 +77,6 @@
                 {{ __(':used credits consumed this billing period (unlimited plan).', ['used' => number_format($creditsUsed)]) }}
             </p>
         @endif
+    </div>
     </div>
 @endauth
