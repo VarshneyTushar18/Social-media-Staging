@@ -59,7 +59,7 @@ class RegisterPage extends Component
             return;
         }
 
-        $pending = $pendingSignup->activePendingForSession();
+        $pending = $pendingSignup->activePending($this->email, $this->pendingToken);
         if ($pending === null) {
             return;
         }
@@ -135,7 +135,7 @@ class RegisterPage extends Component
 
         $token = trim($this->pendingToken);
         if ($token === '') {
-            $pending = $pendingSignup->activePendingForSession();
+            $pending = $pendingSignup->activePending($this->email, $token);
             $token = $pending['token'] ?? '';
             $this->pendingToken = $token;
         }
@@ -143,7 +143,7 @@ class RegisterPage extends Component
         $payload = $pendingSignup->verify(
             $token,
             $this->verificationCode,
-            (string) session()->getId(),
+            $this->email,
         );
 
         if ($payload === null) {
@@ -215,7 +215,7 @@ class RegisterPage extends Component
         Auth::guard(config('fortify.guard'))->login($user);
         request()->session()->regenerate();
 
-        session()->forget(RegistrationPendingSignup::SESSION_KEY);
+        session()->forget(RegistrationPendingSignup::SESSION_TOKEN_KEY);
 
         return redirect()->intended(app(AgencyOnboarding::class)->postAuthRedirectPath($user));
     }

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\RegistrationPendingSignupRecord;
 use App\Notifications\RegistrationEmailOtpNotification;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -11,7 +12,7 @@ use RuntimeException;
 
 final class RegistrationPendingSignup
 {
-    public const SESSION_KEY = 'registration_pending_signup';
+    public const SESSION_TOKEN_KEY = 'registration_pending_token';
 
     private const TTL_SECONDS = 900;
 
@@ -38,15 +39,20 @@ final class RegistrationPendingSignup
         $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $token = Str::random(48);
 
-        $stored = [
+        RegistrationPendingSignupRecord::query()
+            ->where('email', $email)
+            ->delete();
+
+        RegistrationPendingSignupRecord::query()->create([
+            'email' => $email,
             'token' => $token,
             'otp_hash' => Hash::make($otp),
             'payload' => $this->preparePayloadForStorage($payload),
             'attempts' => 0,
-            'expires_at' => now()->addSeconds(self::TTL_SECONDS)->timestamp,
-        ];
+            'expires_at' => now()->addSeconds(self::TTL_SECONDS),
+        ]);
 
-        session()->put(self::SESSION_KEY, $stored);
+        session()->put(self::SESSION_TOKEN_KEY, $token);
 
         Notification::route('mail', $email)->notify(new RegistrationEmailOtpNotification($otp));
 
@@ -56,90 +62,122 @@ final class RegistrationPendingSignup
     /**
      * @return array<string, mixed>|null
      */
-    public function verify(string $token, string $code, string $sessionId): ?array
+    public function verify(string $token, string $code, string $email): ?array
     {
-        unset($sessionId);
-
         $token = trim($token);
+        $email = strtolower(trim($email));
         $code = preg_replace('/\D+/', '', trim($code)) ?? '';
 
-        if ($token === '' || strlen($code) !== 6) {
+        if (strlen($code) !== 6) {
             return null;
         }
 
-        /** @var array<string, mixed>|null $stored */
-        $stored = session()->get(self::SESSION_KEY);
+        if ($token === '') {
+            $token = (string) session(self::SESSION_TOKEN_KEY, '');
+        }
 
-        if (! is_array($stored) || ($stored['token'] ?? '') !== $token) {
+        $record = null;
+        if ($token !== '') {
+            $record = RegistrationPendingSignupRecord::query()
+                ->where('token', $token)
+                ->first();
+        }
+
+        if (! $record instanceof RegistrationPendingSignupRecord && $email !== '') {
+            $record = RegistrationPendingSignupRecord::query()
+                ->where('email', $email)
+                ->where('expires_at', '>', now())
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        if (! $record instanceof RegistrationPendingSignupRecord) {
             return null;
         }
 
-        if (now()->timestamp > (int) ($stored['expires_at'] ?? 0)) {
-            session()->forget(self::SESSION_KEY);
+        if ($record->expires_at !== null && $record->expires_at->isPast()) {
+            $record->delete();
 
             return null;
         }
 
-        $attempts = (int) ($stored['attempts'] ?? 0) + 1;
-        $stored['attempts'] = $attempts;
-        session()->put(self::SESSION_KEY, $stored);
+        $attempts = (int) $record->attempts + 1;
+        $record->forceFill(['attempts' => $attempts])->save();
 
         if ($attempts > self::MAX_ATTEMPTS) {
-            session()->forget(self::SESSION_KEY);
+            $record->delete();
+            session()->forget(self::SESSION_TOKEN_KEY);
 
             return null;
         }
 
-        if (! Hash::check($code, (string) ($stored['otp_hash'] ?? ''))) {
+        if (! Hash::check($code, (string) $record->otp_hash)) {
             return null;
         }
 
-        session()->forget(self::SESSION_KEY);
+        $record->delete();
+        session()->forget(self::SESSION_TOKEN_KEY);
 
-        return $this->restorePayloadFromStorage($stored['payload'] ?? []);
+        return $this->restorePayloadFromStorage($record->payload ?? []);
     }
 
     public function discard(string $token): void
     {
         $token = trim($token);
         if ($token === '') {
+            $token = (string) session(self::SESSION_TOKEN_KEY, '');
+        }
+
+        if ($token === '') {
             return;
         }
 
-        /** @var array<string, mixed>|null $stored */
-        $stored = session()->get(self::SESSION_KEY);
+        RegistrationPendingSignupRecord::query()
+            ->where('token', $token)
+            ->delete();
 
-        if (! is_array($stored) || ($stored['token'] ?? '') !== $token) {
-            return;
-        }
-
-        session()->forget(self::SESSION_KEY);
+        session()->forget(self::SESSION_TOKEN_KEY);
     }
 
     /**
-     * @return array{name: string, email: string, username: string, password: string, timezone: string, accept_terms: string, signup_account_type: string}|null
+     * @return array{token: string, name: string, email: string, username: string, password: string, timezone: string, accept_terms: string, signup_account_type: string}|null
      */
-    public function activePendingForSession(): ?array
+    public function activePending(?string $email = null, ?string $token = null): ?array
     {
-        /** @var array<string, mixed>|null $stored */
-        $stored = session()->get(self::SESSION_KEY);
+        $email = strtolower(trim((string) $email));
+        $token = trim((string) ($token ?? session(self::SESSION_TOKEN_KEY, '')));
 
-        if (! is_array($stored) || ($stored['token'] ?? '') === '') {
+        $record = null;
+        if ($token !== '') {
+            $record = RegistrationPendingSignupRecord::query()
+                ->where('token', $token)
+                ->first();
+        }
+
+        if (! $record instanceof RegistrationPendingSignupRecord && $email !== '') {
+            $record = RegistrationPendingSignupRecord::query()
+                ->where('email', $email)
+                ->where('expires_at', '>', now())
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        if (! $record instanceof RegistrationPendingSignupRecord) {
             return null;
         }
 
-        if (now()->timestamp > (int) ($stored['expires_at'] ?? 0)) {
-            session()->forget(self::SESSION_KEY);
+        if ($record->expires_at !== null && $record->expires_at->isPast()) {
+            $record->delete();
 
             return null;
         }
 
-        $payload = $this->restorePayloadFromStorage($stored['payload'] ?? []);
+        $payload = $this->restorePayloadFromStorage($record->payload ?? []);
 
         return [
-            'token' => (string) $stored['token'],
+            'token' => (string) $record->token,
             'name' => (string) ($payload['name'] ?? ''),
-            'email' => (string) ($payload['email'] ?? ''),
+            'email' => (string) ($payload['email'] ?? $record->email),
             'username' => (string) ($payload['username'] ?? ''),
             'password' => (string) ($payload['password'] ?? ''),
             'timezone' => (string) ($payload['timezone'] ?? ''),
