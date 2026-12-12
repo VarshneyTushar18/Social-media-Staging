@@ -9,31 +9,48 @@
                 {{ __('Create workspace') }}
             </span>
             <div class="space-y-3">
-                <h1 class="text-4xl font-semibold tracking-[-0.05em] text-white">{{ __('Create your account') }}</h1>
-                <p class="mx-auto max-w-2xl text-base leading-8 text-white/60">
-                    {{ __('Create your account, verify your email, then set up your workspace — the same plan, project, and agent steps for freelancers and agencies.') }}
-                </p>
+                @if ($step === 'verify')
+                    <h1 class="text-4xl font-semibold tracking-[-0.05em] text-white">{{ __('Verify your email') }}</h1>
+                    <p class="mx-auto max-w-xl text-base leading-8 text-white/60">
+                        {{ __('Enter the code we sent to complete your registration.') }}
+                    </p>
+                @else
+                    <h1 class="text-4xl font-semibold tracking-[-0.05em] text-white">{{ __('Create your account') }}</h1>
+                    <p class="mx-auto max-w-2xl text-base leading-8 text-white/60">
+                        {{ __('Verify your email, then set up your workspace — the same plan, project, and agent steps for freelancers and agencies.') }}
+                    </p>
+                @endif
             </div>
         </div>
 
-        @if (session('status') && session('status') !== __('Language switched successfully.'))
-            <p class="text-center text-sm font-medium text-emerald-600">{{ session('status') }}</p>
+        @if ($step !== 'verify' && session('status') && session('status') !== __('Language switched successfully.'))
+            <p class="text-center text-sm font-medium text-emerald-400">{{ session('status') }}</p>
         @endif
 
         @if ($step === 'verify')
-            <div class="flex flex-col gap-6">
-                <div class="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-center space-y-3">
-                    <p class="text-sm leading-7 text-white/70">
-                        {{ __('Enter the 6-digit code we sent to :email. This applies to both Individual and Agency sign-ups.', ['email' => $maskedEmail]) }}
+            <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_24px_48px_-32px_rgba(0,0,0,0.8)]">
+                <div class="border-b border-white/10 px-6 py-8 text-center sm:px-8">
+                    <span
+                        class="mx-auto mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-violet-500/15 text-violet-200"
+                        aria-hidden="true"
+                    >
+                        <i class="fa-solid fa-envelope-open-text text-xl"></i>
+                    </span>
+                    <p class="text-sm font-medium text-white/90">
+                        {{ __('Code sent to') }}
+                        <span class="font-semibold text-white">{{ $maskedEmail }}</span>
                     </p>
-                    <p class="text-xs text-white/50">{{ __('Phone verification is not available yet. Use email for now.') }}</p>
+                    <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-white/55">
+                        {{ __('Check your inbox and spam folder. The code expires in 15 minutes.') }}
+                    </p>
+                    @if (session('status'))
+                        <p class="mt-4 inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                            {{ session('status') }}
+                        </p>
+                    @endif
                 </div>
 
-                @if (session('status'))
-                    <p class="text-center text-sm font-medium text-emerald-400">{{ session('status') }}</p>
-                @endif
-
-                <form wire:submit.prevent="verifyRegistration" class="flex flex-col gap-4">
+                <form wire:submit.prevent="verifyRegistration" class="flex flex-col gap-4 px-6 py-6 sm:px-8">
                     <x-ui.input
                         wire:model="verificationCode"
                         name="verificationCode"
@@ -43,21 +60,24 @@
                         autocomplete="one-time-code"
                         maxlength="6"
                         required
-                        :placeholder="__('6-digit code')"
+                        autofocus
+                        :placeholder="__('000000')"
                         :error="$errors->first('verificationCode')"
                     />
                     <x-ui.button type="submit" class="w-full" wire:loading.attr="disabled" wire:target="verifyRegistration">
-                        <span wire:loading.remove wire:target="verifyRegistration">{{ __('Verify and create account') }}</span>
+                        <span wire:loading.remove wire:target="verifyRegistration">{{ __('Verify and continue') }}</span>
                         <span wire:loading wire:target="verifyRegistration">{{ __('Verifying…') }}</span>
                     </x-ui.button>
                 </form>
 
-                <div class="flex flex-col gap-2 sm:flex-row sm:justify-center">
-                    <x-ui.button type="button" variant="outline" class="w-full sm:w-auto" wire:click="resendVerificationCode" wire:loading.attr="disabled" wire:target="resendVerificationCode">
-                        {{ __('Resend code') }}
-                    </x-ui.button>
+                <div class="flex flex-col gap-2 border-t border-white/10 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
                     <x-ui.button type="button" variant="ghost" class="w-full sm:w-auto" wire:click="cancelVerification">
-                        {{ __('Back to form') }}
+                        <i class="fa-solid fa-arrow-left text-xs"></i>
+                        {{ __('Edit registration') }}
+                    </x-ui.button>
+                    <x-ui.button type="button" variant="outline" class="w-full sm:w-auto" wire:click="resendVerificationCode" wire:loading.attr="disabled" wire:target="resendVerificationCode">
+                        <span wire:loading.remove wire:target="resendVerificationCode">{{ __('Resend code') }}</span>
+                        <span wire:loading wire:target="resendVerificationCode">{{ __('Sending…') }}</span>
                     </x-ui.button>
                 </div>
             </div>

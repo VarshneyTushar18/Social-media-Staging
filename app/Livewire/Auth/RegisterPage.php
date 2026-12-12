@@ -92,7 +92,7 @@ class RegisterPage extends Component
             $this->maskedEmail = RegistrationPendingSignup::maskEmail($validated['email']);
             $this->step = 'verify';
             $this->verificationCode = '';
-            session()->flash('status', __('We sent a 6-digit code to :email.', ['email' => $this->maskedEmail]));
+            session()->forget('status');
 
             return null;
         }
