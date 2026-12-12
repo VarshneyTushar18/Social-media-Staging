@@ -37,9 +37,19 @@
     $initialLabel = $normalizedOptions->firstWhere('value', (string) $initialValue)['label']
         ?? $placeholder
         ?? __('Select');
+
+    $wireProperty = null;
+    foreach ($attributes->getAttributes() as $attributeKey => $attributeValue) {
+        if (str_starts_with((string) $attributeKey, 'wire:model')) {
+            $wireProperty = (string) $attributeValue;
+            break;
+        }
+    }
+
+    $fieldAttributes = $attributes->except(['class'])->whereDoesntStartWith('wire:model');
 @endphp
 
-<x-ui.field :label="$label" :help="$help" :error="$error" {{ $attributes->except(['class'])->merge(['class' => '']) }}>
+<x-ui.field :label="$label" :help="$help" :error="$error" {{ $fieldAttributes->merge(['class' => '']) }}>
     <div
         x-data="{
             open: false,
@@ -47,6 +57,7 @@
             label: @js($initialLabel),
             search: '',
             searchable: @js((bool) $searchable),
+            wireProperty: @js($wireProperty),
             options: @js($normalizedOptions->all()),
             filteredOptions() {
                 const query = String(this.search || '').trim().toLowerCase();
@@ -70,6 +81,13 @@
                     .join('')
                     .toUpperCase();
             },
+            syncLivewire() {
+                if (! this.wireProperty || typeof this.$wire === 'undefined' || typeof this.$wire.set !== 'function') {
+                    return;
+                }
+
+                this.$wire.set(this.wireProperty, this.value);
+            },
             choose(option) {
                 if (option.disabled) return;
                 this.value = option.value;
@@ -79,6 +97,7 @@
                 this.$refs.input.value = option.value;
                 this.$refs.input.dispatchEvent(new Event('input', { bubbles: true }));
                 this.$refs.input.dispatchEvent(new Event('change', { bubbles: true }));
+                this.syncLivewire();
                 window.dispatchEvent(new CustomEvent('select-menu:change', {
                     detail: {
                         name: @js($name),
