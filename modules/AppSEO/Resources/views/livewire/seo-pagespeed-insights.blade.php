@@ -24,16 +24,6 @@
                 @error('auditUrl')
                     <p class="text-sm font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
                 @enderror
-                <x-ui.radio-group
-                    name="psi_strategy"
-                    wire:model.live="strategy"
-                    :label="__('Test as')"
-                    :options="[
-                        ['value' => 'mobile', 'label' => __('Mobile (recommended)')],
-                        ['value' => 'desktop', 'label' => __('Desktop')],
-                    ]"
-                    :value="$strategy"
-                />
             </div>
             <x-ui.button type="button" wire:click="runPageSpeedTest" wire:loading.attr="disabled" wire:target="runPageSpeedTest" class="w-full lg:w-auto min-w-[11rem]">
                 <span wire:loading.remove wire:target="runPageSpeedTest">
@@ -47,12 +37,68 @@
             </x-ui.button>
         </div>
         <p class="text-xs leading-relaxed" style="color: var(--theme-muted-text-color);">
-            {{ __('Powered by Google PageSpeed Insights API. Typical runtime 20–40 seconds. Same URL data can improve Health check performance signals.') }}
+            {{ __('Powered by Google PageSpeed Insights API. Each run tests Mobile and Desktop together (about 20–40 seconds). Same URL data can improve Health check performance signals.') }}
         </p>
     </x-ui.card>
 
-    @if (is_array($report))
-        @include('appwebsitebuilder::partials.pagespeed-result-report', ['report' => $report])
+    @if (is_array($reports))
+        @php
+            $mobileReport = is_array($reports['mobile'] ?? null) ? $reports['mobile'] : null;
+            $desktopReport = is_array($reports['desktop'] ?? null) ? $reports['desktop'] : null;
+            $activeReport = is_array($reports[$strategy] ?? null) ? $reports[$strategy] : ($mobileReport ?? $desktopReport);
+            $scoreOf = static function (?array $item): ?int {
+                $value = $item['categories']['performance'] ?? null;
+
+                return is_numeric($value) ? (int) $value : null;
+            };
+            $scoreTone = static function (?int $score): string {
+                if ($score === null) {
+                    return '#94a3b8';
+                }
+
+                return $score >= 90 ? '#22c55e' : ($score >= 50 ? '#f59e0b' : '#ef4444');
+            };
+        @endphp
+
+        <div class="grid gap-3 sm:grid-cols-2">
+            @foreach ([
+                'mobile' => ['label' => __('Mobile'), 'icon' => 'fa-mobile-screen', 'report' => $mobileReport],
+                'desktop' => ['label' => __('Desktop'), 'icon' => 'fa-desktop', 'report' => $desktopReport],
+            ] as $key => $device)
+                @php
+                    $deviceScore = $scoreOf($device['report']);
+                    $isActive = $strategy === $key;
+                @endphp
+                <button
+                    type="button"
+                    wire:click="$set('strategy', '{{ $key }}')"
+                    @disabled($device['report'] === null)
+                    class="rounded-2xl border px-4 py-4 text-left transition {{ $isActive ? 'shadow-[0_16px_40px_-28px_rgba(15,23,42,0.35)]' : '' }}"
+                    style="border-color: {{ $isActive ? 'rgba(var(--theme-accent-rgb), 0.55)' : 'rgba(var(--theme-border-color-rgb), 0.55)' }}; background: {{ $isActive ? 'rgba(var(--theme-accent-rgb), 0.08)' : 'var(--theme-surface-base)' }};"
+                >
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="inline-flex items-center gap-2 text-sm font-semibold" style="color: var(--theme-header-text-color);">
+                            <i class="fa-solid {{ $device['icon'] }}" style="color: var(--theme-accent);"></i>
+                            {{ $device['label'] }}
+                        </span>
+                        <span class="text-3xl font-bold tabular-nums" style="color: {{ $scoreTone($deviceScore) }};">
+                            {{ $deviceScore ?? '—' }}
+                        </span>
+                    </div>
+                    <p class="mt-2 text-xs" style="color: var(--theme-muted-text-color);">
+                        @if ($device['report'] === null)
+                            {{ __('No result for this device') }}
+                        @else
+                            {{ __('Performance score') }} · {{ __('tap to view full report') }}
+                        @endif
+                    </p>
+                </button>
+            @endforeach
+        </div>
+
+        @if (is_array($activeReport))
+            @include('appwebsitebuilder::partials.pagespeed-result-report', ['report' => $activeReport])
+        @endif
     @elseif ($pageSpeedConfigured)
         <x-ui.card class="p-8 text-center">
             <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl" style="background: rgba(var(--theme-accent-rgb), 0.12); color: var(--theme-accent);">
@@ -60,7 +106,7 @@
             </div>
             <h2 class="mt-4 text-lg font-semibold" style="color: var(--theme-header-text-color);">{{ __('See how fast your page feels') }}</h2>
             <p class="mx-auto mt-2 max-w-md text-sm" style="color: var(--theme-muted-text-color);">
-                {{ __('Enter a URL above to get performance, accessibility, SEO, and a prioritized fix list you can share with your team.') }}
+                {{ __('Enter a URL above to get Mobile and Desktop performance, accessibility, SEO, and a prioritized fix list you can share with your team.') }}
             </p>
         </x-ui.card>
     @endif

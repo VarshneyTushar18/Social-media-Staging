@@ -18,8 +18,8 @@ class SeoPageSpeedInsights extends Component
 
     public string $strategy = 'mobile';
 
-    /** @var array<string, mixed>|null */
-    public ?array $report = null;
+    /** @var array{mobile?: array<string, mixed>|null, desktop?: array<string, mixed>|null}|null */
+    public ?array $reports = null;
 
     public function mount(): void
     {
@@ -32,11 +32,10 @@ class SeoPageSpeedInsights extends Component
     ): void {
         $this->guardAgent();
         $this->resetErrorBag();
-        $this->report = null;
+        $this->reports = null;
 
         $this->validate([
             'auditUrl' => ['required', 'string', 'max:2048'],
-            'strategy' => ['required', 'in:mobile,desktop'],
         ]);
 
         if (! $client->isConfigured()) {
@@ -46,15 +45,18 @@ class SeoPageSpeedInsights extends Component
         }
 
         try {
-            @set_time_limit(60);
+            @set_time_limit(90);
             $snapshots->assertSafePublicUrl($this->auditUrl);
-            $payload = $client->fetchReport($this->auditUrl, $this->strategy);
+            $payloads = $client->fetchMobileAndDesktopReports($this->auditUrl);
 
-            if ($payload === null) {
+            if (($payloads['mobile'] ?? null) === null && ($payloads['desktop'] ?? null) === null) {
                 throw new RuntimeException(__('PageSpeed could not analyze this URL. Check the API key quota and that the URL is publicly reachable.'));
             }
 
-            $this->report = $payload;
+            $this->reports = $payloads;
+            if (($this->reports[$this->strategy] ?? null) === null) {
+                $this->strategy = ($this->reports['mobile'] ?? null) !== null ? 'mobile' : 'desktop';
+            }
             $this->js('document.getElementById("pagespeed-report")?.scrollIntoView({ behavior: "smooth", block: "start" })');
         } catch (RuntimeException $exception) {
             $this->addError('auditUrl', $exception->getMessage());

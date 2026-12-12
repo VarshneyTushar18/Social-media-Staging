@@ -2,6 +2,7 @@
 
 namespace Modules\AppWebsiteBuilder\Support;
 
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Modules\AdminSettings\Support\OptionStore;
@@ -59,6 +60,53 @@ final class GooglePageSpeedClient
         $normalized = $this->snapshots->assertSafePublicUrl($url);
         $strategy = $strategy === 'desktop' ? 'desktop' : 'mobile';
 
+        $response = Http::timeout(50)->get($this->endpoint($normalized, $strategy, $key));
+
+        if (! $response->successful()) {
+            return null;
+        }
+
+        $json = $response->json();
+
+        return is_array($json) ? $this->mapReport($json, $normalized, $strategy) : null;
+    }
+
+    /**
+     * @return array{mobile: array<string, mixed>|null, desktop: array<string, mixed>|null}
+     */
+    public function fetchMobileAndDesktopReports(string $url): array
+    {
+        $key = $this->apiKey();
+        if ($key === '') {
+            return ['mobile' => null, 'desktop' => null];
+        }
+
+        $normalized = $this->snapshots->assertSafePublicUrl($url);
+
+        $responses = Http::pool(fn ($pool) => [
+            $pool->as('mobile')->timeout(50)->get($this->endpoint($normalized, 'mobile', $key)),
+            $pool->as('desktop')->timeout(50)->get($this->endpoint($normalized, 'desktop', $key)),
+        ]);
+
+        $out = ['mobile' => null, 'desktop' => null];
+
+        foreach (['mobile', 'desktop'] as $strategy) {
+            $response = $responses[$strategy] ?? null;
+            if (! $response instanceof Response || ! $response->successful()) {
+                continue;
+            }
+
+            $json = $response->json();
+            if (is_array($json)) {
+                $out[$strategy] = $this->mapReport($json, $normalized, $strategy);
+            }
+        }
+
+        return $out;
+    }
+
+    protected function endpoint(string $normalized, string $strategy, string $key): string
+    {
         // PSI expects repeated `category=` query keys; a PHP array becomes category[0]=… and only Performance runs.
         $query = http_build_query([
             'url' => $normalized,
@@ -69,31 +117,25 @@ final class GooglePageSpeedClient
             $query .= '&category='.rawurlencode($category);
         }
 
-        $response = Http::timeout(45)->get(
-            'https://www.googleapis.com/pagespeedonline/v5/runPagespeed?'.$query
-        );
+        return 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed?'.$query;
+    }
 
-        if (! $response->successful()) {
-            return null;
-        }
-
-        $json = $response->json();
-        if (! is_array($json)) {
-            return null;
-        }
-
-        $categories = [
-            'performance' => $this->categoryScore($json, 'performance'),
-            'accessibility' => $this->categoryScore($json, 'accessibility'),
-            'best-practices' => $this->categoryScore($json, 'best-practices'),
-            'seo' => $this->categoryScore($json, 'seo'),
-        ];
-
+    /**
+     * @param  array<string, mixed>  $json
+     * @return array<string, mixed>
+     */
+    protected function mapReport(array $json, string $normalized, string $strategy): array
+    {
         return [
             'url' => (string) (data_get($json, 'lighthouseResult.finalUrl') ?? $normalized),
             'strategy' => $strategy,
             'fetched_at' => now()->toIso8601String(),
-            'categories' => $categories,
+            'categories' => [
+                'performance' => $this->categoryScore($json, 'performance'),
+                'accessibility' => $this->categoryScore($json, 'accessibility'),
+                'best-practices' => $this->categoryScore($json, 'best-practices'),
+                'seo' => $this->categoryScore($json, 'seo'),
+            ],
             'vitals' => [
                 'fcp' => $this->auditDisplayValue($json, 'first-contentful-paint'),
                 'lcp' => $this->auditDisplayValue($json, 'largest-contentful-paint'),
