@@ -4,8 +4,11 @@ namespace Modules\AppSEO\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppSEO\Models\SeoPagespeedRun;
+use Modules\AppSEO\Support\SeoPagespeedHistory;
 use Modules\AppWebsiteBuilder\Support\GooglePageSpeedClient;
 use Modules\AppWebsiteBuilder\Support\WebsiteExternalPageSnapshot;
 use RuntimeException;
@@ -21,14 +24,57 @@ class SeoPageSpeedInsights extends Component
     /** @var array{mobile?: array<string, mixed>|null, desktop?: array<string, mixed>|null}|null */
     public ?array $reports = null;
 
-    public function mount(): void
+    #[Url(as: 'run', history: true, except: null)]
+    public ?int $runId = null;
+
+    public function mount(SeoPagespeedHistory $history): void
     {
         $this->guardAgent();
+
+        if ($this->runId !== null && $this->runId > 0) {
+            $this->restoreRun($this->runId);
+
+            return;
+        }
+
+        $user = auth()->user();
+        if ($user === null) {
+            return;
+        }
+
+        $latest = $history->recentForActor($user, 1)[0] ?? null;
+        if (is_array($latest) && (int) ($latest['run_id'] ?? 0) > 0) {
+            $this->restoreRun((int) $latest['run_id']);
+        }
+    }
+
+    public function loadRun(int $runId): void
+    {
+        $this->guardAgent();
+        $this->restoreRun($runId, scroll: true);
+    }
+
+    public function deleteRun(int $runId, SeoPagespeedHistory $history): void
+    {
+        $this->guardAgent();
+        $user = auth()->user();
+        abort_unless($user, 403);
+
+        $run = $history->findForActor($user, $runId);
+        abort_unless($run, 404);
+
+        $run->delete();
+
+        if ((int) $this->runId === $runId) {
+            $this->reports = null;
+            $this->runId = null;
+        }
     }
 
     public function runPageSpeedTest(
         GooglePageSpeedClient $client,
         WebsiteExternalPageSnapshot $snapshots,
+        SeoPagespeedHistory $history,
     ): void {
         $this->guardAgent();
         $this->resetErrorBag();
@@ -44,6 +90,9 @@ class SeoPageSpeedInsights extends Component
             return;
         }
 
+        $user = auth()->user();
+        abort_unless($user, 403);
+
         try {
             @set_time_limit(90);
             $snapshots->assertSafePublicUrl($this->auditUrl);
@@ -57,6 +106,9 @@ class SeoPageSpeedInsights extends Component
             if (($this->reports[$this->strategy] ?? null) === null) {
                 $this->strategy = ($this->reports['mobile'] ?? null) !== null ? 'mobile' : 'desktop';
             }
+
+            $stored = $history->store($user, $this->auditUrl, $payloads);
+            $this->runId = $stored?->id;
             $this->js('document.getElementById("pagespeed-report")?.scrollIntoView({ behavior: "smooth", block: "start" })');
         } catch (RuntimeException $exception) {
             $this->addError('auditUrl', $exception->getMessage());
@@ -66,7 +118,7 @@ class SeoPageSpeedInsights extends Component
         }
     }
 
-    public function render(): View
+    public function render(SeoPagespeedHistory $history): View
     {
         $this->syncAgentContext();
         $user = auth()->user();
@@ -75,11 +127,49 @@ class SeoPageSpeedInsights extends Component
         return view('appseo::livewire.seo-pagespeed-insights', [
             'project' => app(AgencyOnboarding::class)->activeProject($user),
             'pageSpeedConfigured' => $client->isConfigured(),
+            'runHistory' => $user ? $history->recentForActor($user) : [],
         ])->layout(theme_view('layouts.app', 'app'), [
             'shellArea' => 'user',
             'hideSidebar' => false,
             'title' => __('PageSpeed Insights'),
         ]);
+    }
+
+    protected function restoreRun(int $runId, bool $scroll = false): void
+    {
+        $user = auth()->user();
+        if ($user === null) {
+            return;
+        }
+
+        $run = app(SeoPagespeedHistory::class)->findForActor($user, $runId);
+        if (! $run instanceof SeoPagespeedRun) {
+            $this->runId = null;
+
+            return;
+        }
+
+        $this->applyRun($run);
+
+        if ($scroll) {
+            $this->js('document.getElementById("pagespeed-report")?.scrollIntoView({ behavior: "smooth", block: "start" })');
+        }
+    }
+
+    protected function applyRun(SeoPagespeedRun $run): void
+    {
+        $reports = is_array($run->reports) ? $run->reports : null;
+        $this->reports = $reports;
+        $this->runId = (int) $run->id;
+        $this->auditUrl = (string) $run->url;
+
+        if (! is_array($reports)) {
+            return;
+        }
+
+        if (($reports[$this->strategy] ?? null) === null) {
+            $this->strategy = ($reports['mobile'] ?? null) !== null ? 'mobile' : 'desktop';
+        }
     }
 
     protected function guardAgent(): void

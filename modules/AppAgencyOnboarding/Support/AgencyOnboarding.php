@@ -800,6 +800,10 @@ class AgencyOnboarding
                     ->update(['agency_project_id' => null]);
             }
 
+            if (Schema::hasTable('seo_pagespeed_runs') && Schema::hasColumn('seo_pagespeed_runs', 'agency_project_id')) {
+                DB::table('seo_pagespeed_runs')->where('agency_project_id', $projectId)->delete();
+            }
+
             $project->delete();
 
             if ((int) session('agency_onboarding_active_project_id', 0) === $projectId) {

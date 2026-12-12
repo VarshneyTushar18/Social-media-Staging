@@ -99,7 +99,7 @@
         @if (is_array($activeReport))
             @include('appwebsitebuilder::partials.pagespeed-result-report', ['report' => $activeReport])
         @endif
-    @elseif ($pageSpeedConfigured)
+    @elseif ($pageSpeedConfigured && count($runHistory ?? []) === 0)
         <x-ui.card class="p-8 text-center">
             <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl" style="background: rgba(var(--theme-accent-rgb), 0.12); color: var(--theme-accent);">
                 <i class="fa-solid fa-gauge-high text-2xl"></i>
@@ -110,4 +110,54 @@
             </p>
         </x-ui.card>
     @endif
+
+    <x-ui.card class="p-6 sm:p-8 space-y-4">
+        <div>
+            <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Your PageSpeed history') }}</h2>
+            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">
+                {{ __('Saved for this account only. Other members keep their own searches.') }}
+            </p>
+        </div>
+        @if (count($runHistory ?? []) === 0)
+            <p class="text-sm" style="color: var(--theme-muted-text-color);">
+                {{ __('Runs you analyze will appear here so you can reopen Mobile and Desktop scores later.') }}
+            </p>
+        @else
+            <ul class="divide-y" style="border-color: rgba(var(--theme-border-color-rgb), 0.4);">
+                @foreach ($runHistory as $entry)
+                    @php
+                        $historyRunId = (int) ($entry['run_id'] ?? 0);
+                        $isActive = $historyRunId > 0 && (int) ($runId ?? 0) === $historyRunId;
+                        $mobileScore = $entry['mobile_score'] ?? null;
+                        $desktopScore = $entry['desktop_score'] ?? null;
+                    @endphp
+                    <li
+                        wire:key="psi-hist-{{ $historyRunId }}"
+                        class="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between {{ $isActive ? 'rounded-lg bg-[color-mix(in_srgb,var(--theme-accent)_8%,transparent)] px-2 -mx-2' : '' }}"
+                    >
+                        <div class="min-w-0">
+                            <p class="break-all text-sm font-semibold" style="color: var(--theme-header-text-color);">
+                                {{ e((string) ($entry['url'] ?? '')) }}
+                            </p>
+                            <p class="mt-0.5 text-xs" style="color: var(--theme-muted-text-color);">
+                                {{ __('Mobile') }} {{ $mobileScore ?? '—' }}
+                                · {{ __('Desktop') }} {{ $desktopScore ?? '—' }}
+                                @if (! empty($entry['created_at']))
+                                    · {{ $entry['created_at'] }}
+                                @endif
+                            </p>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <x-ui.button type="button" variant="outline" size="sm" wire:click="loadRun({{ $historyRunId }})">
+                                {{ __('View') }}
+                            </x-ui.button>
+                            <x-ui.button type="button" variant="ghost" size="sm" wire:click="deleteRun({{ $historyRunId }})" wire:confirm="{{ __('Remove this saved PageSpeed run?') }}">
+                                {{ __('Delete') }}
+                            </x-ui.button>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </x-ui.card>
 </div>
