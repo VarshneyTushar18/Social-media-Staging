@@ -72,6 +72,31 @@
             }
             return `top: ${this.box.top}px; left: ${this.box.left}px; width: ${this.box.width}px; height: ${this.box.height}px;`;
         },
+        panelStyle(side) {
+            const veil = 'position: absolute; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);';
+            if (! this.box) {
+                return side === 'top' ? `${veil} top: 0; left: 0; right: 0; bottom: 0;` : 'display: none;';
+            }
+            const b = this.box;
+            const bottomEdge = b.top + b.height;
+            const rightEdge = b.left + b.width;
+            if (side === 'top') {
+                return `${veil} top: 0; left: 0; right: 0; height: ${b.top}px;`;
+            }
+            if (side === 'bottom') {
+                return `${veil} top: ${bottomEdge}px; left: 0; right: 0; bottom: 0;`;
+            }
+            if (side === 'left') {
+                return `${veil} top: ${b.top}px; left: 0; width: ${b.left}px; height: ${b.height}px;`;
+            }
+            return `${veil} top: ${b.top}px; left: ${rightEdge}px; right: 0; height: ${b.height}px;`;
+        },
+        ringStyle() {
+            if (! this.box) {
+                return 'display: none;';
+            }
+            return `${this.spotlightStyle()} position: absolute; border-radius: 16px; pointer-events: none; box-shadow: 0 0 0 3px #ffffff, 0 0 0 8px rgba(255, 255, 255, 0.18), 0 20px 50px -12px rgba(0, 0, 0, 0.5);`;
+        },
         async finish() {
             if (this.completing) {
                 return;
@@ -115,20 +140,19 @@
     aria-modal="true"
     :aria-label="step?.title ?? @js(__('Workspace tour'))"
 >
-    {{-- Dim everything; spotlight step adds a clear hole via spread shadow on the ring only --}}
+    {{-- Blurred, dimmed panels around the highlighted element; full-screen when nothing is highlighted --}}
+    <template x-for="side in ['top', 'bottom', 'left', 'right']" :key="'portal-tour-panel-' + side">
+        <div x-bind:style="panelStyle(side)" x-on:click.stop></div>
+    </template>
+
+    {{-- Clicks inside the highlight should not reach the page during the tour --}}
     <div
-        class="absolute inset-0 transition-colors duration-200"
-        x-bind:class="hasSpotlight ? 'bg-transparent' : 'bg-slate-900/70 backdrop-blur-[3px]'"
+        x-show="hasSpotlight"
+        x-bind:style="spotlightStyle() + ' position: absolute;'"
         x-on:click.stop
     ></div>
 
-    <div
-        x-show="hasSpotlight"
-        x-transition
-        class="pointer-events-none absolute z-[261] rounded-2xl border-[3px] border-white bg-transparent"
-        style="box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.72); transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;"
-        x-bind:style="spotlightStyle()"
-    ></div>
+    <div x-show="hasSpotlight" x-bind:style="ringStyle()"></div>
 
     {{-- Bottom sheet: always opaque and readable --}}
     <div
