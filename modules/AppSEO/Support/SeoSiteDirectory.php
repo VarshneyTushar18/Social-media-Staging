@@ -4,7 +4,6 @@ namespace Modules\AppSEO\Support;
 
 use Illuminate\Support\Facades\Schema;
 use Modules\AdminUser\Models\User;
-use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppSEO\Models\SeoSite;
 use Modules\AppWebsiteBuilder\Support\WebsiteExternalPageSnapshot;
 use RuntimeException;
@@ -21,8 +20,8 @@ final class SeoSiteDirectory
             throw new RuntimeException(__('Saved sites storage is not ready.'));
         }
 
-        $owner = SeoWorkspaceOwner::resolve($actor) ?? $actor;
-        $project = app(AgencyOnboarding::class)->activeProject($actor);
+        $owner = SeoSavedSitesAccess::ownerFor($actor);
+        $project = SeoSavedSitesAccess::activeProject($actor);
         $safeUrl = $this->snapshots->assertSafePublicUrl($url);
         $normalized = $this->normalizeUrl($safeUrl);
         $cleanLabel = trim($label);
@@ -67,29 +66,26 @@ final class SeoSiteDirectory
 
     public function findAccessible(User $actor, int $siteId): ?SeoSite
     {
-        $owner = SeoWorkspaceOwner::resolve($actor) ?? $actor;
-        $project = app(AgencyOnboarding::class)->activeProject($actor);
+        $owner = SeoSavedSitesAccess::ownerFor($actor);
 
-        return SeoSite::query()
-            ->forProject((int) $owner->id, $project?->id)
+        $site = SeoSite::query()
+            ->where('owner_user_id', (int) $owner->id)
             ->find($siteId);
+
+        if ($site === null || ! $this->canAccess($actor, $site)) {
+            return null;
+        }
+
+        return $site;
     }
 
     public function canAccess(User $actor, SeoSite $site): bool
     {
-        $owner = SeoWorkspaceOwner::resolve($actor) ?? $actor;
-        $project = app(AgencyOnboarding::class)->activeProject($actor);
-        $projectId = $project?->id;
-
-        if ((int) $site->owner_user_id !== (int) $owner->id) {
-            return false;
-        }
-
-        if ($projectId === null) {
-            return $site->agency_project_id === null;
-        }
-
-        return (int) $site->agency_project_id === (int) $projectId;
+        return SeoSavedSitesAccess::canViewSite(
+            $actor,
+            (int) $site->owner_user_id,
+            $site->agency_project_id !== null ? (int) $site->agency_project_id : null,
+        );
     }
 
     public function normalizeUrl(string $url): string

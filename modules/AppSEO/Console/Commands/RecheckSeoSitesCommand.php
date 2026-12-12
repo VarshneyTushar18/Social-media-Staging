@@ -25,12 +25,13 @@ class RecheckSeoSitesCommand extends Command
         $limit = max(0, (int) $this->option('limit'));
         $ran = 0;
         $skipped = 0;
+        $skippedInactive = 0;
         $failed = 0;
         $processed = 0;
 
         $query = SeoSite::query()->orderBy('id');
 
-        $query->chunkById(50, function ($sites) use ($rechecker, $limit, &$ran, &$skipped, &$failed, &$processed) {
+        $query->chunkById(50, function ($sites) use ($rechecker, $limit, &$ran, &$skipped, &$skippedInactive, &$failed, &$processed) {
             foreach ($sites as $site) {
                 if ($limit > 0 && $processed >= $limit) {
                     return false;
@@ -51,13 +52,21 @@ class RecheckSeoSitesCommand extends Command
                     $ran++;
                 } elseif ($status === 'skipped_cap') {
                     $skipped++;
+                } elseif ($status === 'skipped_inactive') {
+                    $skippedInactive++;
                 } else {
                     $failed++;
                 }
             }
         });
 
-        $this->info(sprintf('Rechecked saved SEO sites: ran %d, skipped (cap) %d, failed %d.', $ran, $skipped, $failed));
+        $this->info(sprintf(
+            'Rechecked saved SEO sites: ran %d, skipped (cap) %d, skipped (inactive) %d, failed %d.',
+            $ran,
+            $skipped,
+            $skippedInactive,
+            $failed,
+        ));
 
         return self::SUCCESS;
     }

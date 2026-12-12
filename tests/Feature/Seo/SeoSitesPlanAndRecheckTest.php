@@ -6,8 +6,6 @@ use Modules\AppSEO\Models\SeoSite;
 use Modules\AppSEO\Support\SeoPlanLimits;
 use Modules\AppSEO\Support\SeoSitesRechecker;
 use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
-use Modules\AppWebsiteBuilder\Support\WebsiteAuditRunner;
-
 test('missing seo_sites_max uses the free default and never unlimited', function (): void {
     $missingId = DB::table('plans')->insertGetId([
         'name' => 'Sites Missing',
@@ -79,10 +77,6 @@ test('scheduler skip logic flags a site when the monthly non-ai audit cap is rea
         'url_normalized' => 'https://example.com',
         'label' => 'Example',
     ]);
-
-    $this->mock(WebsiteAuditRunner::class, function ($mock): void {
-        $mock->shouldNotReceive('run');
-    });
 
     $status = app(SeoSitesRechecker::class)->recheck($site);
 

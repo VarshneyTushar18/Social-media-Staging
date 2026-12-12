@@ -82,7 +82,7 @@ final class WebsiteAuditRunner
             }
         }
 
-        $builderSite = $this->resolveBuilderSiteFromUrl($auditUrl, $actor);
+        $builderSite = $this->resolveBuilderSiteFromUrl($auditUrl, $actor, $options);
         $builderSummary = $builderSite
             ? json_decode((string) (WebsiteAuditContext::fromBuilderSite($builderSite)['payload'] ?? '{}'), true)
             : null;
@@ -247,18 +247,24 @@ final class WebsiteAuditRunner
         return WebsiteAuditRun::query()->create($payload);
     }
 
-    protected function resolveBuilderSiteFromUrl(string $url, User $user): ?WebsiteSite
+    /**
+     * @param  array<string, mixed>  $options
+     */
+    protected function resolveBuilderSiteFromUrl(string $url, User $user, array $options = []): ?WebsiteSite
     {
         if (! Schema::hasTable('website_sites')) {
             return null;
         }
 
         $onboarding = app(AgencyOnboarding::class);
-        $project = $onboarding->activeProject($user);
+        $owner = SeoWorkspaceOwner::resolve($user) ?? $user;
+        $projectId = array_key_exists('agency_project_id', $options)
+            ? ($options['agency_project_id'] !== null ? (int) $options['agency_project_id'] : null)
+            : $onboarding->activeProject($user)?->id;
         $needle = rtrim(trim($url), '/');
 
         $sites = WebsiteSite::query()
-            ->forProject($project?->id, (int) $user->id)
+            ->forProject($projectId, (int) $owner->id)
             ->whereNotNull('subdomain_slug')
             ->where('subdomain_slug', '!=', '')
             ->get();

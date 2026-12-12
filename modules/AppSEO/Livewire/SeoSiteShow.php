@@ -3,9 +3,12 @@
 namespace Modules\AppSEO\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Modules\AppAgencyOnboarding\Models\AgencyProject;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppSEO\Support\SeoSitesSchedule;
 use Modules\AppSEO\Support\SeoSiteDirectory;
 use Modules\AppSEO\Support\SeoSiteRunComparer;
 use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
@@ -13,6 +16,7 @@ use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
 #[Title('SEO site')]
 class SeoSiteShow extends Component
 {
+    #[Locked]
     public int $siteId;
 
     public ?int $compareFrom = null;
@@ -24,7 +28,15 @@ class SeoSiteShow extends Component
         $this->guardAgent();
         $user = auth()->user();
         abort_unless($user, 403);
-        abort_unless($directory->findAccessible($user, $site), 404);
+        $found = $directory->findAccessible($user, $site);
+        abort_unless($found, 404);
+
+        if ($found->agency_project_id) {
+            $project = AgencyProject::query()->find((int) $found->agency_project_id);
+            if ($project) {
+                app(AgencyOnboarding::class)->setActiveProject($user, $project);
+            }
+        }
 
         $this->siteId = $site;
     }
@@ -45,10 +57,13 @@ class SeoSiteShow extends Component
             ->get();
 
         $comparison = null;
-        if ($this->compareFrom && $this->compareTo && $this->compareFrom !== $this->compareTo) {
+        if ($runs->count() >= 2 && $this->compareFrom && $this->compareTo && $this->compareFrom !== $this->compareTo) {
             $from = $runs->firstWhere('id', $this->compareFrom);
             $to = $runs->firstWhere('id', $this->compareTo);
             if ($from instanceof WebsiteAuditRun && $to instanceof WebsiteAuditRun) {
+                if ((int) $from->id > (int) $to->id) {
+                    [$from, $to] = [$to, $from];
+                }
                 $comparison = $comparer->compare($from, $to);
             }
         }
@@ -69,6 +84,7 @@ class SeoSiteShow extends Component
             'runs' => $runs,
             'trend' => $trend,
             'comparison' => $comparison,
+            'weeklySchedule' => SeoSitesSchedule::weeklyCheckDescription(),
         ])->layout(theme_view('layouts.app', 'app'), [
             'shellArea' => 'user',
             'hideSidebar' => false,

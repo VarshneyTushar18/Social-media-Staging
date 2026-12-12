@@ -22,6 +22,8 @@ class SeoSite extends Model
         'last_score',
         'last_audited_at',
         'cap_skipped_at',
+        'last_failed_at',
+        'last_error',
     ];
 
     protected function casts(): array
@@ -30,6 +32,7 @@ class SeoSite extends Model
             'last_score' => 'integer',
             'last_audited_at' => 'datetime',
             'cap_skipped_at' => 'datetime',
+            'last_failed_at' => 'datetime',
         ];
     }
 
@@ -67,5 +70,18 @@ class SeoSite extends Model
     public function isCapSkipped(): bool
     {
         return $this->cap_skipped_at !== null;
+    }
+
+    public function hasFailedCheckPending(): bool
+    {
+        if ($this->last_failed_at === null) {
+            return false;
+        }
+
+        if ($this->last_audited_at === null) {
+            return true;
+        }
+
+        return $this->last_failed_at->greaterThan($this->last_audited_at);
     }
 }

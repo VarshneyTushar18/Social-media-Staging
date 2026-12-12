@@ -7,7 +7,7 @@
         <x-ui.sub-header
             :eyebrow="$projectName.' / '.__('SEO')"
             :title="__('SEO health check')"
-            :description="__('Technical signals plus AI interpretation. Cached public fetches are free.')"
+            :description="__('On-demand SEO health check for any URL. Saved Sites uses a separate automatic weekly check and does not appear here.')"
         />
     </div>
 

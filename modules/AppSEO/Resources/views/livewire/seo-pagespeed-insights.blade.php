@@ -6,7 +6,7 @@
     <x-ui.sub-header
         :eyebrow="$projectName.' / '.__('SEO')"
         :title="__('PageSpeed Insights')"
-        :description="__('Chrome real-user vitals plus a Lighthouse lab test. Lab scores can move a few points each run; field data is the stable 28-day picture.')"
+        :description="__('Chrome real-user vitals plus a Lighthouse lab test. This is on-demand PageSpeed only — not the automatic weekly health score on Saved Sites.')"
     />
 
     @unless ($pageSpeedConfigured)

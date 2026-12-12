@@ -16,5 +16,6 @@ Route::middleware(['web', 'auth'])->group(function (): void {
     Route::livewire('portal/agents/seo/sites', SeoSitesIndex::class)
         ->name('portal.agents.seo.sites');
     Route::livewire('portal/agents/seo/sites/{site}', SeoSiteShow::class)
+        ->whereNumber('site')
         ->name('portal.agents.seo.sites.show');
 });

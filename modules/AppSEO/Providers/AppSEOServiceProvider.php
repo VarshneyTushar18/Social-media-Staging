@@ -30,6 +30,7 @@ class AppSEOServiceProvider extends ServiceProvider
                     ->weekly()
                     ->sundays()
                     ->at('06:00')
+                    ->timezone(config('app.timezone', 'UTC'))
                     ->withoutOverlapping();
             });
         }

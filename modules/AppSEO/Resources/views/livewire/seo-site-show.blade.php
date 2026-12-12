@@ -13,6 +13,8 @@
         :eyebrow="$projectName.' / '.__('Sites')"
         :title="$site->label"
         :description="$siteHeaderDescription"
+        :translate-title="false"
+        :translate-description="false"
     >
         <x-slot:actions>
             <x-ui.button :href="route('portal.agents.seo.sites')" variant="outline" size="sm" wire:navigate>
@@ -26,7 +28,16 @@
             variant="warning"
             inline
             :title="__('This week was skipped')"
-            :description="__('The automatic Sunday check did not run because this workspace reached its monthly non-AI audit allowance. The next weekly check will run if allowance remains.')"
+            :description="__('The automatic weekly check did not run because this workspace reached its monthly non-AI audit allowance. The next weekly check will run if allowance remains.')"
+        />
+    @endif
+
+    @if ($site->hasFailedCheckPending())
+        <x-ui.alert
+            variant="danger"
+            inline
+            :title="__('Last weekly check failed')"
+            :description="trim((string) $site->last_error) !== '' ? (string) $site->last_error : __('We could not complete the automatic health check. We will try again on the next scheduled run.')"
         />
     @endif
 
@@ -34,8 +45,12 @@
         variant="info"
         inline
         :title="__('This page is automatic')"
-        :description="__('Every Sunday at 06:00 we run a non-AI SEO health check on this URL and store the score here. You do not click Run on this page. Use Health check if you need an audit now, or PageSpeed Insights for a Lighthouse test. A drop of 5 points or more sends a notification.')"
-    />
+    >
+        <p class="text-sm/6 opacity-90">
+            {{ __(':schedule we run a non-AI SEO health check on this URL and store the score here.', ['schedule' => $weeklySchedule]) }}
+            {{ __('You do not click Run on this page. Use Health check if you need an audit now, or PageSpeed Insights for a Lighthouse test. A drop of 5 points or more sends a notification.') }}
+        </p>
+    </x-ui.alert>
 
     <x-ui.card class="p-6 sm:p-8 space-y-4">
         <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Score trend') }}</h2>
@@ -62,20 +77,21 @@
         @endif
     </x-ui.card>
 
+    @if ($runs->count() >= 2)
     <x-ui.card class="p-6 sm:p-8 space-y-4">
         <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Compare two runs') }}</h2>
-        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('After at least two Sunday checks exist, pick an earlier week and a later week to see what improved or got worse.') }}</p>
+        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('Pick an earlier week and a later week to see what improved or got worse.') }}</p>
         <div class="grid gap-4 md:grid-cols-2">
             <x-ui.select wire:model.live="compareFrom" :label="__('Earlier run')">
                 <option value="">{{ __('Select') }}</option>
                 @foreach ($runs as $run)
-                    <option value="{{ (int) $run->id }}">{{ e($run->created_at?->format('M d, Y H:i') ?? ('#'.$run->id)) }} · {{ (int) (is_array($run->result) ? ($run->result['score'] ?? 0) : 0) }}</option>
+                    <option value="{{ (int) $run->id }}">{{ $run->created_at?->format('M d, Y H:i') ?? ('#'.$run->id) }} · {{ (int) (is_array($run->result) ? ($run->result['score'] ?? 0) : 0) }}</option>
                 @endforeach
             </x-ui.select>
             <x-ui.select wire:model.live="compareTo" :label="__('Later run')">
                 <option value="">{{ __('Select') }}</option>
                 @foreach ($runs as $run)
-                    <option value="{{ (int) $run->id }}">{{ e($run->created_at?->format('M d, Y H:i') ?? ('#'.$run->id)) }} · {{ (int) (is_array($run->result) ? ($run->result['score'] ?? 0) : 0) }}</option>
+                    <option value="{{ (int) $run->id }}">{{ $run->created_at?->format('M d, Y H:i') ?? ('#'.$run->id) }} · {{ (int) (is_array($run->result) ? ($run->result['score'] ?? 0) : 0) }}</option>
                 @endforeach
             </x-ui.select>
         </div>
@@ -108,6 +124,7 @@
             </div>
         @endif
     </x-ui.card>
+    @endif
 
     <x-ui.card class="p-6 sm:p-8 space-y-4">
         <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Run history') }}</h2>
@@ -119,7 +136,7 @@
                 @foreach ($runs as $run)
                     @php $score = (int) (is_array($run->result) ? ($run->result['score'] ?? 0) : 0); @endphp
                     <li class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ e($run->created_at?->format('M d, Y H:i') ?? '') }}</p>
+                        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ $run->created_at?->format('M d, Y H:i') ?? '' }}</p>
                         <p class="text-lg font-semibold tabular-nums" style="color: var(--theme-header-text-color);">{{ $score }}</p>
                     </li>
                 @endforeach
