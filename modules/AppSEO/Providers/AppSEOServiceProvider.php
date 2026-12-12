@@ -2,9 +2,12 @@
 
 namespace Modules\AppSEO\Providers;
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
+use Modules\AdminCrons\Support\SystemCronRegistry;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
+use Modules\AppSEO\Console\Commands\RecheckSeoSitesCommand;
 
 class AppSEOServiceProvider extends ServiceProvider
 {
@@ -18,6 +21,29 @@ class AppSEOServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../Routes/web.php');
         $this->loadViewsFrom(__DIR__.'/../Resources/views', 'appseo');
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([RecheckSeoSitesCommand::class]);
+            $this->app->booted(function (): void {
+                $this->app->make(Schedule::class)
+                    ->command('seo:recheck-sites')
+                    ->weekly()
+                    ->sundays()
+                    ->at('06:00')
+                    ->withoutOverlapping();
+            });
+        }
+
+        $this->app->afterResolving(SystemCronRegistry::class, function (SystemCronRegistry $registry): void {
+            $registry->register([
+                'key' => 'seo-recheck-sites',
+                'name' => __('SEO saved-site re-check'),
+                'icon' => 'fa-solid fa-globe',
+                'description' => __('Weekly non-AI health checks for saved SEO sites. Uses the monthly non-AI audit allowance.'),
+                'command' => 'seo:recheck-sites',
+                'recommended' => false,
+            ]);
+        });
 
         register_plan_permission([
             'key' => 'seo_limits',
@@ -45,6 +71,13 @@ class AppSEOServiceProvider extends ServiceProvider
                     'type' => 'number',
                     'default' => 1,
                     'description' => __('Reserved for multi-page crawls (v1 enforces 1 URL).'),
+                ],
+                [
+                    'key' => 'seo_sites_max',
+                    'label' => __('Saved SEO sites / project'),
+                    'type' => 'number',
+                    'default' => 1,
+                    'description' => __('Maximum saved monitoring URLs per project. Missing values use the free default (1). Never unlimited.'),
                 ],
             ],
         ]);
@@ -97,6 +130,18 @@ class AppSEOServiceProvider extends ServiceProvider
                 && in_array('seo', app(AgencyOnboarding::class)->enabledAgentsForProject(auth()->user()), true),
         ]);
 
+        register_user_sidebar_item('workspace', [
+            'label' => __('Sites'),
+            'key' => 'seo.workspace.sites',
+            'route_name' => 'portal.agents.seo.sites',
+            'active_when' => ['portal.agents.seo.sites', 'portal.agents.seo.sites.show'],
+            'icon' => 'fa-solid fa-globe',
+            'order' => 7,
+            'agent_contexts' => ['seo'],
+            'visible' => fn (): bool => AgentCatalog::isLive('seo')
+                && in_array('seo', app(AgencyOnboarding::class)->enabledAgentsForProject(auth()->user()), true),
+        ]);
+
     }
 
     /**
@@ -116,6 +161,12 @@ class AppSEOServiceProvider extends ServiceProvider
                 'route_name' => 'portal.agents.seo.overview',
                 'active_when' => ['portal.agents.seo.overview'],
                 'order' => 10,
+            ],
+            [
+                'label' => __('Sites'),
+                'route_name' => 'portal.agents.seo.sites',
+                'active_when' => ['portal.agents.seo.sites', 'portal.agents.seo.sites.show'],
+                'order' => 20,
             ],
         ]);
     }

@@ -804,6 +804,10 @@ class AgencyOnboarding
                 DB::table('seo_pagespeed_runs')->where('agency_project_id', $projectId)->delete();
             }
 
+            if (Schema::hasTable('seo_sites') && Schema::hasColumn('seo_sites', 'agency_project_id')) {
+                DB::table('seo_sites')->where('agency_project_id', $projectId)->delete();
+            }
+
             $project->delete();
 
             if ((int) session('agency_onboarding_active_project_id', 0) === $projectId) {

@@ -1,0 +1,64 @@
+<div class="space-y-6 min-w-0">
+    @php
+        $projectName = $project?->name ?? __('Project');
+    @endphp
+
+    <x-ui.sub-header
+        :eyebrow="$projectName.' / '.__('SEO')"
+        :title="__('Sites')"
+        :description="__('Save public URLs for this project. Weekly non-AI health checks use your monthly audit allowance.')"
+    />
+
+    @if (session('success'))
+        <x-ui.alert variant="success" :description="session('success')" inline />
+    @endif
+
+    <x-ui.card class="p-6 sm:p-8 space-y-4">
+        <p class="text-sm" style="color: var(--theme-muted-text-color);">
+            {{ __('Using :used of :max saved sites on this project.', ['used' => (int) $sitesUsed, 'max' => (int) $sitesMax]) }}
+        </p>
+        <div class="grid gap-4 md:grid-cols-2">
+            <x-ui.input wire:model="url" :label="__('Page URL')" placeholder="https://example.com" autocomplete="off" :error="$errors->first('url')" />
+            <x-ui.input wire:model="label" :label="__('Label')" placeholder="{{ __('Homepage') }}" autocomplete="off" />
+        </div>
+        <x-ui.button type="button" wire:click="addSite">{{ __('Add site') }}</x-ui.button>
+    </x-ui.card>
+
+    <x-ui.card class="p-6 sm:p-8 space-y-4">
+        <h2 class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('Saved for this project') }}</h2>
+        @if ($sites->isEmpty())
+            <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('No sites yet. Add a public URL above.') }}</p>
+        @else
+            <ul class="divide-y" style="border-color: rgba(var(--theme-border-color-rgb), 0.4);">
+                @foreach ($sites as $site)
+                    <li class="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ e((string) $site->label) }}</p>
+                            <p class="mt-0.5 break-all text-xs" style="color: var(--theme-muted-text-color);">{{ e((string) $site->url) }}</p>
+                            <p class="mt-1 text-xs" style="color: var(--theme-muted-text-color);">
+                                @if ($site->isCapSkipped())
+                                    {{ __('Weekly re-check skipped: monthly audit cap reached.') }}
+                                @elseif ($site->last_score !== null)
+                                    {{ __('Last score') }}: {{ (int) $site->last_score }}
+                                    @if ($site->last_audited_at)
+                                        · {{ $site->last_audited_at->format('M d, Y') }}
+                                    @endif
+                                @else
+                                    {{ __('Not checked yet') }}
+                                @endif
+                            </p>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <x-ui.button :href="route('portal.agents.seo.sites.show', $site)" variant="outline" size="sm" wire:navigate>
+                                {{ __('Open') }}
+                            </x-ui.button>
+                            <x-ui.button type="button" variant="ghost" size="sm" wire:click="removeSite({{ (int) $site->id }})" wire:confirm="{{ __('Remove this saved site?') }}">
+                                {{ __('Remove') }}
+                            </x-ui.button>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </x-ui.card>
+</div>

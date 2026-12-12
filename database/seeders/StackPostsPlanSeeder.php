@@ -176,7 +176,7 @@ class StackPostsPlanSeeder extends Seeder
         $permissions['agent_email'] = true;
         $permissions['agent_website'] = true;
         $permissions['max_agents_per_project'] = 4;
-        $permissions = array_merge($permissions, $this->seoLimitPermissions(2, 5, 2));
+        $permissions = array_merge($permissions, $this->seoLimitPermissions(2, 5, 2, 1));
 
         return $permissions;
     }
@@ -184,13 +184,14 @@ class StackPostsPlanSeeder extends Seeder
     /**
      * @return array<string, int>
      */
-    protected function seoLimitPermissions(int $aiRuns, int $audits, int $aiCreditCost): array
+    protected function seoLimitPermissions(int $aiRuns, int $audits, int $aiCreditCost, int $sitesMax = 1): array
     {
         return [
             'seo_ai_runs_per_month' => $aiRuns,
             'seo_audits_per_month' => $audits,
             'seo_audit_pages_per_run' => 1,
             'credit_cost_seo_health_check_ai' => $aiCreditCost,
+            'seo_sites_max' => max(1, $sitesMax),
         ];
     }
 
@@ -240,7 +241,7 @@ class StackPostsPlanSeeder extends Seeder
             'agent_email' => true,
             'agent_website' => true,
             'max_agents_per_project' => 4,
-        ], $this->seoLimitPermissions(10, 30, 1));
+        ], $this->seoLimitPermissions(10, 30, 1, 3));
     }
 
     protected function growthPermissions(): array
@@ -289,7 +290,7 @@ class StackPostsPlanSeeder extends Seeder
             'agent_email' => true,
             'agent_website' => true,
             'max_agents_per_project' => 4,
-        ], $this->seoLimitPermissions(40, 120, 1));
+        ], $this->seoLimitPermissions(40, 120, 1, 10));
     }
 
     protected function agencyPermissions(): array
@@ -339,7 +340,7 @@ class StackPostsPlanSeeder extends Seeder
             'agent_email' => true,
             'agent_website' => true,
             'max_agents_per_project' => 4,
-        ], $this->seoLimitPermissions(200, 500, 1));
+        ], $this->seoLimitPermissions(200, 500, 1, 30));
     }
 
     protected function normalizePermissions(array $permissions): array

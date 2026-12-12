@@ -8,6 +8,7 @@ use Modules\AdminSettings\Support\OptionStore;
 use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppSEO\Support\SeoAiBilling;
+use Modules\AppSEO\Support\SeoAiClient;
 use Modules\AppSEO\Support\SeoAuditLimitGuard;
 use Modules\AppSEO\Support\SeoWorkspaceOwner;
 use Modules\AppWebsiteBuilder\Models\WebsiteAuditRun;
@@ -29,11 +30,22 @@ final class WebsiteAuditRunner
     ) {}
 
     /**
+     * @param  bool|array{allow_ai?: bool, skip_rate_limit?: bool, force_fresh?: bool, seo_site_id?: int|null, agency_project_id?: int|null}  $forceFreshOrOptions
+     * @param  array{allow_ai?: bool, skip_rate_limit?: bool, force_fresh?: bool, seo_site_id?: int|null, agency_project_id?: int|null}  $options
      * @return array{result: array<string, mixed>, run: ?WebsiteAuditRun, from_cache: bool, credit_log_id: ?int}
      */
-    public function run(User $actor, string $auditUrl, ?string $idempotencyKey = null, bool $forceFresh = false): array
+    public function run(User $actor, string $auditUrl, ?string $idempotencyKey = null, bool|array $forceFreshOrOptions = false, array $options = []): array
     {
-        SeoAuditLimitGuard::assertRateLimit($actor);
+        if (is_array($forceFreshOrOptions)) {
+            $options = array_merge($options, $forceFreshOrOptions);
+            $forceFresh = (bool) ($options['force_fresh'] ?? true);
+        } else {
+            $forceFresh = $forceFreshOrOptions;
+        }
+
+        if (! ($options['skip_rate_limit'] ?? false)) {
+            SeoAuditLimitGuard::assertRateLimit($actor);
+        }
         $billingUser = SeoWorkspaceOwner::resolve($actor) ?? $actor;
         $idempotencyKey = trim((string) $idempotencyKey);
         if ($idempotencyKey === '') {
@@ -108,7 +120,7 @@ final class WebsiteAuditRunner
             'score_source' => 'technical',
         ]);
 
-        if ($aiEnabled) {
+        if ($aiEnabled && ($options['allow_ai'] ?? true)) {
             SeoAuditLimitGuard::assertCanRunAiSeo($actor);
             app(\Modules\AppCredits\Support\CreditService::class)
                 ->ensureCanConsume($billingUser, 'seo_health_check_ai');
@@ -118,7 +130,7 @@ final class WebsiteAuditRunner
                 $aiPayload = $this->finalizeAiResult($technical, $interpreted['result']);
                 $result = array_merge($result, $aiPayload, ['used_ai' => true]);
 
-                $run = $this->persistRun($actor, $result);
+                $run = $this->persistRun($actor, $result, $options);
                 $creditLog = $this->billing->chargeAfterSuccess(
                     $billingUser,
                     $idempotencyKey,
@@ -138,7 +150,7 @@ final class WebsiteAuditRunner
             }
         }
 
-        $run = $this->persistRun($actor, $result);
+        $run = $this->persistRun($actor, $result, $options);
 
         return [
             'result' => $result,
@@ -210,20 +222,31 @@ final class WebsiteAuditRunner
         return rtrim($url, '/');
     }
 
-    protected function persistRun(User $actor, array $result): WebsiteAuditRun
+    /**
+     * @param  array<string, mixed>  $options
+     */
+    protected function persistRun(User $actor, array $result, array $options = []): WebsiteAuditRun
     {
         if (! Schema::hasTable('website_audit_runs')) {
             throw new RuntimeException(__('Audit storage is not ready.'));
         }
 
         $onboarding = app(AgencyOnboarding::class);
-        $project = $onboarding->activeProject($actor);
+        $projectId = array_key_exists('agency_project_id', $options)
+            ? ($options['agency_project_id'] !== null ? (int) $options['agency_project_id'] : null)
+            : $onboarding->activeProject($actor)?->id;
 
-        return WebsiteAuditRun::query()->create([
+        $payload = [
             'owner_user_id' => (int) $actor->id,
-            'agency_project_id' => $project?->id,
+            'agency_project_id' => $projectId,
             'result' => $result,
-        ]);
+        ];
+
+        if (Schema::hasColumn('website_audit_runs', 'seo_site_id') && isset($options['seo_site_id'])) {
+            $payload['seo_site_id'] = (int) $options['seo_site_id'];
+        }
+
+        return WebsiteAuditRun::query()->create($payload);
     }
 
     protected function resolveBuilderSiteFromUrl(string $url, User $user): ?WebsiteSite
