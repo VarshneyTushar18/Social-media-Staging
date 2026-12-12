@@ -12,9 +12,9 @@ class PortalWorkspaceTour
         protected AgencyOnboarding $onboarding,
     ) {}
 
-    public function shouldShow(?User $user): bool
+    public function shouldShow(User $user): bool
     {
-        if ($user === null || $user->canAccessAdmin()) {
+        if ($user->canAccessAdmin()) {
             return false;
         }
 
