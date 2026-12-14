@@ -48,7 +48,7 @@
                         src="{{ $sidebarBrandDarkUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
                         class="block shrink-0"
-                        style="height: 2.75rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
+                        style="height: 3rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
                     <img
@@ -56,7 +56,7 @@
                         src="{{ $sidebarBrandLightUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
                         class="block shrink-0"
-                        style="height: 2.75rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
+                        style="height: 3rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
                 </div>
@@ -67,7 +67,7 @@
                         src="{{ $sidebarLogoDarkUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
                         class="block shrink-0"
-                        style="height: 2.25rem; width: 2.25rem; object-fit: contain; object-position: center;"
+                        style="height: 2.45rem; width: 2.45rem; object-fit: contain; object-position: center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
                     <img
@@ -75,7 +75,7 @@
                         src="{{ $sidebarLogoLightUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
                         class="block shrink-0"
-                        style="height: 2.25rem; width: 2.25rem; object-fit: contain; object-position: center;"
+                        style="height: 2.45rem; width: 2.45rem; object-fit: contain; object-position: center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
                 </div>

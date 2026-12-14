@@ -163,12 +163,6 @@ class AppSEOServiceProvider extends ServiceProvider
                 'active_when' => ['portal.agents.seo.overview'],
                 'order' => 10,
             ],
-            [
-                'label' => __('Sites'),
-                'route_name' => 'portal.agents.seo.sites',
-                'active_when' => ['portal.agents.seo.sites', 'portal.agents.seo.sites.show'],
-                'order' => 20,
-            ],
         ]);
     }
 }

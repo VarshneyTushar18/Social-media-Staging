@@ -22,72 +22,61 @@
 
     $total = count($steps);
     $current = max(1, min($step, $total));
-    $percent = (int) round(($current / $total) * 100);
 @endphp
 
-<div class="wizard-progress mb-5 w-full">
+<div class="wizard-progress mb-6 w-full">
     <nav
-        class="flex flex-wrap items-center justify-center gap-x-1 gap-y-2 sm:gap-x-2"
+        class="grid w-full gap-x-2 gap-y-3 sm:gap-x-3"
+        style="grid-template-columns: repeat({{ $total }}, minmax(0, 1fr));"
         aria-label="{{ __('Create website progress') }}"
     >
         @foreach ($steps as $number => $label)
             @php
                 $isCurrent = $number === $current;
                 $isComplete = $number < $current;
+                $isActiveTrack = $number <= $current;
             @endphp
-            <div
-                class="flex items-center gap-1.5 px-0.5 sm:gap-2"
-                @if ($isCurrent)
-                    style="color: var(--theme-accent);"
-                @elseif ($isComplete)
-                    style="color: var(--theme-header-text-color);"
-                @else
-                    style="color: var(--theme-muted-text-color);"
-                @endif
-            >
-                <span
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                    @if ($isCurrent || $isComplete)
-                        style="background-color: var(--theme-accent); color: #fff;"
+            <div class="min-w-0">
+                <div
+                    class="flex items-center justify-center gap-1.5 sm:justify-start sm:gap-2"
+                    @if ($isCurrent)
+                        style="color: var(--theme-header-text-color);"
+                    @elseif ($isComplete)
+                        style="color: var(--theme-header-text-color);"
                     @else
-                        style="background-color: rgba(var(--theme-border-color-rgb), 0.35); color: var(--theme-muted-text-color);"
+                        style="color: var(--theme-muted-text-color);"
                     @endif
-                    aria-hidden="true"
                 >
-                    @if ($isComplete)
-                        <i class="fa-solid fa-check text-[10px]"></i>
-                    @else
-                        {{ $number }}
-                    @endif
-                </span>
-                <span class="text-xs font-semibold sm:text-sm">{{ $label }}</span>
-            </div>
-            @if (! $loop->last)
-                <span
-                    class="mx-0.5 hidden h-px w-4 shrink-0 sm:inline-block sm:w-6 md:w-10"
-                    @if ($number < $current)
+                    <span
+                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                        @if ($isCurrent || $isComplete)
+                            style="background-color: var(--theme-accent); color: #fff;"
+                        @else
+                            style="background-color: rgba(var(--theme-border-color-rgb), 0.35); color: var(--theme-muted-text-color);"
+                        @endif
+                        aria-hidden="true"
+                    >
+                        @if ($isComplete)
+                            <i class="fa-solid fa-check text-[10px]"></i>
+                        @else
+                            {{ $number }}
+                        @endif
+                    </span>
+                    <span @class([
+                        'truncate text-[11px] font-semibold sm:text-xs',
+                        'font-bold' => $isCurrent,
+                    ])>{{ $label }}</span>
+                </div>
+                <div
+                    class="mt-2.5 h-1.5 w-full rounded-full transition-colors duration-300"
+                    @if ($isActiveTrack)
                         style="background-color: var(--theme-accent);"
                     @else
-                        style="background-color: rgba(var(--theme-border-color-rgb), 0.45);"
+                        style="background-color: rgba(var(--theme-border-color-rgb), 0.38);"
                     @endif
                     aria-hidden="true"
-                ></span>
-            @endif
+                ></div>
+            </div>
         @endforeach
     </nav>
-
-    <div
-        class="mt-3 h-1.5 w-full overflow-hidden rounded-full"
-        style="background-color: rgba(var(--theme-border-color-rgb), 0.4);"
-        role="progressbar"
-        aria-valuenow="{{ $percent }}"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-label="{{ __('Progress') }}"
-    >
-        <div
-            class="h-full rounded-full transition-all duration-300 ease-out"
-            style="width: {{ $percent }}%; background-color: var(--theme-accent);"
-        ></div>
-    </div>
 </div>
