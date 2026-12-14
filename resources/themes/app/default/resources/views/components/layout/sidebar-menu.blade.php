@@ -175,7 +175,7 @@
                                         : 'h-10 rounded-xl pl-[7px] pr-0 {{ $agentParentLeafActive ? '' : 'text-slate-600 dark:text-slate-300' }}'"
                                     title="{{ __($item['label']) }}"
                                 >
-                                    <span class="absolute left-[7px] top-1/2 inline-flex h-[1.875rem] w-[1.875rem] -translate-y-1/2 items-center justify-center rounded-lg border border-transparent text-[10px] font-bold transition-colors duration-100"
+                                    <span class="absolute left-[7px] top-1/2 inline-flex h-[1.875rem] w-[1.875rem] -translate-y-1/2 items-center justify-center rounded-lg border border-transparent transition-colors duration-100"
                                         @if ($agentParentIconAccent && $agentAccent)
                                             style="background: {{ $agentAccent }}; color: #fff;"
                                         @elseif ($agentParentIconAccent)
@@ -183,9 +183,10 @@
                                         @endif
                                         @class([
                                             'text-inherit' => $agentParentIconAccent && ! $agentAccent,
+                                            '!h-[1.625rem] !w-[1.625rem]' => $agentAccent && $agentShort && ($isCurrent || $agentParentIconAccent),
                                         ])>
                                         @if ($agentAccent && $agentShort && ($isCurrent || $agentParentIconAccent))
-                                            {{ $agentShort }}
+                                            <span style="font-size: 9.5px; line-height: 1; font-weight: 600; letter-spacing: 0.04em;">{{ $agentShort }}</span>
                                         @else
                                             <i class="{{ $icon }} fa-fw text-[16px] leading-none"></i>
                                         @endif
@@ -309,10 +310,10 @@
                                 @endif
                                 @class([
                                     'text-inherit' => $agentLeafActive && ! $agentAccent,
-                                    'text-[10px] font-bold' => $agentLeafActive && $agentAccent && $agentShort,
+                                    '!h-[1.625rem] !w-[1.625rem]' => $agentLeafActive && $agentAccent && $agentShort,
                                 ])>
                                 @if ($agentLeafActive && $agentAccent && $agentShort)
-                                    {{ $agentShort }}
+                                    <span style="font-size: 9.5px; line-height: 1; font-weight: 600; letter-spacing: 0.04em;">{{ $agentShort }}</span>
                                 @else
                                     <i class="{{ $icon }} fa-fw text-[16px] leading-none"></i>
                                 @endif

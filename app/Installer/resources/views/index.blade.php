@@ -489,7 +489,7 @@
                         <div class="fields">
                             <div class="field">
                                 <label for="db_host">Host</label>
-                                <input id="db_host" name="db_host" type="text" value="{{ $formData['db_host'] ?? 'localhost' }}" placeholder="localhost" class="{{ $errorBag->has('db_host') ? 'input-error' : '' }}">
+                                <input id="db_host" name="db_host" type="text" value="{{ $formData['db_host'] ?? '127.0.0.1' }}" placeholder="127.0.0.1" class="{{ $errorBag->has('db_host') ? 'input-error' : '' }}">
                                 @if ($errorBag->has('db_host')) <div class="field-error">{{ $errorBag->first('db_host') }}</div> @endif
                             </div>
                             <div class="field">

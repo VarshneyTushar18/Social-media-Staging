@@ -1,9 +1,20 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
+        <script>document.documentElement.dataset.guestShell = 'auth';</script>
         @include(theme_view('partials.head', 'guest'))
         @livewireStyles
         <style>
+            .guest-auth-panel {
+                border: 1px solid rgba(255, 255, 255, 0.10);
+                border-radius: 2.2rem;
+                background: linear-gradient(180deg, rgba(12, 14, 27, 0.94) 0%, rgba(11, 13, 25, 0.82) 100%);
+            }
+
+            html[data-theme-resolved='light'] .guest-auth-panel {
+                border-color: rgba(148, 163, 184, 0.22);
+                background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.94) 100%);
+            }
             html[data-theme-resolved='light'] .auth-brand-logo-dark {
                 display: block;
             }
@@ -34,7 +45,7 @@
         $fallbackAuthLogoDark = brand_asset_url('', 'public/img/logo-brand-dark.png');
         $fallbackAuthLogoLight = brand_asset_url('', 'public/img/logo-brand-light.png');
     @endphp
-    <body class="min-h-screen antialiased" style="background-color: var(--theme-body-bg); color: var(--theme-header-text-color); font-family: var(--theme-font-sans);">
+    <body class="guest-auth-page min-h-screen antialiased" style="background-color: var(--theme-body-bg); color: var(--theme-header-text-color); font-family: var(--theme-font-sans);">
         <div class="relative min-h-screen overflow-x-clip px-6 py-8 lg:px-8">
             <div class="absolute inset-0" style="background: var(--theme-top-bg);"></div>
             <div class="absolute inset-0 opacity-[0.2]" style="background-image: radial-gradient(circle at 22% 18%, rgba(139,92,246,0.14), transparent 24%), radial-gradient(circle at 82% 14%, rgba(34,211,238,0.14), transparent 22%);"></div>
@@ -56,7 +67,7 @@
                             </div>
                         </div>
 
-                        <div class="relative overflow-visible rounded-[2.2rem] border p-6 backdrop-blur sm:p-8 lg:p-10" style="border-color: var(--theme-panel-border); background: var(--theme-panel-bg); box-shadow: var(--theme-panel-shadow), inset 0 1px 0 rgba(255,255,255,0.08);">
+                        <div class="guest-auth-panel relative overflow-visible p-6 backdrop-blur sm:p-8 lg:p-10" style="border-color: var(--theme-panel-border); background: var(--theme-panel-bg); box-shadow: var(--theme-panel-shadow), inset 0 1px 0 rgba(255,255,255,0.08);">
                             <div class="absolute inset-x-0 top-0 h-20 opacity-60" style="background: radial-gradient(circle at top, rgba(99,102,241,0.12), transparent 62%);"></div>
                             {{ $slot }}
                         </div>

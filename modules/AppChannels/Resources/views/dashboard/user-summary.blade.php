@@ -153,8 +153,6 @@
                         @endforelse
                     </div>
                 </x-ui.card>
-                </div>
-            </div>
         </div>
 
         <section class="min-w-0 space-y-4 rounded-[var(--theme-card-radius,1.15rem)] border p-4 sm:p-5" style="border-color: rgba(var(--theme-border-color-rgb),0.56); background:

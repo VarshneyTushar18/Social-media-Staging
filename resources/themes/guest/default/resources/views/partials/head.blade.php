@@ -1,5 +1,85 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+    [x-cloak] { display: none !important; }
+    html:not(.shell-ready) {
+        background-color: #070814;
+    }
+    html:not(.shell-ready) body.guest-marketing-layout,
+    html:not(.shell-ready) body.guest-auth-page {
+        visibility: hidden;
+    }
+    :root {
+        --theme-body-bg: #070814;
+        --theme-header-panel-border: rgba(255, 255, 255, 0.08);
+    }
+    .guest-marketing-header-panel {
+        border-radius: 2rem;
+        border: 1px solid var(--theme-header-panel-border, rgba(255, 255, 255, 0.08));
+    }
+    .guest-marketing-header-panel.is-scrolled {
+        border-top-width: 0;
+        border-left-width: 0;
+        border-right-width: 0;
+        border-bottom-left-radius: 1.6rem;
+        border-bottom-right-radius: 1.6rem;
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
+    }
+    .guest-marketing-header-nav {
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background-color: rgba(255, 255, 255, 0.03);
+    }
+    html[data-theme-resolved='light'] .guest-marketing-header-panel {
+        border-color: rgba(148, 163, 184, 0.22);
+    }
+    html[data-theme-resolved='light'] .guest-marketing-header-nav {
+        border-color: rgba(148, 163, 184, 0.18);
+        background-color: rgba(241, 245, 249, 0.88);
+    }
+    .guest-marketing-header [class*='border-white'] {
+        border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+    html[data-theme-resolved='light'] .guest-marketing-header [class*='border-white'] {
+        border-color: rgba(148, 163, 184, 0.22) !important;
+    }
+    .guest-marketing-header .ring-white\/10 {
+        --tw-ring-color: rgba(255, 255, 255, 0.08);
+    }
+    html[data-theme-resolved='light'] .guest-marketing-header .ring-white\/10 {
+        --tw-ring-color: rgba(148, 163, 184, 0.22);
+    }
+</style>
+<script>
+    (function () {
+        var markShellReady = function () {
+            document.documentElement.classList.add('shell-ready');
+        };
+
+        document.addEventListener('alpine:init', function () {
+            if (document.documentElement.dataset.guestShell === 'auth') {
+                return;
+            }
+
+            requestAnimationFrame(markShellReady);
+        });
+
+        window.addEventListener('load', function () {
+            window.setTimeout(markShellReady, document.documentElement.dataset.guestShell === 'auth' ? 120 : 50);
+        });
+
+        document.addEventListener('livewire:navigated', function () {
+            if (! document.body.classList.contains('guest-auth-page')) {
+                return;
+            }
+
+            document.documentElement.classList.remove('shell-ready');
+            requestAnimationFrame(function () {
+                window.setTimeout(markShellReady, 80);
+            });
+        });
+    })();
+</script>
 @php
     $gaOptions = app(\Modules\AdminSettings\Support\OptionStore::class);
     $gaEnabled = (string) $gaOptions->get('google_analytics_status', '0') === '1';
@@ -16,6 +96,96 @@
     $pageMaxWidth = theme_setting('page_max_width', 'guest', '120rem');
     $sectionSpacing = theme_setting('section_spacing', 'guest', '5rem');
 @endphp
+
+<script>
+    (() => {
+        const storageKey = 'appearance:guest';
+        const syncKey = 'appearance:guest:sync';
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        const supportsDark = @js((string) theme_setting('supports_dark_mode', 'guest', '1')) !== '0';
+        const allowToggle = @js((string) theme_setting('allow_user_appearance_toggle', 'guest', '1')) !== '0';
+        const defaultMode = @js(theme_setting('default_appearance', 'guest', theme_setting('appearance', 'guest', 'dark')));
+
+        const normalizeMode = (mode) => {
+            const allowedModes = supportsDark ? ['light', 'dark', 'system'] : ['light'];
+            const fallback = supportsDark ? (defaultMode || 'dark') : 'light';
+
+            return allowedModes.includes(mode) ? mode : fallback;
+        };
+
+        const syncSignature = [supportsDark ? '1' : '0', allowToggle ? '1' : '0', defaultMode || 'dark'].join('|');
+        const previousSync = localStorage.getItem(syncKey);
+
+        if (previousSync !== syncSignature) {
+            localStorage.setItem(storageKey, normalizeMode(defaultMode || 'dark'));
+            localStorage.setItem(syncKey, syncSignature);
+        }
+
+        const getMode = () => {
+            if (!allowToggle) {
+                return normalizeMode(defaultMode || 'dark');
+            }
+
+            return normalizeMode(localStorage.getItem(storageKey) || defaultMode || 'dark');
+        };
+
+        const resolve = (mode) => {
+            const normalized = normalizeMode(mode);
+
+            if (!supportsDark) {
+                return false;
+            }
+
+            return normalized === 'dark' || (normalized === 'system' && media.matches);
+        };
+
+        const apply = (mode = getMode()) => {
+            const normalized = getMode() === mode ? getMode() : normalizeMode(mode);
+            const resolved = resolve(normalized) ? 'dark' : 'light';
+            document.documentElement.classList.toggle('dark', resolved === 'dark');
+            document.documentElement.dataset.themeMode = normalized;
+            document.documentElement.dataset.themeResolved = resolved;
+
+            return { mode: normalized, resolved };
+        };
+
+        window.themeMode = {
+            getMode,
+            getResolved: () => document.documentElement.dataset.themeResolved || (resolve(getMode()) ? 'dark' : 'light'),
+            supportsDark: () => supportsDark,
+            allowToggle: () => allowToggle && supportsDark,
+            setMode(mode) {
+                const normalized = normalizeMode(mode);
+
+                if (allowToggle && supportsDark) {
+                    localStorage.setItem(storageKey, normalized);
+                }
+
+                const state = apply(normalized);
+                window.dispatchEvent(new CustomEvent('theme-mode-changed', { detail: state }));
+
+                return state;
+            },
+            apply,
+        };
+
+        apply();
+
+        media.addEventListener?.('change', () => {
+            if (getMode() !== 'system') {
+                return;
+            }
+
+            const state = apply('system');
+            window.dispatchEvent(new CustomEvent('theme-mode-changed', { detail: state }));
+        });
+
+        document.addEventListener('livewire:navigated', () => {
+            const state = apply();
+            window.dispatchEvent(new CustomEvent('theme-mode-changed', { detail: state }));
+        });
+    })();
+</script>
 
 <title>
     {{ filled($title ?? null) ? $title.' - '.$siteTitle : $siteTitle }}
@@ -41,11 +211,9 @@
     <link rel="preload" as="style" href="{{ $bunnyFontHref }}" fetchpriority="high">
     <link href="{{ $bunnyFontHref }}" rel="stylesheet">
 @endif
-@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/fontawesome.css')])
-@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/solid.css')])
-@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/regular.css')])
-@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/brands.css')])
-@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/flags/flag-icon.css'), 'preload' => false])
+
+{!! theme_vite('guest', theme_vite_entry_points('guest')) !!}
+
 <style>
     :root,
     html[data-theme-resolved='dark'] {
@@ -178,6 +346,16 @@
     .guest-marketing-shell {
         width: min(calc(100% - 1.5rem), var(--theme-page-max-width));
         max-width: none;
+    }
+
+    .guest-marketing-header-panel {
+        border-radius: 2rem;
+        border: 1px solid var(--theme-header-panel-border);
+    }
+
+    .guest-marketing-header-nav {
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background-color: rgba(255, 255, 255, 0.03);
     }
 
     @media (min-width: 1024px) {
@@ -693,98 +871,14 @@
         }
     }
 </style>
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/fontawesome.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/solid.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/regular.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/fontawesome/css/brands.css')])
+@include(theme_view('partials.async-stylesheet', 'app'), ['href' => theme_shared_asset('plugins/flags/flag-icon.css'), 'preload' => false])
 @if (filled(theme_setting('custom_css', 'guest')))
     <style>{!! theme_setting('custom_css', 'guest') !!}</style>
 @endif
-<script>
-    (() => {
-        const storageKey = 'appearance:guest';
-        const syncKey = 'appearance:guest:sync';
-        const media = window.matchMedia('(prefers-color-scheme: dark)');
-        const supportsDark = @js((string) theme_setting('supports_dark_mode', 'guest', '1')) !== '0';
-        const allowToggle = @js((string) theme_setting('allow_user_appearance_toggle', 'guest', '1')) !== '0';
-        const defaultMode = @js(theme_setting('default_appearance', 'guest', theme_setting('appearance', 'guest', 'dark')));
-
-        const normalizeMode = (mode) => {
-            const allowedModes = supportsDark ? ['light', 'dark', 'system'] : ['light'];
-            const fallback = supportsDark ? (defaultMode || 'dark') : 'light';
-
-            return allowedModes.includes(mode) ? mode : fallback;
-        };
-
-        const syncSignature = [supportsDark ? '1' : '0', allowToggle ? '1' : '0', defaultMode || 'dark'].join('|');
-        const previousSync = localStorage.getItem(syncKey);
-
-        if (previousSync !== syncSignature) {
-            localStorage.setItem(storageKey, normalizeMode(defaultMode || 'dark'));
-            localStorage.setItem(syncKey, syncSignature);
-        }
-
-        const getMode = () => {
-            if (!allowToggle) {
-                return normalizeMode(defaultMode || 'dark');
-            }
-
-            return normalizeMode(localStorage.getItem(storageKey) || defaultMode || 'dark');
-        };
-
-        const resolve = (mode) => {
-            const normalized = normalizeMode(mode);
-
-            if (!supportsDark) {
-                return false;
-            }
-
-            return normalized === 'dark' || (normalized === 'system' && media.matches);
-        };
-
-        const apply = (mode = getMode()) => {
-            const normalized = getMode() === mode ? getMode() : normalizeMode(mode);
-            const resolved = resolve(normalized) ? 'dark' : 'light';
-            document.documentElement.classList.toggle('dark', resolved === 'dark');
-            document.documentElement.dataset.themeMode = normalized;
-            document.documentElement.dataset.themeResolved = resolved;
-
-            return { mode: normalized, resolved };
-        };
-
-        window.themeMode = {
-            getMode,
-            getResolved: () => document.documentElement.dataset.themeResolved || (resolve(getMode()) ? 'dark' : 'light'),
-            supportsDark: () => supportsDark,
-            allowToggle: () => allowToggle && supportsDark,
-            setMode(mode) {
-                const normalized = normalizeMode(mode);
-
-                if (allowToggle && supportsDark) {
-                    localStorage.setItem(storageKey, normalized);
-                }
-
-                const state = apply(normalized);
-                window.dispatchEvent(new CustomEvent('theme-mode-changed', { detail: state }));
-
-                return state;
-            },
-            apply,
-        };
-
-        apply();
-
-        media.addEventListener?.('change', () => {
-            if (getMode() !== 'system') {
-                return;
-            }
-
-            const state = apply('system');
-            window.dispatchEvent(new CustomEvent('theme-mode-changed', { detail: state }));
-        });
-
-        document.addEventListener('livewire:navigated', () => {
-            const state = apply();
-            window.dispatchEvent(new CustomEvent('theme-mode-changed', { detail: state }));
-        });
-    })();
-</script>
 <script>
     (() => {
         const revealSelector = '[data-reveal]';
@@ -824,6 +918,16 @@
                 node.classList.add('nova-reveal');
                 observer.observe(node);
             });
+
+            requestAnimationFrame(() => {
+                nodes.forEach((node) => {
+                    const rect = node.getBoundingClientRect();
+                    if (rect.top < window.innerHeight * 0.92 && rect.bottom > 0) {
+                        node.classList.add('is-visible');
+                        observer.unobserve(node);
+                    }
+                });
+            });
         };
 
         document.addEventListener('DOMContentLoaded', initReveal);
@@ -833,4 +937,3 @@
 @if (filled(theme_setting('custom_js', 'guest')))
     <script>{!! theme_setting('custom_js', 'guest') !!}</script>
 @endif
-{!! theme_vite('guest', theme_vite_entry_points('guest')) !!}

@@ -65,6 +65,7 @@ class AppAgencyOnboardingServiceProvider extends ServiceProvider
                     'user' => $user,
                     'planName' => $user?->plan?->name ?? __('No plan assigned'),
                     'workspaceCounts' => $user ? AgencyWorkspaceDashboard::workspaceCounts($user) : ['teams' => 0, 'members' => 0, 'projects' => 0],
+                    'workspacePlanLimits' => $user ? AgencyWorkspaceDashboard::workspacePlanLimits($user) : ['teams' => 0, 'members_per_team' => 0, 'projects' => -1],
                     'credits' => [
                         'used' => $used,
                         'remaining' => $remaining,

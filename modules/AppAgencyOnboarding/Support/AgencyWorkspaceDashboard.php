@@ -80,6 +80,53 @@ class AgencyWorkspaceDashboard
     }
 
     /**
+     * Plan caps for workspace resource cards (-1 = unlimited).
+     *
+     * @return array{teams: int, members_per_team: int, projects: int}
+     */
+    public static function workspacePlanLimits(User $user): array
+    {
+        if ($user->isSuperAdmin()) {
+            return [
+                'teams' => -1,
+                'members_per_team' => -1,
+                'projects' => -1,
+            ];
+        }
+
+        $ownedTeamService = app(OwnedTeamService::class);
+
+        $maxProjects = $user->planLimit('max_agency_projects');
+        if (! is_numeric($maxProjects)) {
+            $maxProjects = -1;
+        }
+
+        $permissions = is_array($user->plan?->permissions) ? $user->plan->permissions : [];
+        $maxMembers = array_key_exists('max_team_members', $permissions)
+            ? (int) $permissions['max_team_members']
+            : 5;
+
+        return [
+            'teams' => $ownedTeamService->maxOwnedTeams($user),
+            'members_per_team' => $maxMembers,
+            'projects' => (int) $maxProjects,
+        ];
+    }
+
+    public static function formatPlanLimit(int $limit): string
+    {
+        return $limit < 0 ? __('Unlimited') : number_format($limit);
+    }
+
+    public static function formatUsageOfLimit(int $used, int $limit): string
+    {
+        return __(':used of :limit', [
+            'used' => number_format($used),
+            'limit' => self::formatPlanLimit($limit),
+        ]);
+    }
+
+    /**
      * @return array{
      *     teams: array<int, array<string, mixed>>,
      *     projects: array<int, array<string, mixed>>,

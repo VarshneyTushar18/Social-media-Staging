@@ -12,11 +12,18 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('teams', function (Blueprint $table): void {
-            if (Schema::hasColumn('teams', 'owner_user_id')) {
-                $table->dropUnique('teams_owner_user_id_unique');
-            }
-        });
+        Schema::disableForeignKeyConstraints();
+
+        try {
+            Schema::table('teams', function (Blueprint $table): void {
+                if (Schema::hasColumn('teams', 'owner_user_id')) {
+                    $table->dropUnique('teams_owner_user_id_unique');
+                    $table->index('owner_user_id', 'teams_owner_user_id_index');
+                }
+            });
+        } finally {
+            Schema::enableForeignKeyConstraints();
+        }
     }
 
     public function down(): void

@@ -85,7 +85,7 @@
         ['label' => __('Terms of Use'), 'href' => route('guest.terms-of-use')],
     ];
 @endphp
-<body class="min-h-screen antialiased" style="background-color: var(--theme-body-bg); color: var(--theme-header-text-color); font-family: var(--theme-font-sans);">
+<body class="guest-marketing-layout min-h-screen antialiased" style="background-color: var(--theme-body-bg); color: var(--theme-header-text-color); font-family: var(--theme-font-sans);">
     <div class="relative isolate flex min-h-screen flex-col">
         <div class="absolute inset-0 -z-30" style="background: var(--theme-marketing-bg);"></div>
         <div class="absolute inset-0 -z-20 opacity-90" style="background-image: var(--theme-marketing-overlay);"></div>
@@ -103,9 +103,9 @@
             x-bind:class="scrolled ? 'px-0 pt-0 lg:px-0 lg:pt-0' : 'px-5 pt-5 lg:px-8 lg:pt-7'"
         >
             <div
-                class="guest-marketing-header-panel border px-4 py-4 backdrop-blur-xl transition-all duration-200 lg:px-6"
-                x-bind:class="scrolled ? 'rounded-t-none rounded-b-[1.6rem] border-t-0 border-l-0 border-r-0' : 'rounded-[2rem]'"
-                style="border-color: var(--theme-header-panel-border); background: var(--theme-header-panel-bg); box-shadow: var(--theme-panel-shadow);"
+                class="guest-marketing-header-panel rounded-[2rem] px-4 py-4 backdrop-blur-xl transition-all duration-200 lg:px-6"
+                x-bind:class="scrolled ? 'is-scrolled' : ''"
+                style="background: var(--theme-header-panel-bg); border-color: var(--theme-header-panel-border); box-shadow: var(--theme-panel-shadow);"
             >
                 <div class="flex items-center justify-between gap-4 lg:gap-6">
                     <a href="{{ route('home') }}" class="flex items-center transition hover:opacity-90">
@@ -115,7 +115,7 @@
                     </a>
 
                     <nav class="hidden flex-1 justify-center lg:flex">
-                        <div class="guest-marketing-header-nav flex items-center gap-1 rounded-full border border-white/8 bg-white/[0.03] px-2 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                        <div class="guest-marketing-header-nav flex items-center gap-1 rounded-full px-2 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
                             @foreach ($navItems as $item)
                                 <a
                                     href="{{ $item['href'] }}"
