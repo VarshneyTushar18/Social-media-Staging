@@ -20,6 +20,7 @@ use Modules\AppWebsiteBuilder\Support\WebsitePromptImageBudget;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptImagePipeline;
 use Modules\AppWebsiteBuilder\Support\WebsiteStructuredLandingImages;
 use Modules\AppWebsiteBuilder\Support\WebsitePageSeo;
+use Modules\AppWebsiteBuilder\Support\WebsitePlanAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteRevisionService;
 use Modules\AppWebsiteBuilder\Support\WebsiteSectionSlots;
@@ -417,11 +418,14 @@ class WebsiteSitePreview extends Component
                 && ! WebsitePromptImagePipeline::landingImageSlotsComplete($stored)
             );
 
+        $user = auth()->user();
+
         return view('appwebsitebuilder::livewire.website-site-preview', [
             'site' => $this->websiteSite,
             'content' => $content,
             'exportHtml' => $exportHtml,
             'exportPageFiles' => $exportPageFiles,
+            'canExportHtml' => WebsitePlanAccess::canExportHtml($user),
             'aiImagesStatus' => $aiImagesStatus,
             'pollAiImages' => $pollAiImages,
             'aiImagesError' => (string) ($stored['ai_images_error'] ?? ''),

@@ -81,7 +81,10 @@
             });
         },
     }"
-    x-init="Livewire.on('close-publish-site-modal', () => closePublishSite())"
+    x-init="
+        $wire.on('close-publish-site-modal', () => closePublishSite());
+    "
+    @close-publish-site-modal.window="closePublishSite()"
 >
     @include('appwebsitebuilder::partials.website-builder-session-toasts')
 
@@ -89,18 +92,20 @@
         $projectName = $project?->name ?? __('Project');
     @endphp
 
-    <x-ui.sub-header
-        :eyebrow="$projectName.' / '.__('Website Builder')"
-        :title="__('Website dashboard')"
-        :description="__('AI and template sites in this project.')"
-    >
-        <x-slot:actions>
+    <div class="space-y-4">
+        <x-ui.sub-header
+            :eyebrow="$projectName.' / '.__('Website Builder')"
+            :title="__('Website dashboard')"
+            :description="__('AI and template sites in this project.')"
+        />
+
+        <div>
             <x-ui.button href="{{ route('portal.agents.website.sites.create') }}" wire:navigate>
                 <i class="fa-solid fa-plus mr-2 text-[11px]"></i>
                 {{ __('Add new website') }}
             </x-ui.button>
-        </x-slot:actions>
-    </x-ui.sub-header>
+        </div>
+    </div>
 
     @if ($sites->isEmpty())
         <x-ui.card class="p-6 sm:p-8">
@@ -165,7 +170,7 @@
                                     style="{{ $card['is_published']
                                         ? 'background: rgba(16, 185, 129, 0.35);'
                                         : 'background: rgba(255, 255, 255, 0.15);' }}"
-                                >{{ $card['is_published'] ? __('Published') : __('Draft') }}</span>
+                                >{{ $card['is_published'] ? __('Published') : __('Not published') }}</span>
                             </div>
 
                             <div class="mt-auto flex min-h-0 w-full flex-col gap-2 pt-3">

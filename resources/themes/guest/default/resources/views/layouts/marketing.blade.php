@@ -3,6 +3,23 @@
 <head>
     @include(theme_view('partials.head', 'guest'), ['title' => $pageTitle ?? null])
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+    <style>
+        html[data-theme-resolved='light'] .marketing-brand-logo-dark {
+            display: block;
+        }
+
+        html[data-theme-resolved='light'] .marketing-brand-logo-light {
+            display: none;
+        }
+
+        html[data-theme-resolved='dark'] .marketing-brand-logo-light {
+            display: block;
+        }
+
+        html[data-theme-resolved='dark'] .marketing-brand-logo-dark {
+            display: none;
+        }
+    </style>
 </head>
 @php
     $languages = available_languages();
@@ -84,6 +101,16 @@
         ['label' => __('Privacy Policy'), 'href' => route('guest.privacy-policy')],
         ['label' => __('Terms of Use'), 'href' => route('guest.terms-of-use')],
     ];
+    $marketingLogoDarkPath = (string) ($options->get('website_logo_brand_dark')
+        ?: $options->get('website_logo_dark')
+        ?: 'public/img/logo-brand-dark.png');
+    $marketingLogoLightPath = (string) ($options->get('website_logo_brand_light')
+        ?: $options->get('website_logo_light')
+        ?: 'public/img/logo-brand-light.png');
+    $marketingLogoDark = brand_asset_url($marketingLogoDarkPath, 'public/img/logo-brand-dark.png');
+    $marketingLogoLight = brand_asset_url($marketingLogoLightPath, 'public/img/logo-brand-light.png');
+    $marketingLogoDarkFallback = brand_asset_url('', 'public/img/logo-brand-dark.png');
+    $marketingLogoLightFallback = brand_asset_url('', 'public/img/logo-brand-light.png');
 @endphp
 <body class="guest-marketing-layout min-h-screen antialiased" style="background-color: var(--theme-body-bg); color: var(--theme-header-text-color); font-family: var(--theme-font-sans);">
     <div class="relative isolate flex min-h-screen flex-col">
@@ -108,10 +135,19 @@
                 style="background: var(--theme-header-panel-bg); border-color: var(--theme-header-panel-border); box-shadow: var(--theme-panel-shadow);"
             >
                 <div class="flex items-center justify-between gap-4 lg:gap-6">
-                    <a href="{{ route('home') }}" class="flex items-center transition hover:opacity-90">
-                        <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[1rem] ring-1 ring-white/10 shadow-[0_0_30px_rgba(139,92,246,0.28)]"  style="background: linear-gradient(135deg, rgba(139,92,246,0.88) 0%, rgba(79,70,229,0.92) 58%, rgba(34,211,238,0.84) 100%);">
-                            <img src="{{ brand_option_url('website_logo_light', 'public/img/logo-light.png') }}" alt="{{ $siteTitle }}" class="h-7 w-auto object-contain">
-                        </span>
+                    <a href="{{ route('home') }}" class="flex max-w-[min(100%,14.75rem)] shrink-0 items-center transition hover:opacity-90 sm:max-w-[min(100%,16.5rem)]">
+                        <img
+                            src="{{ $marketingLogoDark }}"
+                            alt="{{ $siteTitle }}"
+                            class="marketing-brand-logo-dark block h-11 w-auto max-w-full object-contain object-left sm:h-12"
+                            onerror="this.onerror=null;this.src='{{ $marketingLogoDarkFallback }}';"
+                        >
+                        <img
+                            src="{{ $marketingLogoLight }}"
+                            alt="{{ $siteTitle }}"
+                            class="marketing-brand-logo-light block h-11 w-auto max-w-full object-contain object-left sm:h-12"
+                            onerror="this.onerror=null;this.src='{{ $marketingLogoLightFallback }}';"
+                        >
                     </a>
 
                     <nav class="hidden flex-1 justify-center lg:flex">
@@ -262,9 +298,20 @@
                     <div class="relative max-w-md">
                         <div class="pointer-events-none absolute -left-6 top-0 h-28 w-28 rounded-full bg-violet-500/8 blur-3xl"></div>
                         <div class="pointer-events-none absolute left-16 top-10 h-20 w-20 rounded-full bg-cyan-400/8 blur-3xl"></div>
-                        <div class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl ring-1 ring-white/10 shadow-[0_0_24px_rgba(139,92,246,0.18)]" style="background: linear-gradient(135deg, rgba(139,92,246,0.88) 0%, rgba(79,70,229,0.92) 58%, rgba(34,211,238,0.84) 100%);">
-                            <img src="{{ brand_option_url('website_logo_light', 'public/img/logo-light.png') }}" alt="{{ $siteTitle }}" class="h-7 w-auto object-contain">
-                        </div>
+                        <a href="{{ route('home') }}" class="inline-flex max-w-[16.5rem] items-center transition hover:opacity-90">
+                            <img
+                                src="{{ $marketingLogoDark }}"
+                                alt="{{ $siteTitle }}"
+                                class="marketing-brand-logo-dark block h-11 w-auto max-w-full object-contain object-left sm:h-12"
+                                onerror="this.onerror=null;this.src='{{ $marketingLogoDarkFallback }}';"
+                            >
+                            <img
+                                src="{{ $marketingLogoLight }}"
+                                alt="{{ $siteTitle }}"
+                                class="marketing-brand-logo-light block h-11 w-auto max-w-full object-contain object-left sm:h-12"
+                                onerror="this.onerror=null;this.src='{{ $marketingLogoLightFallback }}';"
+                            >
+                        </a>
                         <p class="mt-5 max-w-[19rem] text-[1.16rem] font-semibold leading-[1.22] tracking-[-0.02em] text-white lg:text-[1.24rem]">
                             {{ __('Create better content and publish with less manual work.') }}
                         </p>

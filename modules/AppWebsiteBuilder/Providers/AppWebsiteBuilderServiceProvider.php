@@ -8,6 +8,7 @@ use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
 use Modules\AppWebsiteBuilder\Http\Middleware\EnsureWebsiteFeatureAccess;
 use Modules\AppWebsiteBuilder\Http\Middleware\ServePublishedWebsiteByCustomDomain;
+use Modules\AppWebsiteBuilder\Support\WebsitePlanAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteAiGenerator;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptSuggester;
@@ -110,6 +111,14 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'default_cost' => 1,
             'order' => 23,
             'description' => __('Credits deducted each time AI audits a website.'),
+        ]);
+
+        register_plan_permission([
+            'key' => WebsitePlanAccess::EXPORT_HTML_FEATURE,
+            'label' => __('Export site HTML'),
+            'type' => 'toggle',
+            'default' => false,
+            'order' => 210,
         ]);
 
         $this->registerWebsiteOverviewDashboardItems();

@@ -8,13 +8,13 @@
         <div class="mx-auto max-w-5xl text-center">
             <span data-reveal class="nova-pulse-glow inline-flex items-center rounded-full border border-violet-400/14 bg-violet-400/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-violet-200 shadow-[0_0_24px_rgba(139,92,246,0.12)]">
                 <i class="fa-solid fa-bolt mr-2"></i>
-                {{ __('Now with AI publishing workflows') }}
+                {{ __('Now with multiple AI agents') }}
             </span>
 
             <h1 data-reveal class="nova-stagger-1 mt-8 text-5xl font-semibold leading-[0.92] tracking-[-0.06em] text-white sm:text-6xl lg:text-8xl">
-                {{ __('Build Smarter.') }}
+                {{ __('One platform. Multiple AI agents.') }}
                 <span class="block bg-[linear-gradient(90deg,#a855f7_0%,#8b5cf6_24%,#6366f1_48%,#3b82f6_72%,#22d3ee_100%)] bg-clip-text text-transparent">
-                    {{ __('Automate Everything.') }}
+                    {{ __('Automate everything.') }}
                 </span>
             </h1>
 

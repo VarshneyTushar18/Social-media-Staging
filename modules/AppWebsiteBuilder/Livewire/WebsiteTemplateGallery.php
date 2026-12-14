@@ -32,6 +32,11 @@ class WebsiteTemplateGallery extends Component
 
     public bool $previewContentReady = false;
 
+    public bool $isUsingTemplate = false;
+
+    #[Locked]
+    public ?string $usingTemplateId = null;
+
     public function mount(): void
     {
         $this->guardWebsiteAgent();
@@ -127,11 +132,15 @@ class WebsiteTemplateGallery extends Component
 
     public function usePreviewedTemplate(WebsiteSiteCreator $creator): void
     {
-        $type = $this->resolvedSiteType();
         $templateId = (string) ($this->previewTemplateId ?? '');
 
         abort_if($templateId === '', 403);
 
+        $this->useTemplate($templateId, $creator);
+    }
+
+    public function useTemplate(string $templateId, WebsiteSiteCreator $creator): void
+    {
         abort_unless(WebsiteTemplates::find($templateId) !== null, 404);
 
         if (! Schema::hasTable('website_sites')) {
@@ -141,17 +150,23 @@ class WebsiteTemplateGallery extends Component
         }
 
         $this->resetErrorBag('useTemplate');
+        $this->isUsingTemplate = true;
+        $this->usingTemplateId = $templateId;
 
         try {
             $onboarding = app(AgencyOnboarding::class);
             $user = auth()->user();
             $project = $onboarding->activeProject($user);
+            $type = $this->resolvedSiteTypeForTemplate($templateId);
 
             $site = $creator->createFromTemplate($user, $project, $type, $templateId);
 
             $this->redirectRoute('portal.agents.website.sites.preview', ['websiteSite' => $site->id], navigate: true);
         } catch (Throwable $exception) {
             $this->addError('useTemplate', $exception->getMessage());
+        } finally {
+            $this->isUsingTemplate = false;
+            $this->usingTemplateId = null;
         }
     }
 

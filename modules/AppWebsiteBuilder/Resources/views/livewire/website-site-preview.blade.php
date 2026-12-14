@@ -145,12 +145,7 @@
                     tone="soft"
                     class="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden p-4 sm:p-5"
                     x-data="{
-                        codeObscured: true,
                         downloadIndexHtml() {
-                            if (this.codeObscured) {
-                                return;
-                            }
-
                             const blob = new Blob([$refs.siteExportCode.value], { type: 'text/html;charset=utf-8' });
                             const link = document.createElement('a');
                             link.href = URL.createObjectURL(blob);
@@ -169,23 +164,56 @@
                         @else
                             <span></span>
                         @endif
-                        <x-ui.button
-                            type="button"
-                            size="sm"
-                            class="shrink-0"
-                            x-bind:disabled="codeObscured"
-                            x-on:click="downloadIndexHtml()"
-                        >
-                            {{ __('Export index.html') }}
-                        </x-ui.button>
+                        @if ($canExportHtml ?? false)
+                            <x-ui.button
+                                type="button"
+                                size="sm"
+                                class="shrink-0"
+                                x-on:click="downloadIndexHtml()"
+                            >
+                                {{ __('Export index.html') }}
+                            </x-ui.button>
+                        @else
+                            <x-ui.modal
+                                width="sm"
+                                open-event="website-export-upgrade-open"
+                                close-event="website-export-upgrade-close"
+                                :title="__('Upgrade to export')"
+                                :description="__('Your plan does not include HTML download. Upgrade to export index.html and use it on your own hosting.')"
+                            >
+                                <x-slot:trigger>
+                                    <x-ui.button type="button" size="sm" class="shrink-0">
+                                        {{ __('Export index.html') }}
+                                    </x-ui.button>
+                                </x-slot:trigger>
+
+                                <x-slot:footer>
+                                    <div class="flex flex-wrap justify-end gap-2">
+                                        <x-ui.button type="button" variant="outline" size="sm" x-on:click="$dispatch('website-export-upgrade-close')">
+                                            {{ __('Not now') }}
+                                        </x-ui.button>
+                                        <x-ui.button :href="route('portal.packages')" size="sm" wire:navigate>
+                                            {{ __('Upgrade plan') }}
+                                        </x-ui.button>
+                                    </div>
+                                </x-slot:footer>
+                            </x-ui.modal>
+                        @endif
                     </div>
                     <textarea
                         x-ref="siteExportCode"
                         readonly
                         spellcheck="false"
-                        x-bind:class="codeObscured ? 'blur-md select-none' : ''"
-                        class="website-code-export block min-h-[12rem] w-full min-w-0 flex-1 resize-none overflow-auto rounded-lg border p-3 font-mono text-xs leading-relaxed outline-none transition-[filter] duration-200 focus:ring-2 focus:ring-[color:var(--theme-accent)]"
+                        tabindex="-1"
+                        class="website-code-export website-code-export--protected blur-md block min-h-[12rem] w-full min-w-0 flex-1 resize-none overflow-auto rounded-lg border p-3 font-mono text-xs leading-relaxed outline-none select-none focus:ring-2 focus:ring-[color:var(--theme-accent)]"
                         aria-label="{{ __('Exported HTML source') }}"
+                        x-on:copy.prevent
+                        x-on:cut.prevent
+                        x-on:contextmenu.prevent
+                        x-on:keydown.ctrl.c.prevent
+                        x-on:keydown.meta.c.prevent
+                        x-on:keydown.ctrl.a.prevent
+                        x-on:keydown.meta.a.prevent
                     >{{ $exportHtml }}</textarea>
                 </x-ui.card>
             @else
@@ -269,6 +297,12 @@
             border-color: rgba(var(--theme-border-color-rgb), 0.65);
             background-color: var(--theme-surface-overlay);
             color: var(--theme-header-text-color);
+        }
+
+        .website-code-export--protected {
+            user-select: none;
+            -webkit-user-select: none;
+            caret-color: transparent;
         }
         [x-cloak]{display:none!important}
     </style>
