@@ -5,20 +5,48 @@
     $usagePercent = $limitBytes > 0 ? min(100, (int) round(($storageBytes / $limitBytes) * 100)) : null;
 
     $formatBytes = static function (int $bytes): string {
-        return $bytes >= 1048576
-            ? number_format($bytes / 1048576, 2).' MB'
-            : ($bytes >= 1024
-                ? number_format($bytes / 1024, 2).' KB'
-                : $bytes.' B');
+        if ($bytes >= 1073741824) {
+            $gb = $bytes / 1073741824;
+
+            return (fmod($gb, 1.0) === 0.0 ? number_format($gb) : number_format($gb, 1)).' GB';
+        }
+
+        if ($bytes >= 1048576) {
+            $mb = $bytes / 1048576;
+
+            return (fmod($mb, 1.0) === 0.0 ? number_format($mb) : number_format($mb, 1)).' MB';
+        }
+
+        if ($bytes >= 1024) {
+            return number_format($bytes / 1024, 1).' KB';
+        }
+
+        return $bytes.' B';
+    };
+
+    $formatLimitMb = static function (int $megabytes): string {
+        if ($megabytes <= 0) {
+            return __('Unlimited');
+        }
+
+        if ($megabytes >= 1024 && $megabytes % 1024 === 0) {
+            return number_format($megabytes / 1024).' GB';
+        }
+
+        if ($megabytes >= 1024) {
+            return number_format($megabytes / 1024, 1).' GB';
+        }
+
+        return number_format($megabytes).' MB';
     };
 
     $storageLabel = $formatBytes($storageBytes);
-    $limitLabel = $limitMb > 0 ? number_format($limitMb).' MB' : __('Unlimited');
+    $limitLabel = $formatLimitMb($limitMb);
     $averageFileBytes = (int) ($metrics['average_file_bytes'] ?? 0);
     $averageFileLabel = $formatBytes($averageFileBytes);
 @endphp
 
-<section class="h-full overflow-hidden rounded-[1.55rem] border p-4 sm:p-5" style="border-color: rgba(var(--theme-border-color-rgb),0.55); background: var(--theme-card-background); box-shadow: 0 22px 50px -44px rgba(15,23,42,0.14);">
+<section class="flex h-full flex-col overflow-hidden rounded-[1.55rem] border p-4 sm:p-5" style="border-color: rgba(var(--theme-border-color-rgb),0.55); background: var(--theme-card-background); box-shadow: 0 22px 50px -44px rgba(15,23,42,0.14);">
     <div class="flex flex-wrap items-start justify-between gap-4">
         <p class="text-[11px] font-semibold uppercase tracking-[0.2em]" style="color: var(--theme-muted-text-color);">{{ __('Storage') }}</p>
         <x-ui.button :href="$item['route'] ?? route('portal.files.index')" size="sm" variant="outline" wire:navigate>
@@ -26,8 +54,10 @@
         </x-ui.button>
     </div>
 
-    <p class="mt-4 text-[1.85rem] font-semibold tracking-[-0.04em]" style="color: var(--theme-header-text-color);">{{ $storageLabel }}</p>
-    <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('of :limit used', ['limit' => $limitLabel]) }}</p>
+    <p class="mt-4 text-[1.65rem] font-semibold tracking-[-0.04em] leading-tight" style="color: var(--theme-header-text-color);">
+        {{ $storageLabel }}
+        <span class="text-lg font-medium" style="color: var(--theme-muted-text-color);">{{ __('of :limit used', ['limit' => $limitLabel]) }}</span>
+    </p>
 
     <div class="mt-4 h-2 overflow-hidden rounded-full" style="background: rgba(var(--theme-border-color-rgb),0.28);">
         <div class="h-full rounded-full" style="width: {{ $usagePercent ?? 8 }}%; background: linear-gradient(90deg, rgba(var(--theme-accent-rgb),0.9), rgba(var(--theme-accent-rgb),0.55));"></div>
