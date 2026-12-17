@@ -89,9 +89,14 @@
             :description="__('Try another category or adjust your search.')"
         />
     @else
-        <p class="text-sm" style="color: var(--theme-muted-text-color);">
-            {{ __(':count templates', ['count' => count($templates)]) }}
-        </p>
+        <div class="space-y-2">
+            <p class="text-sm" style="color: var(--theme-muted-text-color);">
+                {{ __(':count templates', ['count' => count($templates)]) }}
+            </p>
+            @error('useTemplate')
+                <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</p>
+            @enderror
+        </div>
 
         @php
             $gallerySiteType = $activeCategorySlug !== '' && isset($exampleFilters[$activeCategorySlug])
@@ -138,15 +143,31 @@
                                 {{ $template['description'] }}
                             </p>
                         @endif
-                        <button
-                            type="button"
-                            x-on:click="openPreview(@js($template['id']))"
-                            class="mt-auto inline-flex h-9 w-fit cursor-pointer items-center justify-center gap-2 rounded-[var(--theme-button-radius,0.75rem)] border px-3.5 text-sm font-semibold shadow-sm hover:-translate-y-px"
-                            style="border-color: var(--theme-border-color); color: var(--theme-header-text-color); background: var(--theme-button-soft-bg);"
-                        >
-                            <i class="fa-regular fa-eye text-[11px]"></i>
-                            {{ __('Preview') }}
-                        </button>
+                        @php
+                            $useTemplateTarget = 'useTemplate('.json_encode($template['id']).')';
+                        @endphp
+                        <div class="mt-auto flex flex-wrap items-center gap-2 pt-1">
+                            <button
+                                type="button"
+                                x-on:click="openPreview(@js($template['id']))"
+                                class="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[var(--theme-button-radius,0.75rem)] border px-3.5 text-sm font-semibold shadow-sm hover:-translate-y-px"
+                                style="border-color: var(--theme-border-color); color: var(--theme-header-text-color); background: var(--theme-button-soft-bg);"
+                            >
+                                <i class="fa-regular fa-eye text-[11px]"></i>
+                                {{ __('Preview') }}
+                            </button>
+                            <x-ui.button
+                                type="button"
+                                class="min-w-[10.5rem] flex-1 justify-center sm:flex-none"
+                                wire:click="useTemplate({{ json_encode($template['id']) }})"
+                                wire:loading.attr="disabled"
+                                wire:target="{{ $useTemplateTarget }}"
+                                :disabled="$isUsingTemplate && $usingTemplateId !== $template['id']"
+                            >
+                                <span wire:loading.remove wire:target="{{ $useTemplateTarget }}">{{ __('Use this template') }}</span>
+                                <span wire:loading wire:target="{{ $useTemplateTarget }}">{{ __('Creating…') }}</span>
+                            </x-ui.button>
+                        </div>
                     </div>
                 </article>
             @endforeach
@@ -161,5 +182,6 @@
         'previewTemplateContent' => $previewTemplateContent,
         'previewSite' => $previewSite,
         'previewShellKey' => 'gallery-template-preview-shell',
+        'useTemplateWireTarget' => 'usePreviewedTemplate,useTemplate',
     ])
 </div>

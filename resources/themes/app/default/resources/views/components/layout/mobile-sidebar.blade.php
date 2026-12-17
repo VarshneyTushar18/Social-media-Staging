@@ -38,7 +38,7 @@
                     src="{{ $sidebarBrandDarkUrl }}"
                     alt="{{ config('app.name', 'Stackposts') }}"
                     class="block shrink-0"
-                    style="height: 2.75rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
+                    style="height: 3rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                     onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                 >
                 <img
@@ -46,7 +46,7 @@
                     src="{{ $sidebarBrandLightUrl }}"
                     alt="{{ config('app.name', 'Stackposts') }}"
                     class="block shrink-0"
-                    style="height: 2.75rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
+                    style="height: 3rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                     onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                 >
             </a>

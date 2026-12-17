@@ -7,9 +7,20 @@
     ];
 @endphp
 
-<div class="min-w-0 max-w-full space-y-6 lg:space-y-7">
+<div class="workspace-dashboard min-w-0 max-w-full space-y-5 lg:space-y-6">
+    <style>
+        .workspace-agency-table thead th,
+        .workspace-agency-table [data-table-head] {
+            font-size: 0.6875rem;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--theme-muted-text-color);
+        }
+    </style>
+
     @if (($welcomeItems ?? []) !== [])
-        <div class="min-w-0 max-w-full space-y-6">
+        <div class="min-w-0 max-w-full space-y-5 lg:space-y-6">
             @foreach ($welcomeItems as $item)
                 <section wire:key="dashboard-welcome-{{ $item['id'] }}" class="min-w-0 max-w-full">
                     {!! $item['content'] !!}
@@ -24,7 +35,7 @@
             :description="__('Start by registering widgets from user-facing modules with register_user_dashboard_item().')"
         />
     @elseif ($dashboardItems !== [])
-        <div class="min-w-0 max-w-full grid gap-x-5 gap-y-6 lg:gap-y-7 lg:grid-cols-12">
+        <div class="min-w-0 max-w-full grid gap-x-5 gap-y-5 lg:gap-y-6 lg:grid-cols-12">
             @foreach ($dashboardItems as $item)
                 <section
                     wire:key="dashboard-item-{{ $item['id'] }}"

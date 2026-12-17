@@ -1,8 +1,5 @@
 @php
     $hasActivity = $logs->isNotEmpty();
-    $projectCreateUrl = \Illuminate\Support\Facades\Route::has('portal.projects.create')
-        ? route('portal.projects.create')
-        : null;
 @endphp
 
 <section class="flex h-full flex-col overflow-hidden rounded-[1.55rem] border p-4 sm:p-5" style="border-color: rgba(var(--theme-border-color-rgb),0.55); background: var(--theme-card-background); box-shadow: 0 22px 50px -44px rgba(15,23,42,0.14);">
@@ -22,29 +19,17 @@
         </div>
     </div>
 
-    <div class="mt-5 flex flex-1 flex-col">
-        @if ($hasActivity)
-            <div class="space-y-3">
-                @foreach ($logs->take(3) as $log)
-                    <div class="rounded-[1rem] border px-4 py-3" style="border-color: rgba(var(--theme-border-color-rgb),0.45); background: color-mix(in srgb, var(--theme-surface-overlay) 90%, transparent);">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <x-ui.badge variant="primary">{{ $log->action }}</x-ui.badge>
-                            <span class="text-xs" style="color: var(--theme-muted-text-color);">{{ $log->created_at_relative }}</span>
-                        </div>
-                        <p class="mt-2 text-sm leading-6" style="color: var(--theme-header-text-color);">{{ $log->description }}</p>
+    @if ($hasActivity)
+        <div class="mt-5 space-y-3">
+            @foreach ($logs->take(3) as $log)
+                <div class="rounded-[1rem] border px-4 py-3" style="border-color: rgba(var(--theme-border-color-rgb),0.45); background: color-mix(in srgb, var(--theme-surface-overlay) 90%, transparent);">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <x-ui.badge variant="primary">{{ $log->action }}</x-ui.badge>
+                        <span class="text-xs" style="color: var(--theme-muted-text-color);">{{ $log->created_at_relative }}</span>
                     </div>
-                @endforeach
-            </div>
-        @else
-            <div class="flex flex-1 flex-col items-center justify-center rounded-[1.25rem] border border-dashed px-6 py-8 text-center" style="border-color: rgba(var(--theme-border-color-rgb),0.55); background: color-mix(in srgb, var(--theme-surface-overlay) 55%, transparent);">
-                <p class="text-base font-semibold tracking-[-0.02em]" style="color: var(--theme-header-text-color);">{{ __('No activity yet') }}</p>
-                <p class="mt-2 max-w-sm text-sm leading-6" style="color: var(--theme-muted-text-color);">{{ __('When your team starts working, you will see it here.') }}</p>
-                @if ($projectCreateUrl)
-                    <x-ui.button :href="$projectCreateUrl" size="sm" class="mt-5" wire:navigate>
-                        {{ __('Create your first project') }}
-                    </x-ui.button>
-                @endif
-            </div>
-        @endif
-    </div>
+                    <p class="mt-2 text-sm leading-6" style="color: var(--theme-header-text-color);">{{ $log->description }}</p>
+                </div>
+            @endforeach
+        </div>
+    @endif
 </section>
