@@ -14,7 +14,7 @@ return new class extends Migration
             'privacy_policy_content' => <<<'HTML'
 <p class="meta">Effective date: October 19, 2026 &nbsp;·&nbsp; Last updated: October 19, 2026</p>
 <h2>1. Who we are</h2>
-<p>Tech2Globe Tech ("Tech2Globe Tech," "we," "us," or "our") operates the software platform available at <a href="https://social.tech2globe.tech/portal/dashboard">https://social.tech2globe.tech/portal/dashboard</a> ("the Platform"), which provides tools for managing workspaces, connected channels, media, and social publishing workflows. This Privacy Policy explains the information processed through the Platform, how it is used, and the choices available to you.</p>
+<p>Tech2Globe Tech ("Tech2Globe Tech," "we," "us," or "our") operates the software platform available at <a href="https://digierp.tech2globe.tech/portal/dashboard">https://digierp.tech2globe.tech/portal/dashboard</a> ("the Platform"), which provides tools for managing workspaces, connected channels, media, and social publishing workflows. This Privacy Policy explains the information processed through the Platform, how it is used, and the choices available to you.</p>
 <p>This policy applies to visitors to our website and registered Platform users. If you use the Platform to manage a client's or another person's information, you are responsible for having the authority and permissions needed to provide that information.</p>
 <h2>2. Information we collect</h2>
 <p>We collect the following categories of information:</p>
@@ -68,7 +68,7 @@ We use connected-account information to provide the functionality you request in
 <h2>12. Contact us</h2>
 <p>Questions about this policy or your data can be sent to:</p>
 <p><strong>Email:</strong> <a href="mailto:support@tech2globe.tech">support@tech2globe.tech</a><br>
-<strong>Website:</strong> <a href="https://social.tech2globe.tech/portal/dashboard">https://social.tech2globe.tech/portal/dashboard</a></p>
+<strong>Website:</strong> <a href="https://digierp.tech2globe.tech/">https://digierp.tech2globe.tech/</a></p>
 <footer>
 © 2026 Tech2Globe Tech. All rights reserved. &nbsp;·&nbsp;
 <a href="/terms-of-use">Terms of Use</a> &nbsp;·&nbsp;
@@ -79,7 +79,7 @@ HTML,
             'terms_of_use_content' => <<<'HTML'
 <p class="meta">Effective date: October 19, 2026 &nbsp;·&nbsp; Last updated: October 19, 2026</p>
 <h2>1. Agreement to terms</h2>
-<p>These Terms of Use ("Terms") govern your access to and use of the Tech2Globe Tech platform at <a href="https://social.tech2globe.tech/portal/dashboard">https://social.tech2globe.tech/portal/dashboard</a> ("the Platform"), operated by Tech2Globe Tech ("we," "us," "our"). The Platform provides tools for managing workspaces, connected channels, media, and social publishing workflows. By creating an account or using the Platform, you agree to these Terms. If you do not agree, do not use the Platform.</p>
+<p>These Terms of Use ("Terms") govern your access to and use of the Tech2Globe Tech platform at <a href="https://digierp.tech2globe.tech/portal/dashboard">https://digierp.tech2globe.tech/portal/dashboard</a> ("the Platform"), operated by Tech2Globe Tech ("we," "us," "our"). The Platform provides tools for managing workspaces, connected channels, media, and social publishing workflows. By creating an account or using the Platform, you agree to these Terms. If you do not agree, do not use the Platform.</p>
 <h2>2. Who can use Tech2Globe Tech</h2>
 <p>The Platform is intended for business use by marketing agencies, freelancers, and organizations managing digital marketing services on behalf of clients. You must be at least 18 years old and able to form a binding contract to use the Platform. If you use the Platform on behalf of an organization, you confirm you have authority to bind that organization to these Terms.</p>
 <h2>3. Your account</h2>
@@ -122,7 +122,7 @@ HTML,
 <p>We may update these Terms from time to time. Material changes will be communicated via email or an in-app notice. Continued use of the Platform after changes take effect constitutes acceptance of the revised Terms.</p>
 <h2>15. Contact us</h2>
 <p><strong>Email:</strong> <a href="mailto:support@tech2globe.tech">support@tech2globe.tech</a><br>
-<strong>Website:</strong> <a href="https://social.tech2globe.tech/portal/dashboard">https://social.tech2globe.tech/portal/dashboard</a></p>
+<strong>Website:</strong> <a href="https://digierp.tech2globe.tech/">https://digierp.tech2globe.tech/</a></p>
 <div class="callout">This page is general information and is not legal advice. Have these Terms reviewed by a lawyer qualified in your jurisdiction before relying on them as a binding agreement with customers.</div>
 <footer>
 © 2026 Tech2Globe Tech. All rights reserved. &nbsp;·&nbsp;
@@ -132,7 +132,7 @@ HTML,
 HTML,
             'delete_data_title' => 'Data Deletion',
             'delete_data_content' => <<<'HTML'
-<a class="brand" href="https://social.tech2globe.tech/portal/dashboard">Tech2Globe Tech</a>
+<a class="brand" href="https://digierp.tech2globe.tech/portal/dashboard">Tech2Globe Tech</a>
 <div class="card">
 <h2>Request Data Deletion</h2>
 <p>You can remove connected-channel information from Tech2Globe Tech or request deletion of your user account and associated information.</p>
