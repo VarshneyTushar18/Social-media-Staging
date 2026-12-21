@@ -175,7 +175,6 @@
                             <x-ui.input
                                 wire:model="wizardSiteName"
                                 :label="__('Site name')"
-                                :help="__('Shown in the header, footer and browser tab.')"
                                 placeholder="{{ __('e.g. Cleaning Service') }}"
                                 maxlength="24"
                                 autocomplete="organization"
