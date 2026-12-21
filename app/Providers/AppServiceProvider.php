@@ -90,7 +90,11 @@ class AppServiceProvider extends ServiceProvider
             return;
         }
 
-        sync_fortify_features_from_settings();
+        try {
+            sync_fortify_features_from_settings();
+        } catch (\Throwable) {
+            // OptionStore may be unreachable when the database is down during local boot.
+        }
     }
 
     protected function configureStorageDisks(): void
@@ -99,7 +103,11 @@ class AppServiceProvider extends ServiceProvider
             return;
         }
 
-        app(StorageDriverManager::class)->configureDisks();
+        try {
+            app(StorageDriverManager::class)->configureDisks();
+        } catch (\Throwable) {
+            // Database may be unavailable during local bootstrap; disks fall back to env defaults.
+        }
     }
 
     protected function configureLivewireAssets(): void

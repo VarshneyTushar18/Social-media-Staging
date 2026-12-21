@@ -3,7 +3,7 @@
     $supportEmail = trim((string) $options->get('contact_email', ''));
     $supportEmail = $supportEmail !== '' ? $supportEmail : 'support@tech2globe.tech';
     $companyWebsite = trim((string) $options->get('contact_company_website', ''));
-    $companyWebsite = $companyWebsite !== '' ? $companyWebsite : 'https://social.tech2globe.tech/portal/dashboard';
+    $companyWebsite = $companyWebsite !== '' ? $companyWebsite : 'https://digierp.tech2globe.tech/';
 @endphp
 
 @component(theme_view('layouts.marketing', 'guest'), ['pageTitle' => $pageTitle])
