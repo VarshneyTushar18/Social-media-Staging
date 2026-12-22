@@ -9,15 +9,42 @@ use Throwable;
 
 class OptionStore
 {
+    /** @var bool|null null = not checked yet */
+    protected static ?bool $optionsTableExists = null;
+
+    protected static bool $databaseUnavailable = false;
+
     protected function cacheKey(string $key): string
     {
         return "options.v2.{$key}";
     }
 
+    protected function optionsTableIsAvailable(): bool
+    {
+        if (self::$databaseUnavailable) {
+            return false;
+        }
+
+        if (self::$optionsTableExists !== null) {
+            return self::$optionsTableExists;
+        }
+
+        try {
+            self::$optionsTableExists = Schema::hasTable('options');
+
+            return self::$optionsTableExists;
+        } catch (Throwable) {
+            self::$databaseUnavailable = true;
+            self::$optionsTableExists = false;
+
+            return false;
+        }
+    }
+
     public function get(string $key, mixed $default = null): mixed
     {
         try {
-            if (! Schema::hasTable('options')) {
+            if (! $this->optionsTableIsAvailable()) {
                 return $default;
             }
 
@@ -36,6 +63,8 @@ class OptionStore
 
             return $payload['value'];
         } catch (Throwable) {
+            self::$databaseUnavailable = true;
+
             return $default;
         }
     }
@@ -43,7 +72,7 @@ class OptionStore
     public function set(string $key, mixed $value): void
     {
         try {
-            if (! Schema::hasTable('options')) {
+            if (! $this->optionsTableIsAvailable()) {
                 return;
             }
 
@@ -62,7 +91,7 @@ class OptionStore
     public function forget(string $key): void
     {
         try {
-            if (! Schema::hasTable('options')) {
+            if (! $this->optionsTableIsAvailable()) {
                 return;
             }
 
