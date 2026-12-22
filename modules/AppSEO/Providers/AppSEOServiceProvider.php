@@ -104,7 +104,7 @@ class AppSEOServiceProvider extends ServiceProvider
             'icon' => 'fa-solid fa-magnifying-glass-chart',
             'order' => 30,
             'visible' => fn (): bool => app(AgencyOnboarding::class)->shouldShowAgentNavItem('seo'),
-            'children' => $this->seoChildren(),
+            'children_resolver' => fn (): array => $this->seoChildren(),
         ]);
 
         register_user_sidebar_item('workspace', [
@@ -153,7 +153,7 @@ class AppSEOServiceProvider extends ServiceProvider
         $onboarding = app(AgencyOnboarding::class);
 
         return array_map(function (array $item) use ($onboarding): array {
-            $item['visible'] = fn (): bool => $onboarding->currentAgentContext() === 'seo';
+            $item['visible'] = fn (): bool => $onboarding->showsAgentToolChildren('seo');
 
             return $item;
         }, [

@@ -2,8 +2,6 @@
 
 namespace Modules\AppAgencyOnboarding\Support;
 
-use Illuminate\Support\Facades\Route;
-
 class AgentCatalog
 {
     /**
@@ -15,9 +13,7 @@ class AgentCatalog
             'website' => 'portal.agents.website.dashboard',
             'seo' => 'portal.agents.seo.dashboard',
             'email' => 'portal.agents.email.dashboard',
-            'social' => Route::has('portal.publishing.calendar')
-                ? 'portal.publishing.calendar'
-                : 'portal.agents.social.overview',
+            'social' => 'portal.agents.social.overview',
             default => (string) (self::get($key)['route'] ?? 'portal.agents.social.overview'),
         };
     }
@@ -98,7 +94,7 @@ class AgentCatalog
                 'description' => __('Plans, writes and schedules posts, and replies to comments.'),
                 'availability' => 'live',
                 'plan_feature' => 'agent_social',
-                'route' => 'portal.publishing.calendar',
+                'route' => 'portal.agents.social.overview',
                 'color' => '#2563eb',
                 'sidebar_sections' => self::socialSidebarSections(),
                 'sidebar_active_when' => [

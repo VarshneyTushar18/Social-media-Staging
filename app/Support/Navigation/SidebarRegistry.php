@@ -149,6 +149,15 @@ class SidebarRegistry
             $item['children'] = [];
         }
 
+        if (
+            $agentKey !== ''
+            && ! $forEditor
+            && ! ($item['disabled'] ?? false)
+            && class_exists(\Modules\AppAgencyOnboarding\Support\AgentCatalog::class)
+        ) {
+            $item['route_name'] = \Modules\AppAgencyOnboarding\Support\AgentCatalog::primaryRoute($agentKey);
+        }
+
         if (! isset($item['route']) && isset($item['route_name']) && Route::has($item['route_name'])) {
             $params = (array) ($item['route_params'] ?? []);
             $path = $params === []

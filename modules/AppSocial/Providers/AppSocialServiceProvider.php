@@ -27,12 +27,12 @@ class AppSocialServiceProvider extends ServiceProvider
             'label' => __('Social Media'),
             'key' => 'agent.social',
             'agent_key' => 'social',
-            'route_name' => AgentCatalog::primaryRoute('social'),
+            'route_name' => 'portal.agents.social.overview',
             'active_when' => ['portal.agents.social.*', 'portal.publishing.*', 'portal.channels', 'portal.channels.*'],
             'icon' => 'fa-solid fa-share-nodes',
             'order' => 10,
             'visible' => fn (): bool => $this->projectHasSocialAgent(),
-            'children' => $this->socialChildren(),
+            'children_resolver' => fn (): array => $this->socialChildren(),
         ]);
     }
 
@@ -60,32 +60,20 @@ class AppSocialServiceProvider extends ServiceProvider
      */
     protected function socialChildren(): array
     {
-        $items = [];
-
-        if (Route::has('portal.publishing.calendar')) {
-            $items[] = [
-                'label' => __('Content calendar'),
-                'route_name' => 'portal.publishing.calendar',
-                'active_when' => ['portal.publishing.calendar'],
-                'order' => 20,
-            ];
-        }
-
-        if (Route::has('portal.channels')) {
-            $items[] = [
-                'label' => __('Accounts'),
-                'route_name' => 'portal.channels',
-                'active_when' => ['portal.channels', 'portal.channels.*'],
-                'order' => 40,
-            ];
+        if (! Route::has('portal.agents.social.overview')) {
+            return [];
         }
 
         $onboarding = app(AgencyOnboarding::class);
 
-        return array_map(function (array $item) use ($onboarding): array {
-            $item['visible'] = fn (): bool => $onboarding->currentAgentContext() === 'social';
-
-            return $item;
-        }, $items);
+        return [
+            [
+                'label' => __('Overview'),
+                'route_name' => 'portal.agents.social.overview',
+                'active_when' => ['portal.agents.social.overview'],
+                'order' => 10,
+                'visible' => fn (): bool => $onboarding->showsAgentToolChildren('social'),
+            ],
+        ];
     }
 }

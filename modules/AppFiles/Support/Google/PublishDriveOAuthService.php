@@ -10,7 +10,11 @@ use Throwable;
 
 class PublishDriveOAuthService
 {
-    /** Full Drive scope so a user-chosen parent folder ID (created in drive.google.com) is accessible for uploads. */
+    /**
+     * Full Drive scope is required for publish backup: admins paste a parent folder ID from Drive,
+     * and the server lists/creates subfolders and uploads media there. drive.file only covers app-
+     * created or Picker-opened files, so it cannot access an arbitrary existing folder ID.
+     */
     public const SCOPE = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.email';
 
     public function __construct(
@@ -60,6 +64,7 @@ class PublishDriveOAuthService
             'redirect_uri' => $this->redirectUri(),
             'response_type' => 'code',
             'scope' => self::SCOPE,
+            'include_granted_scopes' => 'false',
             'access_type' => 'offline',
             'prompt' => 'consent',
             'state' => $state,

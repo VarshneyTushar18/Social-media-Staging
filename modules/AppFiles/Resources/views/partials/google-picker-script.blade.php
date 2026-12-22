@@ -7,6 +7,8 @@
 
             const GOOGLE_API_SRC = 'https://apis.google.com/js/api.js';
             const GOOGLE_GIS_SRC = 'https://accounts.google.com/gsi/client';
+            const GOOGLE_DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+            const GOOGLE_CLOUD_APP_ID = '100689708472';
 
             const loadScript = (src) => new Promise((resolve, reject) => {
                 const existing = document.querySelector(`script[src="${src}"]`);
@@ -97,7 +99,8 @@
                     return new Promise((resolve, reject) => {
                         const tokenClient = window.google?.accounts?.oauth2?.initTokenClient?.({
                             client_id: clientId,
-                            scope: 'https://www.googleapis.com/auth/drive.readonly',
+                            scope: GOOGLE_DRIVE_FILE_SCOPE,
+                            include_granted_scopes: false,
                             callback: (response) => {
                                 this.debug('requestAccessToken:callback', response);
                                 if (response?.access_token) {
@@ -141,6 +144,7 @@
                         }
 
                         const picker = new window.google.picker.PickerBuilder()
+                            .setAppId(GOOGLE_CLOUD_APP_ID)
                             .setDeveloperKey(apiKey)
                             .setOAuthToken(accessToken)
                             .addView(view)

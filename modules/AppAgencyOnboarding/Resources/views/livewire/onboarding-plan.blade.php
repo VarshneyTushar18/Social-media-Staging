@@ -38,19 +38,27 @@
             {{ __('No active plans are configured yet. Ask an admin to enable plans in the admin area, then refresh this page.') }}
         </x-ui.card>
     @else
-        <x-ui.card class="overflow-visible p-0">
+        <style>
+            @include(theme_view('partials.pricing-cards-styles', 'guest'))
+        </style>
+
+        <div
+            class="guest-pricing-scope overflow-hidden rounded-[1.75rem] border px-4 py-6 sm:px-6 lg:px-8"
+            style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background:
+                radial-gradient(circle at 0% 0%, rgba(var(--theme-accent-rgb), 0.14), transparent 38%),
+                radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.08), transparent 34%),
+                linear-gradient(180deg, rgba(8, 11, 22, 0.98) 0%, rgba(6, 8, 18, 0.96) 100%);
+            "
+        >
             <div x-data="{ type: {{ $defaultType }} }">
                 @if ($planTypes->count() > 1)
-                    <div class="flex justify-center border-b px-6 py-5 sm:px-8" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                        <div class="inline-flex items-center gap-1 rounded-full border p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(var(--theme-surface-base-rgb,255,255,255),0.72);">
+                    <div class="mb-2 flex justify-center pb-4">
+                        <div class="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
                             @foreach ($planTypes as $typeKey => $typeLabel)
                                 <button
                                     type="button"
                                     x-on:click="type = {{ $typeKey }}"
-                                    x-bind:class="type === {{ $typeKey }} ? 'text-white shadow-[0_12px_28px_-18px_rgba(var(--theme-accent-rgb),0.58)]' : ''"
-                                    x-bind:style="type === {{ $typeKey }}
-                                        ? 'background-color: var(--theme-accent);'
-                                        : 'color: var(--theme-muted-text-color);'"
+                                    x-bind:class="type === {{ $typeKey }} ? 'bg-emerald-500 text-white shadow-[0_12px_24px_-18px_rgba(16,185,129,0.6)]' : 'text-white/58 hover:bg-white/[0.05] hover:text-white'"
                                     class="rounded-full px-5 py-2.5 text-sm font-semibold transition"
                                 >
                                     {{ $typeLabel }}
@@ -60,93 +68,18 @@
                     </div>
                 @endif
 
-                <div class="px-4 py-6 sm:px-6 lg:px-8">
-                    @foreach ($planTypes as $typeKey => $typeLabel)
-                        @php
-                            $plansForType = collect($pricing[$typeKey] ?? []);
-                        @endphp
-                        <div x-cloak x-show="type === {{ $typeKey }}" x-transition.opacity.duration.200ms style="display: none;">
-                            <div class="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:thin] xl:grid xl:snap-none xl:overflow-visible" style="grid-template-columns: repeat({{ max(1, $plansForType->count()) }}, minmax(0, 1fr));">
-                                @foreach ($plansForType as $plan)
-                                    @php
-                                        $planTarget = $plan['model']->slug ?? $plan['id'];
-                                        $isCurrentPlan = (int) ($user?->plan_id ?? 0) === (int) $plan['id'];
-                                        $ctaLabel = $isCurrentPlan
-                                            ? __('Continue')
-                                            : ($plan['free_plan'] ? __('Start for Free') : __('Choose Plan'));
-                                    @endphp
-                                    <article class="relative flex w-[min(100%,280px)] shrink-0 snap-start flex-col rounded-[1.5rem] border p-5 sm:w-[min(100%,300px)] sm:p-6 xl:min-w-0 xl:w-auto xl:shrink {{ $plan['featured'] ? 'shadow-[0_28px_72px_-44px_rgba(var(--theme-accent-rgb),0.4)]' : 'shadow-[0_22px_50px_-38px_rgba(15,23,42,0.16)]' }}" style="border-color: {{ $plan['featured'] ? 'rgba(var(--theme-accent-rgb),0.22)' : 'rgba(var(--theme-border-color-rgb),0.68)' }}; background: {{ $plan['featured'] ? 'linear-gradient(180deg, rgba(var(--theme-accent-rgb),0.10) 0%, rgba(var(--theme-surface-base-rgb,255,255,255),0.96) 36%)' : 'rgba(var(--theme-surface-base-rgb,255,255,255),0.96)' }};">
-                                        <div class="flex items-start justify-between gap-2">
-                                            <span class="text-base font-semibold leading-tight" style="color: var(--theme-header-text-color);">{{ \Pricing::cardDisplayName($plan['name']) }}</span>
-                                            @if ($plan['featured'])
-                                                <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide" style="border-color: rgba(var(--theme-accent-rgb),0.18); color: var(--theme-accent);">{{ __('Popular') }}</span>
-                                            @elseif ($isCurrentPlan)
-                                                <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide" style="border-color: rgba(var(--theme-success-color-rgb),0.22); color: var(--theme-success-color);">{{ __('Active') }}</span>
-                                            @endif
-                                        </div>
-
-                                        <p class="mt-3 line-clamp-3 text-xs leading-5 sm:text-sm sm:leading-6" style="color: var(--theme-muted-text-color);">
-                                            {{ $plan['desc'] ?: __('Core features and limits for this tier.') }}
-                                        </p>
-
-                                        <div class="mt-5">
-                                            <p class="text-2xl font-semibold tracking-tight sm:text-3xl" style="color: var(--theme-header-text-color);">
-                                                {{ $plan['free_plan'] ? ($plan['currency_symbol'] ?: '$').'0' : ($plan['currency_symbol'] ?: '$').rtrim(rtrim(number_format((float) $plan['price'], 2), '0'), '.') }}
-                                                <span class="text-sm font-medium" style="color: var(--theme-muted-text-color);">/{{ strtolower($typeLabel) }}</span>
-                                            </p>
-                                        </div>
-
-                                        <ul class="mt-4 flex-1 space-y-1.5 text-xs sm:text-sm" style="color: var(--theme-muted-text-color);">
-                                            @foreach (collect($plan['features'] ?? [])->take(5) as $feature)
-                                                @continue(! ($feature['check'] ?? false))
-                                                <li class="flex items-start gap-2">
-                                                    <i class="fa-solid fa-check mt-0.5 text-[10px]" style="color: var(--theme-success-color);"></i>
-                                                    <span class="min-w-0">{{ __((string) ($feature['label'] ?? '')) }}</span>
-                                                </li>
-                                            @endforeach
-                                        </ul>
-
-                                        <div class="mt-6">
-                                            @if ($isCurrentPlan)
-                                                <form action="{{ route('portal.onboarding.plan.store') }}" method="post">
-                                                    @csrf
-                                                    <input type="hidden" name="action" value="continue">
-                                                    <x-ui.button type="submit" class="w-full justify-center">
-                                                        {{ $ctaLabel }}
-                                                    </x-ui.button>
-                                                </form>
-                                            @elseif ($plan['free_plan'])
-                                                <form action="{{ route('portal.onboarding.plan.store') }}" method="post">
-                                                    @csrf
-                                                    <input type="hidden" name="plan_id" value="{{ (int) $plan['id'] }}">
-                                                    <input type="hidden" name="require_free" value="1">
-                                                    <x-ui.button type="submit" class="w-full justify-center">
-                                                        {{ $ctaLabel }}
-                                                    </x-ui.button>
-                                                </form>
-                                            @elseif (config('modules.appagencyonboarding.skip_payment_during_onboarding', true))
-                                                <form action="{{ route('portal.onboarding.plan.store') }}" method="post">
-                                                    @csrf
-                                                    <input type="hidden" name="plan_id" value="{{ (int) $plan['id'] }}">
-                                                    <input type="hidden" name="require_free" value="0">
-                                                    <x-ui.button type="submit" class="w-full justify-center">
-                                                        {{ $ctaLabel }}
-                                                    </x-ui.button>
-                                                </form>
-                                            @else
-                                                <x-ui.button href="{{ route('payment.index', ['plan' => $planTarget, 'onboarding' => 1]) }}" class="w-full justify-center">
-                                                    {{ $ctaLabel }}
-                                                </x-ui.button>
-                                            @endif
-                                        </div>
-                                    </article>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
+                @foreach ($planTypes as $typeKey => $typeLabel)
+                    <div x-cloak x-show="type === {{ $typeKey }}" x-transition.opacity.duration.200ms style="display: none;">
+                        @include(theme_view('partials.pricing-plans-row', 'guest'), [
+                            'plans' => $pricing[$typeKey] ?? [],
+                            'typeLabel' => $typeLabel,
+                            'actionsView' => 'appagencyonboarding::partials.pricing-plan-card-actions-onboarding',
+                            'actionContext' => ['user' => $user],
+                        ])
+                    </div>
+                @endforeach
             </div>
-        </x-ui.card>
+        </div>
     @endif
 
     @if ($planChosen ?? false)
