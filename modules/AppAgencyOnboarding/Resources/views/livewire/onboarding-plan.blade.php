@@ -77,7 +77,7 @@
                                     @endphp
                                     <article class="relative flex w-[min(100%,280px)] shrink-0 snap-start flex-col rounded-[1.5rem] border p-5 sm:w-[min(100%,300px)] sm:p-6 xl:min-w-0 xl:w-auto xl:shrink {{ $plan['featured'] ? 'shadow-[0_28px_72px_-44px_rgba(var(--theme-accent-rgb),0.4)]' : 'shadow-[0_22px_50px_-38px_rgba(15,23,42,0.16)]' }}" style="border-color: {{ $plan['featured'] ? 'rgba(var(--theme-accent-rgb),0.22)' : 'rgba(var(--theme-border-color-rgb),0.68)' }}; background: {{ $plan['featured'] ? 'linear-gradient(180deg, rgba(var(--theme-accent-rgb),0.10) 0%, rgba(var(--theme-surface-base-rgb,255,255,255),0.96) 36%)' : 'rgba(var(--theme-surface-base-rgb,255,255,255),0.96)' }};">
                                         <div class="flex items-start justify-between gap-2">
-                                            <span class="text-base font-semibold leading-tight" style="color: var(--theme-header-text-color);">{{ $plan['name'] }}</span>
+                                            <span class="text-base font-semibold leading-tight" style="color: var(--theme-header-text-color);">{{ \Pricing::cardDisplayName($plan['name']) }}</span>
                                             @if ($plan['featured'])
                                                 <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide" style="border-color: rgba(var(--theme-accent-rgb),0.18); color: var(--theme-accent);">{{ __('Popular') }}</span>
                                             @elseif ($isCurrentPlan)

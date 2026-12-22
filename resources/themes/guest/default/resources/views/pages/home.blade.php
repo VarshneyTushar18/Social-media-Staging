@@ -187,14 +187,14 @@
                 <div class="relative flex flex-col gap-8">
                     <div class="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
                         <div class="max-w-xl">
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.26em] text-violet-200/46">{{ __('Content system') }}</p>
+                            <p class="text-[11px] font-semibold uppercase tracking-[0.26em] text-violet-200/46">{{ __('Agent production') }}</p>
                             <div class="mt-5 flex items-center gap-4">
                                 <span class="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-violet-500/16 text-violet-100">
                                     <i class="fa-solid fa-fw fa-bolt text-[1.35rem] leading-none"></i>
                                 </span>
                                 <div>
-                                    <h3 class="text-3xl font-semibold tracking-[-0.05em] text-white">{{ __('Create, refine, and prep content faster.') }}</h3>
-                                    <p class="mt-2 text-sm leading-7 text-white/54">{{ __('Turn ideas into ready-to-publish content with AI help, reusable media, and a cleaner drafting flow.') }}</p>
+                                    <h3 class="text-3xl font-semibold tracking-[-0.05em] text-white">{{ __('Create, refine, and prep work across agents.') }}</h3>
+                                    <p class="mt-2 text-sm leading-7 text-white/54">{{ __('Turn briefs into drafts for social, SEO, websites, and email—with AI help, shared media, and review in one flow.') }}</p>
                                 </div>
                             </div>
                         </div>
@@ -203,22 +203,22 @@
                             <div class="nova-soft-surface flex min-h-[4.5rem] items-center gap-3 rounded-[1.25rem] border border-white/8 bg-white/[0.04] px-4 py-3">
                                 <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-500/12 text-sm font-semibold uppercase tracking-[0.02em] text-white">AI</span>
                                 <div class="min-w-0">
-                                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/34">{{ __('Caption assist') }}</p>
-                                    <p class="mt-1 text-sm font-medium text-white/62">{{ __('Rewrite faster') }}</p>
+                                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/34">{{ __('Draft assist') }}</p>
+                                    <p class="mt-1 text-sm font-medium text-white/62">{{ __('Polish faster') }}</p>
                                 </div>
                             </div>
                             <div class="nova-soft-surface flex min-h-[4.5rem] items-center gap-3 rounded-[1.25rem] border border-white/8 bg-white/[0.04] px-4 py-3">
                                 <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-500/12 text-sm font-semibold tracking-[-0.03em] text-white">B</span>
                                 <div class="min-w-0">
-                                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/34">{{ __('Bulk prep') }}</p>
-                                    <p class="mt-1 text-sm font-medium text-white/62">{{ __('Queue ready') }}</p>
+                                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/34">{{ __('Batch prep') }}</p>
+                                    <p class="mt-1 text-sm font-medium text-white/62">{{ __('Multi-agent ready') }}</p>
                                 </div>
                             </div>
                         </div>
                     </div>
 
                     <div class="grid gap-3 sm:grid-cols-2">
-                        @foreach ([__('AI captions and rewrites'), __('Post drafts and review flow'), __('Media search and attachment'), __('Bulk post preparation')] as $item)
+                        @foreach ([__('AI drafts and rewrites per agent'), __('Review flows before launch'), __('Shared media search and attach'), __('Batch prep across workflows')] as $item)
                             <div class="nova-soft-surface group flex items-center gap-3 rounded-[1.35rem] border border-white/8 bg-black/16 px-4 py-4 transition duration-300 hover:border-violet-300/18 hover:bg-white/[0.05]">
                                 <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-500/12 text-violet-100">
                                     <i class="fa-solid fa-fw fa-arrow-up-right-from-square text-[0.7rem] leading-none"></i>
@@ -235,7 +235,7 @@
                 <div class="relative">
                     <div class="flex items-start justify-between gap-4">
                         <div class="min-w-0">
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.26em] text-cyan-100/40">{{ __('Always-on publishing') }}</p>
+                            <p class="text-[11px] font-semibold uppercase tracking-[0.26em] text-cyan-100/40">{{ __('Always-on execution') }}</p>
                             <div class="mt-4 flex items-center gap-4">
                                 <span class="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-cyan-400/14 text-cyan-100">
                                     <i class="fa-solid fa-fw fa-calendar-days text-[1.1rem] leading-none"></i>
@@ -249,10 +249,10 @@
                         </div>
                     </div>
 
-                    <p class="mt-6 text-sm leading-7 text-white/56">{{ __('Move approved content into queues, schedules, and RSS automations while keeping execution clean across connected channels.') }}</p>
+                    <p class="mt-6 text-sm leading-7 text-white/56">{{ __('Move approved work into queues, calendars, and automations—posts, site updates, audits, and campaigns—from one control layer.') }}</p>
 
                     <div class="mt-7 space-y-3">
-                        @foreach ([__('Calendar scheduling and queue control'), __('RSS automation and evergreen loops'), __('Channel-based publish rules')] as $item)
+                        @foreach ([__('Calendar scheduling and queue control'), __('RSS and workflow automations'), __('Per-agent execution rules')] as $item)
                             <div class="nova-soft-surface rounded-[1.25rem] border border-white/7 bg-white/[0.03] px-4 py-3.5 text-sm text-white/66">{{ $item }}</div>
                         @endforeach
                     </div>
@@ -269,10 +269,10 @@
                         <h3 class="text-[2rem] font-semibold tracking-[-0.05em] text-white">{{ __('Assets and team control') }}</h3>
                     </div>
 
-                    <p class="mt-5 text-sm leading-7 text-white/56">{{ __('Keep media, accounts, groups, permissions, and client workspaces organized from one shared system.') }}</p>
+                    <p class="mt-5 text-sm leading-7 text-white/56">{{ __('Keep media, projects, agents, permissions, and client workspaces organized from one shared system.') }}</p>
 
                     <div class="mt-8 grid gap-3">
-                        @foreach ([__('Shared files and media library'), __('Groups, workspaces, and permissions'), __('Connected accounts and proxies')] as $item)
+                        @foreach ([__('Shared files and media library'), __('Projects, teams, and permissions'), __('Connected accounts per agent')] as $item)
                             <div class="nova-soft-surface flex items-center gap-3 rounded-[1.2rem] border border-white/7 bg-white/[0.03] px-4 py-3.5">
                                 <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-400/12 text-emerald-100">
                                     <i class="fa-solid fa-fw fa-check text-[0.7rem] leading-none"></i>
@@ -293,17 +293,17 @@
                             <span class="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-amber-400/14 text-amber-100">
                                 <i class="fa-solid fa-fw fa-chart-line text-[1.05rem] leading-none"></i>
                             </span>
-                            <h3 class="text-3xl font-semibold tracking-[-0.05em] text-white">{{ __('Insights after publish') }}</h3>
+                            <h3 class="text-3xl font-semibold tracking-[-0.05em] text-white">{{ __('Insights across agents') }}</h3>
                         </div>
 
-                        <p class="mt-5 text-sm leading-7 text-white/56">{{ __('See what is going out, which queues stay active, and how the team can improve output across accounts and campaigns.') }}</p>
+                        <p class="mt-5 text-sm leading-7 text-white/56">{{ __('See what each agent is doing, which queues stay active, and how the team can improve output across projects and campaigns.') }}</p>
                     </div>
 
                     <div class="grid gap-3 sm:grid-cols-2">
                         @foreach ([
-                            ['label' => __('Publishing activity overview'), 'value' => 'Live'],
+                            ['label' => __('Cross-agent activity overview'), 'value' => 'Live'],
                             ['label' => __('Workflow and queue visibility'), 'value' => '24/7'],
-                            ['label' => __('Account performance signals'), 'value' => 'Data'],
+                            ['label' => __('Project and agent signals'), 'value' => 'Data'],
                             ['label' => __('Reporting for smarter planning'), 'value' => 'Ready'],
                         ] as $item)
                             <div class="nova-soft-surface rounded-[1.35rem] border border-white/8 bg-white/[0.035] px-4 py-4">
@@ -323,10 +323,10 @@
                 {{ __('Product modules') }}
             </span>
             <h2 class="mx-auto mt-6 max-w-4xl text-4xl font-semibold tracking-[-0.05em] text-white md:text-6xl">
-                {{ __('Built around the work publishing teams do every day.') }}
+                {{ __('Built around the work every agent helps you run.') }}
             </h2>
             <p class="mx-auto mt-6 max-w-3xl text-base leading-8 text-white/54 md:text-lg">
-                {{ __('Each module covers a clear job: planning, writing, media, scheduling, account control, and reporting.') }}
+                {{ __('Each module covers a clear job—planning, creation, media, scheduling, workspaces, and visibility—for social, SEO, websites, and email.') }}
             </p>
         </div>
 
@@ -334,50 +334,50 @@
             @foreach ([
                 [
                     'icon' => 'fa-solid fa-bolt',
-                    'title' => __('AI Captions'),
-                    'body' => __('Generate captions, rewrites, hooks, and post variations faster so teams can publish more without losing brand consistency.'),
+                    'title' => __('AI Content'),
+                    'body' => __('Generate drafts, briefs, pages, and post variations with AI so every agent ships faster without losing brand consistency.'),
                     'accent' => 'text-violet-100 bg-violet-500/14',
                 ],
                 [
                     'icon' => 'fa-solid fa-calendar-days',
                     'title' => __('Smart Scheduling'),
-                    'body' => __('Queue, plan, and schedule posts across connected social accounts with better timing and cleaner publishing control.'),
+                    'body' => __('Queue, plan, and schedule social posts, site publishes, audits, and campaigns from one calendar and queue layer.'),
                     'accent' => 'text-cyan-100 bg-cyan-400/14',
                 ],
                 [
                     'icon' => 'fa-solid fa-clock-rotate-left',
-                    'title' => __('Bulk Publishing'),
-                    'body' => __('Launch high-volume posting workflows, reuse content at scale, and keep campaigns moving across multiple channels.'),
+                    'title' => __('Bulk Workflows'),
+                    'body' => __('Launch high-volume prep and launches across agents, reuse assets at scale, and keep multi-channel work moving.'),
                     'accent' => 'text-fuchsia-100 bg-fuchsia-500/14',
                 ],
                 [
                     'icon' => 'fa-solid fa-rss',
                     'title' => __('RSS Automation'),
-                    'body' => __('Turn feeds into scheduled social content automatically and keep evergreen publishing loops active with minimal work.'),
+                    'body' => __('Turn feeds into scheduled social content and keep recurring automations active while other agents share the same execution stack.'),
                     'accent' => 'text-emerald-100 bg-emerald-400/14',
                 ],
                 [
                     'icon' => 'fa-solid fa-images',
                     'title' => __('Media Library'),
-                    'body' => __('Manage images, videos, and reusable creative assets from one shared library built for faster campaign assembly.'),
+                    'body' => __('Manage images, videos, and reusable assets in one library shared by social, website, SEO, and email workflows.'),
                     'accent' => 'text-sky-100 bg-sky-400/14',
                 ],
                 [
                     'icon' => 'fa-solid fa-people-group',
                     'title' => __('Teams and Workspaces'),
-                    'body' => __('Separate clients, brands, and internal teams with workspace structure, permissions, and cleaner approval flow.'),
+                    'body' => __('Separate clients, projects, and agents with workspace structure, permissions, and approval flow across the platform.'),
                     'accent' => 'text-amber-100 bg-amber-400/14',
                 ],
                 [
                     'icon' => 'fa-solid fa-user-gear',
-                    'title' => __('Account Management'),
-                    'body' => __('Control connected accounts, proxies, groups, and operational settings from one place without losing visibility.'),
+                    'title' => __('Connections Hub'),
+                    'body' => __('Control social accounts, domains, integrations, and operational settings per agent from one place.'),
                     'accent' => 'text-rose-100 bg-rose-400/14',
                 ],
                 [
                     'icon' => 'fa-solid fa-chart-column',
-                    'title' => __('Analytics Reports'),
-                    'body' => __('Track publishing output, account activity, and workflow performance with reporting that helps teams optimize faster.'),
+                    'title' => __('Operational Insights'),
+                    'body' => __('Track output, queue health, and workflow activity across agents with visibility that helps teams plan and improve.'),
                     'accent' => 'text-teal-100 bg-teal-400/14',
                 ],
             ] as $module)
@@ -405,14 +405,14 @@
                     {{ __('How it flows') }}
                 </span>
                 <h2 class="mt-5 text-4xl font-semibold tracking-[-0.05em] text-white">{{ __('A workflow visitors can understand in under a minute.') }}</h2>
-                <p class="mt-5 text-sm leading-8 text-white/56">{{ __('Show how raw ideas move into scheduled campaigns, reusable assets, and measurable results instead of stopping at a generic feature list.') }}</p>
+                <p class="mt-5 text-sm leading-8 text-white/56">{{ __('Show how ideas become scheduled work, reusable assets, and measurable outcomes across social, SEO, websites, and email—not just a feature list.') }}</p>
 
                 <div class="mt-8 space-y-4">
                     @foreach ([
-                        ['step' => '01', 'title' => __('Collect inputs'), 'body' => __('Bring in briefs, prompts, feeds, domains, segments, and shared media for any agent.')],
+                        ['step' => '01', 'title' => __('Collect inputs'), 'body' => __('Bring in briefs, prompts, feeds, domains, segments, and shared media for every workflow.')],
                         ['step' => '02', 'title' => __('Generate and refine'), 'body' => __('Use AI to draft posts, SEO copy, pages, and campaigns—then review with your team.')],
-                        ['step' => '03', 'title' => __('Schedule and launch'), 'body' => __('Queue publishing, site updates, audits, and email sends from calendars and automation rules.')],
-                        ['step' => '04', 'title' => __('Track and iterate'), 'body' => __('Monitor performance across agents, stabilize operations, and improve without switching systems.')],
+                        ['step' => '03', 'title' => __('Schedule and launch'), 'body' => __('Queue publishing, site updates, audits, and email campaigns from calendars and automation rules.')],
+                        ['step' => '04', 'title' => __('Track and iterate'), 'body' => __('Monitor queues and results across social, SEO, sites, and email—stabilize ops and improve without switching systems.')],
                     ] as $flow)
                         <div class="nova-tilt-hover nova-soft-surface flex gap-4 rounded-[1.6rem] border border-white/6 bg-white/[0.03] px-5 py-5">
                             <span class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/[0.04] text-sm font-semibold tracking-[0.18em] text-white/72">{{ $flow['step'] }}</span>
@@ -430,7 +430,7 @@
                     <div class="flex items-center justify-between gap-4">
                         <div>
                             <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/28">{{ __('Integrations and destinations') }}</p>
-                            <h3 class="mt-4 text-2xl font-semibold tracking-tight text-white">{{ __('Built to connect with the channels your team already uses.') }}</h3>
+                            <h3 class="mt-4 text-2xl font-semibold tracking-tight text-white">{{ __('Built to connect social, search, sites, and campaigns from one workspace.') }}</h3>
                         </div>
                         <span class="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-200">
                             <i class="fa-solid fa-plug text-xl"></i>
@@ -444,8 +444,9 @@
                             ['label' => __('LinkedIn'), 'icon' => 'fa-brands fa-linkedin-in', 'tint' => 'text-cyan-100 bg-cyan-400/10 border-cyan-400/14'],
                             ['label' => __('X'), 'icon' => 'fa-brands fa-x-twitter', 'tint' => 'text-white bg-white/[0.06] border-white/10'],
                             ['label' => __('TikTok'), 'icon' => 'fa-brands fa-tiktok', 'tint' => 'text-fuchsia-100 bg-fuchsia-500/10 border-fuchsia-400/14'],
-                            ['label' => __('RSS feeds'), 'icon' => 'fa-solid fa-rss', 'tint' => 'text-amber-100 bg-amber-400/10 border-amber-400/14'],
-                            ['label' => __('And more'), 'icon' => 'fa-solid fa-plus', 'tint' => 'text-emerald-100 bg-emerald-400/10 border-emerald-400/14'],
+                            ['label' => __('Websites'), 'icon' => 'fa-solid fa-globe', 'tint' => 'text-indigo-100 bg-indigo-400/10 border-indigo-400/14'],
+                            ['label' => __('SEO'), 'icon' => 'fa-solid fa-magnifying-glass-chart', 'tint' => 'text-amber-100 bg-amber-400/10 border-amber-400/14'],
+                            ['label' => __('Email'), 'icon' => 'fa-solid fa-envelope', 'tint' => 'text-rose-100 bg-rose-400/10 border-rose-400/14'],
                         ] as $integration)
                             <div class="nova-tilt-hover nova-soft-surface flex items-center gap-3 rounded-2xl border border-white/6 bg-white/[0.03] px-4 py-4 text-sm font-medium text-white/72">
                                 <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.9rem] border {{ $integration['tint'] }}">
@@ -462,7 +463,7 @@
                     <div class="mt-5 grid gap-4 md:grid-cols-3">
                         @foreach ([
                             ['value' => '12h', 'label' => __('Average weekly hours saved')],
-                            ['value' => '3.4x', 'label' => __('Faster campaign setup')],
+                            ['value' => '3.4x', 'label' => __('Faster multi-channel setup')],
                             ['value' => '91%', 'label' => __('Teams reporting cleaner ops')],
                         ] as $proof)
                             <div class="nova-tilt-hover nova-soft-surface rounded-[1.5rem] border border-white/6 bg-white/[0.03] px-5 py-5">
@@ -474,9 +475,9 @@
 
                     <div class="nova-deep-surface mt-6 rounded-[1.6rem] border border-white/6 bg-black/20 px-6 py-6">
                         <p class="text-base leading-8 text-white/70">
-                            {{ __('“The landing page now explains the product like a real operating system for content teams, not just another generic SaaS tool.”') }}
+                            {{ __('“One workspace for social, SEO, sites, and email—finally feels like an operating system for the whole team, not another single-channel tool.”') }}
                         </p>
-                        <p class="mt-4 text-sm font-semibold text-violet-200">{{ __('Marketing team lead') }}</p>
+                        <p class="mt-4 text-sm font-semibold text-violet-200">{{ __('Agency operations lead') }}</p>
                     </div>
                 </article>
             </div>
@@ -515,103 +516,77 @@
             <div class="mt-14">
                 @foreach ($homePlanTypes as $typeKey => $typeLabel)
                     @php
-                        $plansForType = collect($homePricing[$typeKey] ?? []);
+                        $plansForType = \Pricing::orderPlansForCards($homePricing[$typeKey] ?? []);
+                        $spotlightPlanId = \Pricing::resolveSpotlightPlanId($plansForType);
                     @endphp
                     <div x-cloak x-show="type === {{ $typeKey }}" x-transition.opacity.duration.200ms style="display: none;">
-                        <div class="grid gap-6 xl:grid-cols-3">
+                        <div class="guest-pricing-row mx-auto w-full max-w-[82.04rem]">
                             @foreach ($plansForType as $plan)
-                                <article data-reveal class="nova-tilt-hover flex h-full flex-col rounded-[2.2rem] border p-8 {{ $plan['featured'] ? 'nova-accent-surface--emerald border-emerald-400/24 bg-[linear-gradient(180deg,rgba(18,38,34,0.96)_0%,rgba(12,14,26,0.92)_100%)] shadow-[0_0_0_1px_rgba(16,185,129,0.08),0_40px_90px_-52px_rgba(16,185,129,0.45)]' : 'nova-card-surface border-white/8 bg-[linear-gradient(180deg,rgba(14,17,31,0.92)_0%,rgba(10,13,25,0.82)_100%)] shadow-[0_24px_60px_-42px_rgba(0,0,0,0.7)]' }}">
-                                    <div class="flex items-start justify-between gap-4">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span class="inline-flex items-center rounded-full {{ $plan['featured'] ? 'bg-emerald-400/12 text-emerald-100' : 'bg-white/[0.05] text-white/72' }} px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]">
-                                                {{ $plan['name'] }}
-                                            </span>
-                                            @if (!($plan['free_plan'] ?? false) && (int) ($plan['trial_day'] ?? 0) > 0)
-                                                <span class="inline-flex items-center rounded-full border border-amber-300/18 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-100">
-                                                    {{ __(':days-day trial', ['days' => (int) $plan['trial_day']]) }}
+                                @php
+                                    $isSpotlight = \Pricing::isSpotlightPlan($plan, $spotlightPlanId);
+                                @endphp
+                                <article
+                                    data-reveal
+                                    @class([
+                                        'guest-pricing-card nova-tilt-hover relative flex h-full flex-col rounded-[1.75rem] border p-5 md:p-6',
+                                        'guest-pricing-card--spotlight z-10 overflow-visible lg:h-[36rem] lg:-translate-y-2 lg:scale-[1.03]' => $isSpotlight,
+                                        'overflow-hidden lg:h-[34rem] nova-card-surface border-white/8 bg-[linear-gradient(180deg,rgba(14,17,31,0.92)_0%,rgba(10,13,25,0.82)_100%)] shadow-[0_24px_60px_-42px_rgba(0,0,0,0.7)]' => ! $isSpotlight,
+                                    ])
+                                >
+                                    @if ($isSpotlight)
+                                        <div class="guest-pricing-card__frame" aria-hidden="true"></div>
+                                        <span class="guest-pricing-card__badge absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2">
+                                            <i class="fa-solid fa-star text-[9px] opacity-90"></i>
+                                            {{ __('Most popular') }}
+                                        </span>
+                                    @endif
+
+                                    <div @class(['relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden', 'pt-1' => $isSpotlight])>
+                                        <div class="flex shrink-0 items-start justify-between gap-4">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span @class([
+                                                    'inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]',
+                                                    'bg-violet-400/12 text-violet-100' => $isSpotlight,
+                                                    'bg-white/[0.05] text-white/72' => ! $isSpotlight,
+                                                ])>
+                                                    {{ \Pricing::cardDisplayName($plan['name']) }}
                                                 </span>
-                                            @endif
-                                        </div>
-                                        @if ($plan['featured'])
-                                            <span class="inline-flex items-center rounded-full border border-emerald-300/14 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-100">
-                                                {{ __('Most popular') }}
-                                            </span>
-                                        @endif
-                                    </div>
-
-                                    <p class="mt-7 text-base leading-8 text-white/56">{{ $plan['desc'] ?: __('A practical plan for daily publishing, media organization, team coordination, and automation.') }}</p>
-
-                                    <div class="mt-8">
-                                        <p class="text-6xl font-semibold tracking-[-0.08em] text-white">
-                                            {{ $plan['free_plan'] ? ($plan['currency_symbol'] ?: '$').'0' : ($plan['currency_symbol'] ?: '$').rtrim(rtrim(number_format((float) $plan['price'], 2), '0'), '.') }}
-                                            <span class="text-xl font-semibold tracking-normal text-white/42">/{{ strtolower($typeLabel) }}</span>
-                                        </p>
-                                        <p class="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/38">{{ $plan['currency'] }} · {{ $plan['currency_name'] }}</p>
-                                        <p class="mt-3 text-sm font-medium text-white/46">{{ match((int) $plan['type']) {2 => __('Billed yearly'), 3 => __('Pay once, use forever'), default => __('Billed monthly')} }}</p>
-                                    </div>
-
-                                    <div class="mt-8">
-                                        @php
-                                            $planTarget = $plan['model']->slug ?? $plan['id'];
-                                        @endphp
-                                        <a href="{{ $plan['free_plan'] ? (auth()->check() ? route('portal.dashboard') : ($signupEnabled ? route('register') : route('login'))) : route('payment.index', $planTarget) }}" class="inline-flex w-full items-center justify-center rounded-[1rem] {{ $plan['free_plan'] ? 'border border-emerald-400/24 bg-transparent text-emerald-100 hover:bg-emerald-400/8' : 'bg-emerald-500 text-white hover:bg-emerald-400' }} px-6 py-4 text-sm font-semibold transition">
-                                            {{ $plan['free_plan'] ? __('Start for Free') : __('Choose Plan') }}
-                                        </a>
-                                    </div>
-
-                                    <div class="nova-soft-surface mt-8 rounded-[1.5rem] border border-white/7 bg-white/[0.03] p-4">
-                                        <p class="text-sm font-semibold text-white">{{ __('Included in this plan') }}</p>
-                                        <p class="mt-2 text-xs leading-6 text-white/46">{{ __('Channels, limits, and automation controls included in this plan.') }}</p>
-                                    </div>
-
-                                    <div class="mt-7 flex-1 space-y-3">
-                                        @foreach (($plan['features'] ?? []) as $feature)
-                                            @continue(is_string($feature['label'] ?? null) && (stripos($feature['label'], 'approval') !== false || stripos($feature['label'], 'approvals') !== false))
-                                            <div class="nova-soft-surface flex items-center justify-between gap-4 rounded-[1.15rem] border border-white/7 bg-white/[0.025] px-4 py-3.5">
-                                                <div class="flex min-w-0 items-center gap-3">
-                                                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full {{ $feature['check'] ? 'bg-emerald-400/12 text-emerald-100' : 'bg-white/[0.05] text-white/36' }}">
-                                                        <i class="fa-solid {{ $feature['check'] ? 'fa-check' : 'fa-minus' }} text-[11px]"></i>
+                                                @if (!($plan['free_plan'] ?? false) && (int) ($plan['trial_day'] ?? 0) > 0)
+                                                    <span class="inline-flex items-center rounded-full border border-amber-300/18 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-100">
+                                                        {{ __(':days-day trial', ['days' => (int) $plan['trial_day']]) }}
                                                     </span>
-                                                    <span class="truncate text-sm font-medium text-white/78">{{ $feature['label'] }}</span>
-                                                </div>
-                                                <div class="flex items-center gap-2">
-                                                    @if(($feature['display'] ?? null) !== null && ($feature['display'] ?? '') !== '')
-                                                        <span class="inline-flex items-center rounded-full bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-white/52">
-                                                            {{ $feature['display'] }}
-                                                        </span>
-                                                    @endif
-                                                    @if (!empty($feature['subfeature']))
-                                                        <div x-data="{ open: false }" class="relative">
-                                                            <button type="button" x-on:mouseenter="open = true" x-on:mouseleave="open = false" class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.05] text-white/54 transition hover:bg-white/[0.09] hover:text-white">
-                                                                <i class="fa-solid fa-info text-[11px]"></i>
-                                                            </button>
-                                                            <div x-show="open" x-transition.opacity.duration.150ms x-on:mouseenter="open = true" x-on:mouseleave="open = false" class="nova-scrollbar nova-popover-surface absolute right-0 top-full z-[120] mt-3 max-h-[22rem] w-[20rem] overflow-y-auto overflow-x-hidden rounded-[1.25rem] border border-white/10 bg-[#0d1120] p-4 pr-3 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.9)]" style="display: none; scrollbar-gutter: stable;">
-                                                            @foreach (($feature['subfeature'] ?? []) as $tabGroup)
-                                                                    <div class="mb-4 last:mb-0">
-                                                                        <p class="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/42">{{ $tabGroup['tab_name'] }}</p>
-                                                                        <div class="space-y-2">
-                                                                            @foreach ($tabGroup['items'] as $sub)
-                                                                                <div class="nova-popover-soft flex items-center justify-between gap-3 rounded-[0.95rem] border border-white/7 bg-white/[0.03] px-3 py-2.5">
-                                                                                    <div class="flex min-w-0 items-center gap-2">
-                                                                                        <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full {{ $sub['check'] ? 'bg-emerald-400/12 text-emerald-100' : 'bg-white/[0.05] text-white/36' }}">
-                                                                                            <i class="fa-solid {{ $sub['check'] ? 'fa-check' : 'fa-minus' }} text-[10px]"></i>
-                                                                                        </span>
-                                                                                        <span class="truncate text-xs font-medium text-white/78">{{ $sub['label'] }}</span>
-                                                                                    </div>
-                                                                                    @if(($sub['display'] ?? null) !== null && ($sub['display'] ?? '') !== '')
-                                                                                        <span class="inline-flex items-center rounded-full bg-white/[0.05] px-2 py-1 text-[10px] font-semibold text-white/52">{{ $sub['display'] }}</span>
-                                                                                    @endif
-                                                                                </div>
-                                                                            @endforeach
-                                                                        </div>
-                                                                    </div>
-                                                                @endforeach
-                                                            </div>
-                                                        </div>
-                                                    @endif
-                                                </div>
+                                                @endif
                                             </div>
-                                        @endforeach
+                                        </div>
+
+                                        <div class="mt-5 shrink-0">
+                                            <p class="text-4xl font-semibold tracking-[-0.08em] text-white md:text-5xl">
+                                                {{ $plan['free_plan'] ? ($plan['currency_symbol'] ?: '$').'0' : ($plan['currency_symbol'] ?: '$').rtrim(rtrim(number_format((float) $plan['price'], 2), '0'), '.') }}
+                                                <span class="text-lg font-semibold tracking-normal text-white/42">/{{ strtolower($typeLabel) }}</span>
+                                            </p>
+                                            <p class="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/38">{{ $plan['currency'] }} · {{ $plan['currency_name'] }}</p>
+                                            <p class="mt-2 text-xs font-medium text-white/46">{{ match((int) $plan['type']) {2 => __('Billed yearly'), 3 => __('Pay once, use forever'), default => __('Billed monthly')} }}</p>
+                                        </div>
+
+                                        <p class="mt-4 line-clamp-2 min-h-[3.5rem] shrink-0 text-sm leading-7 text-white/56">{{ $plan['desc'] ?: __('A practical plan for daily publishing, media organization, team coordination, and automation.') }}</p>
+
+                                        <div class="mt-5 shrink-0">
+                                            @php
+                                                $planTarget = $plan['model']->slug ?? $plan['id'];
+                                            @endphp
+                                            <a href="{{ $plan['free_plan'] ? (auth()->check() ? route('portal.dashboard') : ($signupEnabled ? route('register') : route('login'))) : route('payment.index', $planTarget) }}" @class([
+                                                'inline-flex w-full items-center justify-center rounded-[0.9rem] px-5 py-3 text-sm font-semibold transition',
+                                                'border border-emerald-400/24 bg-transparent text-emerald-100 hover:bg-emerald-400/8' => $plan['free_plan'],
+                                                'bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-500 text-white shadow-[0_16px_36px_-20px_rgba(99,102,241,0.85)] hover:from-violet-400 hover:via-indigo-400 hover:to-cyan-400' => ! $plan['free_plan'] && $isSpotlight,
+                                                'bg-emerald-500 text-white hover:bg-emerald-400' => ! $plan['free_plan'] && ! $isSpotlight,
+                                            ])>
+                                                {{ $plan['free_plan'] ? __('Start for Free') : __('Choose Plan') }}
+                                            </a>
+                                        </div>
+
+                                        @include(theme_view('partials.pricing-included-heading', 'guest'))
+
+                                        @include(theme_view('partials.pricing-feature-list', 'guest'), ['features' => $plan['features'] ?? []])
                                     </div>
                                 </article>
                             @endforeach

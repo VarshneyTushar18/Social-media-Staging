@@ -66,7 +66,7 @@
                                 @endif
 
                                 <span class="mb-3 inline-block text-sm text-indigo-600 font-semibold uppercase tracking-px leading-snug">
-                                    {{ __($plan['name'] ?? '-') }}
+                                    {{ \Pricing::cardDisplayName($plan['name'] ?? '-') ?: '-' }}
                                 </span>
                                 @if(!($plan['free_plan'] ?? false) && (int) ($plan['trial_day'] ?? 0) > 0)
                                     <div class="mb-3">

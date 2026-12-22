@@ -145,7 +145,7 @@
                                         <div class="flex items-start justify-between gap-4">
                                             <div class="flex flex-wrap items-center gap-2">
                                                 <span class="inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]" style="background-color: {{ $plan['featured'] ? 'rgba(var(--theme-accent-rgb),0.12)' : 'rgba(var(--theme-border-color-rgb),0.10)' }}; color: {{ $plan['featured'] ? 'var(--theme-accent)' : 'var(--theme-muted-text-color)' }};">
-                                                    {{ $plan['name'] }}
+                                                    {{ \Pricing::cardDisplayName($plan['name']) }}
                                                 </span>
                                                 @if (!($plan['free_plan'] ?? false) && (int) ($plan['trial_day'] ?? 0) > 0)
                                                     <x-ui.badge variant="warning">{{ __(':days-day trial', ['days' => (int) $plan['trial_day']]) }}</x-ui.badge>
