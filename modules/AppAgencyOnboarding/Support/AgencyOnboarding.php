@@ -1075,6 +1075,15 @@ class AgencyOnboarding
             return false;
         }
 
+        if ($agentKey === 'social' && $request->routeIs(
+            'portal.agents.social.*',
+            'portal.publishing.*',
+            'portal.channels',
+            'portal.channels.*',
+        )) {
+            return true;
+        }
+
         $prefix = 'portal.agents.'.$agentKey;
 
         if ($request->routeIs($prefix, $prefix.'.*')) {
@@ -1083,6 +1092,19 @@ class AgencyOnboarding
 
         return $request->is('portal/agents/'.$agentKey)
             || $request->is('portal/agents/'.$agentKey.'/*');
+    }
+
+    public function showsAgentToolChildren(string $agentKey, ?User $user = null): bool
+    {
+        if ($this->currentAgentContext($user) === $agentKey) {
+            return true;
+        }
+
+        if ($this->resolveActiveAgentFromRequest() === $agentKey) {
+            return true;
+        }
+
+        return $this->requestMatchesAgent($agentKey);
     }
 
     public function currentAgentContext(?User $user = null): string

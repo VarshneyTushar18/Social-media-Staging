@@ -5,6 +5,7 @@ use App\Exceptions\DemoModeRestrictedException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use App\Http\Middleware\EnsureDatabaseReachable;
 use App\Http\Middleware\EnsureAdminAccess;
 use App\Http\Middleware\EnsureAgencyOwnerIsNotSuspended;
 use App\Http\Middleware\EnsureAgencyOnboarding;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(prepend: [
             PrepareInstallation::class,
+            EnsureDatabaseReachable::class,
         ], append: [
             SetLocale::class,
             SetThemeContext::class,

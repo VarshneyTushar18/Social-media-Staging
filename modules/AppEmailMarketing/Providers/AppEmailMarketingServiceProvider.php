@@ -31,6 +31,7 @@ class AppEmailMarketingServiceProvider extends ServiceProvider
             'icon' => 'fa-solid fa-envelope',
             'order' => 30,
             'visible' => fn (): bool => $this->projectHasEmailAgent(),
+            'children_resolver' => fn (): array => $this->emailChildren(),
         ]);
 
         register_user_sidebar_item('workspace', [
@@ -65,6 +66,27 @@ class AppEmailMarketingServiceProvider extends ServiceProvider
         }
 
         return in_array('email', app(AgencyOnboarding::class)->enabledAgentsForProject($user), true);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function emailChildren(): array
+    {
+        $onboarding = app(AgencyOnboarding::class);
+
+        return array_map(function (array $item) use ($onboarding): array {
+            $item['visible'] = fn (): bool => $onboarding->showsAgentToolChildren('email');
+
+            return $item;
+        }, [
+            [
+                'label' => __('Overview'),
+                'route_name' => 'portal.agents.email.overview',
+                'active_when' => ['portal.agents.email.overview'],
+                'order' => 10,
+            ],
+        ]);
     }
 
 }

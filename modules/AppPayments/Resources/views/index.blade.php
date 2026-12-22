@@ -25,7 +25,7 @@
 
             <div class="space-y-3">
                 <h1 class="text-[3rem] font-semibold leading-none tracking-[-0.055em]" style="color: var(--theme-header-text-color);">
-                    {{ $plan->name }}
+                    {{ \Pricing::cardDisplayName($plan->name) }}
                 </h1>
 
                 @if ($plan->desc)

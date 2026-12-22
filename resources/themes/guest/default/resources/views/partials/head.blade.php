@@ -565,6 +565,8 @@
         box-shadow: var(--nova-card-shadow) !important;
     }
 
+    @include(theme_view('partials.pricing-cards-styles', 'guest'))
+
     .nova-popover-surface {
         border-color: var(--nova-popover-border) !important;
         background: var(--nova-popover-bg) !important;

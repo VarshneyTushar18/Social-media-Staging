@@ -2,6 +2,7 @@
 
 namespace Modules\AdminPlans\Support;
 
+use Illuminate\Support\Collection;
 use Modules\AdminPlans\Models\AdminPlan;
 
 class PricingService
@@ -111,6 +112,64 @@ class PricingService
         }
 
         return $result;
+    }
+
+    public function cardDisplayName(?string $name): string
+    {
+        $name = trim((string) $name);
+
+        if ($name === '') {
+            return '';
+        }
+
+        $trimmed = preg_replace('/\s+(Monthly|Yearly|Lifetime)$/iu', '', $name);
+
+        return is_string($trimmed) && $trimmed !== '' ? $trimmed : $name;
+    }
+
+    public function resolveSpotlightPlanId(iterable $plans): ?int
+    {
+        $collection = collect($plans);
+
+        if ($collection->isEmpty()) {
+            return null;
+        }
+
+        $paidFeatured = $collection->first(
+            fn (array $plan): bool => ($plan['featured'] ?? false) && ! ($plan['free_plan'] ?? false)
+        );
+
+        if ($paidFeatured !== null) {
+            $id = (int) ($paidFeatured['id'] ?? 0);
+
+            return $id > 0 ? $id : null;
+        }
+
+        $featured = $collection->firstWhere('featured', true);
+
+        if ($featured === null) {
+            return null;
+        }
+
+        $id = (int) ($featured['id'] ?? 0);
+
+        return $id > 0 ? $id : null;
+    }
+
+    public function orderPlansForCards(iterable $plans): Collection
+    {
+        return collect($plans)
+            ->sortBy(fn (array $plan): array => [
+                (int) ($plan['position'] ?? 0),
+                (float) ($plan['price'] ?? 0),
+                (int) ($plan['id'] ?? 0),
+            ])
+            ->values();
+    }
+
+    public function isSpotlightPlan(array $plan, ?int $spotlightPlanId): bool
+    {
+        return $spotlightPlanId !== null && (int) ($plan['id'] ?? 0) === $spotlightPlanId;
     }
 
     public function getListForPlan(AdminPlan|array $plan): array
