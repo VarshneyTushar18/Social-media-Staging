@@ -4,6 +4,7 @@ namespace Modules\AppChannelTiktokProfiles\Services\Tiktok;
 
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\AppChannels\Models\SocialAccount;
 use Modules\AppFiles\Models\AppFile;
@@ -245,30 +246,134 @@ class TiktokApiService
         );
     }
 
-    public function uploadVideoFile(string $uploadUrl, AppFile $file): void
+    public function resolveStorageVideoSize(AppFile $file): int
     {
         if (! filled($file->disk) || ! filled($file->path) || ! Storage::disk($file->disk)->exists($file->path)) {
             throw TiktokApiException::publishFailed(__('The selected TikTok video file could not be found.'));
         }
 
-        $body = Storage::disk($file->disk)->get($file->path);
-        $size = strlen($body);
+        return max(1, (int) Storage::disk($file->disk)->size($file->path));
+    }
 
-        if ($size <= 0) {
-            throw TiktokApiException::publishFailed(__('The selected TikTok video file is empty.'));
+    /**
+     * @return array<string, mixed>
+     */
+    public function uploadVideoFile(string $uploadUrl, AppFile $file, TiktokVideoUploadPlan $plan): array
+    {
+        $storageSize = $this->resolveStorageVideoSize($file);
+
+        if ($storageSize !== $plan->videoSize) {
+            throw TiktokApiException::publishFailed(__('TikTok video upload size does not match the file on storage.'));
         }
 
-        $response = Http::timeout(120)
-            ->withHeaders([
-                'Content-Type' => (string) ($file->mime_type ?: 'video/mp4'),
-                'Content-Range' => 'bytes 0-'.($size - 1).'/'.$size,
-            ])
-            ->send('PUT', $uploadUrl, [
-                'body' => $body,
-            ]);
+        $contentType = $this->resolveVideoContentType($file);
+        $chunks = $plan->chunks();
+        $diagnostics = [
+            'file_id' => (int) $file->id,
+            'mime_type' => $contentType,
+            'recorded_size_bytes' => (int) $file->size_bytes,
+            'storage_size_bytes' => $storageSize,
+            'size_bytes_mismatch' => (int) ((int) $file->size_bytes > 0 && (int) $file->size_bytes !== $storageSize),
+            'init' => $plan->sourceInfo(),
+            'chunks' => [],
+        ];
 
-        if (! $response->successful()) {
-            throw TiktokApiException::publishFailed(__('TikTok rejected the video upload.'));
+        foreach ($chunks as $index => $chunk) {
+            $body = $this->readVideoSlice($file, $chunk['offset'], $chunk['length']);
+            $chunkLength = strlen($body);
+
+            if ($chunkLength !== $chunk['length']) {
+                throw TiktokApiException::publishFailed(__('TikTok video upload failed because the file read was truncated.'));
+            }
+
+            $contentRange = sprintf(
+                'bytes %d-%d/%d',
+                $chunk['first_byte'],
+                $chunk['last_byte'],
+                $plan->videoSize
+            );
+
+            $response = Http::timeout(120)
+                ->withHeaders([
+                    'Content-Type' => $contentType,
+                    'Content-Length' => (string) $chunkLength,
+                    'Content-Range' => $contentRange,
+                ])
+                ->send('PUT', $uploadUrl, [
+                    'body' => $body,
+                ]);
+
+            $isLastChunk = $index === count($chunks) - 1;
+            $expectedStatus = $isLastChunk ? 201 : 206;
+
+            $chunkDiagnostic = [
+                'index' => $index,
+                'content_type' => $contentType,
+                'content_length' => $chunkLength,
+                'content_range' => $contentRange,
+                'http_status' => $response->status(),
+                'expected_http_status' => $expectedStatus,
+                'response_content_range' => $response->header('Content-Range'),
+            ];
+
+            $diagnostics['chunks'][] = $chunkDiagnostic;
+
+            if ($response->status() !== $expectedStatus) {
+                Log::warning('tiktok.video.upload.chunk_failed', $chunkDiagnostic);
+
+                throw TiktokApiException::publishFailed(__('TikTok rejected the video upload (HTTP :status).', [
+                    'status' => $response->status(),
+                ]));
+            }
+        }
+
+        Log::info('tiktok.video.upload.completed', [
+            'file_id' => $diagnostics['file_id'],
+            'storage_size_bytes' => $storageSize,
+            'recorded_size_bytes' => $diagnostics['recorded_size_bytes'],
+            'size_bytes_mismatch' => $diagnostics['size_bytes_mismatch'],
+            'mime_type' => $contentType,
+            'init' => $diagnostics['init'],
+            'chunk_count' => count($chunks),
+            'final_http_status' => $diagnostics['chunks'][count($chunks) - 1]['http_status'] ?? null,
+        ]);
+
+        return $diagnostics;
+    }
+
+    protected function resolveVideoContentType(AppFile $file): string
+    {
+        $mimeType = strtolower(trim((string) ($file->mime_type ?: '')));
+
+        return match ($mimeType) {
+            'video/mp4', 'video/quicktime', 'video/webm' => $mimeType,
+            default => str_ends_with(strtolower((string) $file->extension), 'mov') ? 'video/quicktime' : 'video/mp4',
+        };
+    }
+
+    protected function readVideoSlice(AppFile $file, int $offset, int $length): string
+    {
+        $disk = Storage::disk((string) $file->disk);
+        $stream = $disk->readStream((string) $file->path);
+
+        if (! is_resource($stream)) {
+            throw TiktokApiException::publishFailed(__('The selected TikTok video file could not be read.'));
+        }
+
+        try {
+            if ($offset > 0 && fseek($stream, $offset) !== 0) {
+                throw TiktokApiException::publishFailed(__('The selected TikTok video file could not be read.'));
+            }
+
+            $buffer = fread($stream, $length);
+
+            if (! is_string($buffer)) {
+                throw TiktokApiException::publishFailed(__('The selected TikTok video file could not be read.'));
+            }
+
+            return $buffer;
+        } finally {
+            fclose($stream);
         }
     }
 
