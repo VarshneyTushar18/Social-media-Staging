@@ -5,9 +5,12 @@ namespace Modules\AppChannelTiktokProfiles\Services\Publishing;
 use App\Support\Storage\StorageDriverManager;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\AppChannelTiktokProfiles\Services\Tiktok\TiktokApiException;
 use Modules\AppChannelTiktokProfiles\Services\Tiktok\TiktokApiService;
+use Modules\AppChannelTiktokProfiles\Services\Tiktok\TiktokVideoMediaProbe;
+use Modules\AppChannelTiktokProfiles\Services\Tiktok\TiktokVideoUploadPlan;
 use Modules\AppChannels\Models\SocialAccount;
 use Modules\AppFiles\Models\AppFile;
 use Modules\AppPublishing\Contracts\PostPublisher;
@@ -21,6 +24,7 @@ class TiktokPostPublisher implements PostPublisher
         protected TiktokApiService $tiktok,
         protected PublishingMediaUrlResolver $mediaUrls,
         protected StorageDriverManager $storageDriverManager,
+        protected TiktokVideoMediaProbe $videoProbe,
     ) {}
 
     public function publish(PublishingPost $post, SocialAccount $account): array
@@ -74,7 +78,20 @@ class TiktokPostPublisher implements PostPublisher
         $this->assertCommercialDisclosure($options);
         $this->assertVideoDurationAllowed($file, $creator);
 
-        $size = $this->resolveFileSize($file);
+        $mediaDiagnostics = $this->videoProbe->probe($file);
+        $storageSize = $this->tiktok->resolveStorageVideoSize($file);
+        $uploadPlan = TiktokVideoUploadPlan::forVideoSize($storageSize);
+
+        Log::info('tiktok.video.publish.prepare', [
+            'file_id' => (int) $file->id,
+            'storage_size_bytes' => $storageSize,
+            'recorded_size_bytes' => (int) $file->size_bytes,
+            'size_bytes_mismatch' => (int) ((int) $file->size_bytes > 0 && (int) $file->size_bytes !== $storageSize),
+            'mime_type' => (string) ($file->mime_type ?: ''),
+            'upload_plan' => $uploadPlan->sourceInfo(),
+            'media_probe' => $mediaDiagnostics,
+        ]);
+
         $init = $this->tiktok->initializeDirectVideoPost($accessToken, [
             'title' => $caption,
             'privacy_level' => (string) ($options['tt_privacy'] ?? 'SELF_ONLY'),
@@ -85,9 +102,7 @@ class TiktokPostPublisher implements PostPublisher
             'brand_organic_toggle' => ! empty($options['tt_your_brand']),
         ], [
             'source' => 'FILE_UPLOAD',
-            'video_size' => $size,
-            'chunk_size' => $size,
-            'total_chunk_count' => 1,
+            ...$uploadPlan->sourceInfo(),
         ]);
 
         $uploadUrl = trim((string) ($init['upload_url'] ?? ''));
@@ -97,10 +112,20 @@ class TiktokPostPublisher implements PostPublisher
             return $this->fail(__('TikTok did not return the upload information for this video.'));
         }
 
-        $this->tiktok->uploadVideoFile($uploadUrl, $file);
+        $uploadDiagnostics = $this->tiktok->uploadVideoFile($uploadUrl, $file, $uploadPlan);
 
         $status = $this->waitForPublishCompletion($accessToken, $publishId);
         $publicPostId = $this->resolvePublicPostId($status);
+
+        Log::info('tiktok.video.publish.completed', [
+            'file_id' => (int) $file->id,
+            'publish_id' => $publishId,
+            'remote_post_id' => $publicPostId !== '' ? $publicPostId : $publishId,
+            'status' => $status['status'] ?? null,
+            'fail_reason' => $status['fail_reason'] ?? null,
+            'upload' => $uploadDiagnostics,
+            'media_probe' => $mediaDiagnostics,
+        ]);
 
         return [
             'state' => 'published',
@@ -112,6 +137,9 @@ class TiktokPostPublisher implements PostPublisher
                 'status' => $status,
                 'creator' => $creator,
                 'type' => 'video',
+                'media_probe' => $mediaDiagnostics,
+                'upload' => $uploadDiagnostics,
+                'tiktok_audio_processing_note' => $this->audioProcessingNote($mediaDiagnostics, $status),
             ],
         ];
     }
@@ -285,21 +313,6 @@ class TiktokPostPublisher implements PostPublisher
         if (empty($options['tt_consent'])) {
             throw TiktokApiException::publishFailed(__('You must confirm TikTok music and disclosure consent before posting.'));
         }
-    }
-
-    protected function resolveFileSize(AppFile $file): int
-    {
-        $size = (int) $file->size_bytes;
-
-        if ($size > 0) {
-            return $size;
-        }
-
-        if (filled($file->disk) && filled($file->path) && Storage::disk($file->disk)->exists($file->path)) {
-            return max(1, (int) Storage::disk($file->disk)->size($file->path));
-        }
-
-        return 1;
     }
 
     protected function assertVideoDurationAllowed(AppFile $file, array $creator): void
@@ -510,6 +523,25 @@ class TiktokPostPublisher implements PostPublisher
         $username = trim(ltrim((string) $account->username, '@'));
 
         return $username !== '' ? $username : 'video';
+    }
+
+    /**
+     * @param  array<string, mixed>  $mediaDiagnostics
+     * @param  array<string, mixed>  $status
+     */
+    protected function audioProcessingNote(array $mediaDiagnostics, array $status): ?string
+    {
+        if (empty($mediaDiagnostics['has_audio_stream'])) {
+            return 'source_file_has_no_audio_stream';
+        }
+
+        $failReason = strtolower(trim((string) ($status['fail_reason'] ?? '')));
+
+        if ($failReason !== '' && str_contains($failReason, 'music')) {
+            return 'tiktok_reported_music_related_failure';
+        }
+
+        return null;
     }
 
     protected function normalizePublishError(string $message): string
