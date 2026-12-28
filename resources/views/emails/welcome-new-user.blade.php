@@ -1,7 +1,7 @@
 @php
     use App\Support\WelcomeEmailAssets;
 
-    $appName = (string) ($appName ?? config('app.name', 'DigiERP'));
+    $appName = (string) ($appName ?? \App\Notifications\WelcomeNewUserNotification::brandName());
     $displayName = trim((string) ($displayName ?? ''));
     $firstName = $displayName !== '' ? strtok($displayName, ' ') : __('there');
     $dashboardUrl = (string) ($dashboardUrl ?? url('/'));
@@ -82,15 +82,13 @@
                     <tr>
                         <td style="padding:0; line-height:0; font-size:0; background-color:#0b0f1f;">
                             @if ($heroImageSrc)
-                                <a href="{{ e($dashboardUrl) }}" target="_blank" style="text-decoration:none; display:block;">
-                                    <img
-                                        class="email-hero-img"
-                                        src="{{ $heroImageSrc }}"
-                                        width="640"
-                                        alt="{{ __('One platform. Multiple AI agents. Automate everything.') }}"
-                                        style="display:block; width:100%; max-width:640px; height:auto; border:0;"
-                                    >
-                                </a>
+                                <img
+                                    class="email-hero-img"
+                                    src="{{ $heroImageSrc }}"
+                                    width="640"
+                                    alt="{{ __('One platform. Multiple AI agents. Automate everything.') }}"
+                                    style="display:block; width:100%; max-width:640px; height:auto; border:0;"
+                                >
                             @endif
                         </td>
                     </tr>

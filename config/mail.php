@@ -129,4 +129,16 @@ return [
 
     'welcome_asset_base_url' => env('MAIL_WELCOME_ASSET_BASE_URL'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Welcome email brand name
+    |--------------------------------------------------------------------------
+    |
+    | Product name in welcome mail subject/body (e.g. DigiERP). When empty,
+    | uses Admin website title, SITE_TITLE, then APP_NAME.
+    |
+    */
+
+    'welcome_brand_name' => env('MAIL_WELCOME_BRAND_NAME', 'DigiERP'),
+
 ];
