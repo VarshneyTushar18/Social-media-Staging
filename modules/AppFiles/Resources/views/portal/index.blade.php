@@ -1997,7 +1997,7 @@
                                                     <source src="{{ route('portal.files.preview', $item) }}" type="{{ $item->mime_type ?: 'video/mp4' }}">
                                                 </video>
                                                 <span class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                                                    <span class="inline-flex h-14 w-14 items-center justify-center rounded-full shadow-sm" style="background: rgba(255,255,255,0.82); color: var(--theme-header-text-color);">
+                                                    <span class="inline-flex h-14 w-14 items-center justify-center rounded-full shadow-sm" style="background: rgba(255,255,255,0.88); color: rgb(15 23 42); box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.35);">
                                                         <i class="fa-solid fa-play ml-1 text-sm"></i>
                                                     </span>
                                                 </span>
@@ -2190,7 +2190,7 @@
                                                         <source src="{{ route('portal.files.preview', $item) }}" type="{{ $item->mime_type ?: 'video/mp4' }}">
                                                     </video>
                                                     <span class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                                                        <span class="inline-flex h-7 w-7 items-center justify-center rounded-full shadow-sm" style="background: rgba(255,255,255,0.82); color: var(--theme-header-text-color);">
+                                                        <span class="inline-flex h-7 w-7 items-center justify-center rounded-full shadow-sm" style="background: rgba(255,255,255,0.88); color: rgb(15 23 42); box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.35);">
                                                             <i class="fa-solid fa-play ml-0.5 text-[9px]"></i>
                                                         </span>
                                                     </span>
@@ -2461,7 +2461,7 @@
                 }
 
                 if (item?.category === 'video') {
-                    return `<div class="relative h-full w-full"><video preload="metadata" muted playsinline class="h-full w-full object-cover"><source src="${escapeHtml(item.previewUrl || item.url || '')}" type="${escapeHtml(item.mimeType || 'video/mp4')}"></video><span class="pointer-events-none absolute inset-0 flex items-center justify-center"><span class="inline-flex ${compact ? 'h-7 w-7' : 'h-14 w-14'} items-center justify-center rounded-full shadow-sm" style="background: rgba(255,255,255,0.82); color: var(--theme-header-text-color);"><i class="fa-solid fa-play ${compact ? 'ml-0.5 text-[9px]' : 'ml-1 text-sm'}"></i></span></span></div>`;
+                    return `<div class="relative h-full w-full"><video preload="metadata" muted playsinline class="h-full w-full object-cover"><source src="${escapeHtml(item.previewUrl || item.url || '')}" type="${escapeHtml(item.mimeType || 'video/mp4')}"></video><span class="pointer-events-none absolute inset-0 flex items-center justify-center"><span class="inline-flex ${compact ? 'h-7 w-7' : 'h-14 w-14'} items-center justify-center rounded-full shadow-sm" style="background: rgba(255,255,255,0.88); color: rgb(15 23 42); box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.35);"><i class="fa-solid fa-play ${compact ? 'ml-0.5 text-[9px]' : 'ml-1 text-sm'}"></i></span></span></div>`;
                 }
 
                 return `<div class="flex h-full items-center justify-center"><span class="inline-flex ${compact ? 'h-10 w-10 rounded-[0.9rem]' : 'h-20 w-20 rounded-[1.35rem]'} items-center justify-center" style="background: rgba(var(--theme-accent-rgb),0.10); color: var(--theme-accent);"><i class="fa-solid ${iconClassForCategory(item?.category)} ${compact ? 'text-lg' : 'text-4xl'}"></i></span></div>`;

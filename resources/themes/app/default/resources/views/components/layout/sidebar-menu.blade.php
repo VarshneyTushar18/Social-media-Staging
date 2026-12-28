@@ -48,7 +48,11 @@
                     ->values();
             @endphp
 
-            <section class="{{ $loop->first ? '' : 'border-t pt-4' }}" style="{{ $loop->first ? '' : 'border-color: rgba(var(--theme-border-color-rgb), 0.4);' }}">
+            <section
+                class="{{ $loop->first ? '' : 'border-t pt-4' }}"
+                style="{{ $loop->first ? '' : 'border-color: rgba(var(--theme-border-color-rgb), 0.4);' }}"
+                @if (($section['key'] ?? '') === 'content-tools') data-portal-tour="sidebar-agents-mobile" @endif
+            >
                 @if (! empty($section['label']))
                     <p class="px-2 text-[11px] font-semibold uppercase tracking-[0.24em]" style="color: var(--theme-muted-text-color);">
                         {{ __($section['label']) }}

@@ -86,7 +86,7 @@
 
             <x-theme.section-card
                 :title="__('Test delivery')"
-                :description="__('Send a one-off test using the current form state. You can verify a new SMTP profile before saving it permanently.')"
+                :description="__('Send the new-user welcome email to any inbox using the current form state. You can verify a new SMTP profile before saving it permanently.')"
                 body-class="space-y-5 p-6"
             >
                 @if ($testStatus && $testMessage)

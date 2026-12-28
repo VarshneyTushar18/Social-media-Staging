@@ -105,7 +105,10 @@ class AppTeamsServiceProvider extends ServiceProvider
                         continue;
                     }
 
-                    if (TeamPermissionRegistry::moduleHasPermissions($moduleKey)) {
+                    if (
+                        TeamPermissionRegistry::moduleHasPermissions($moduleKey)
+                        || TeamPermissionRegistry::hasPermission($moduleKey.'.view')
+                    ) {
                         continue;
                     }
 

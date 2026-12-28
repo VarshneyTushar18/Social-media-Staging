@@ -497,6 +497,16 @@
                     return;
                 }
 
+                if (!window.__appGooglePicker?.pick) {
+                    this.notify(
+                        'error',
+                        @js(__('Google Drive is not ready yet. Refresh the page and try again, or upload from your device.')),
+                        @js(__('Google Drive'))
+                    );
+
+                    return;
+                }
+
                 this.importingUrl = true;
                 this.beginShellLoadingSuppression();
 
@@ -1166,7 +1176,7 @@
                                         x-on:click="open = !open"
                                         title="{{ __('Cloud import') }}"
                                     >
-                                        <i class="fa-solid fa-grid-2"></i>
+                                        <i class="fa-solid fa-ellipsis"></i>
                                     </button>
 
                                     <div
@@ -1229,7 +1239,7 @@
                             <x-ui.dropdown-menu align="right" width="auto" class="min-w-[14rem]">
                                 <x-slot:trigger>
                                     <x-ui.button type="button" variant="outline" size="sm">
-                                        <i class="fa-solid fa-grid-2"></i>
+                                        <i class="fa-solid fa-ellipsis"></i>
                                         {{ __('Import') }}
                                     </x-ui.button>
                                 </x-slot:trigger>

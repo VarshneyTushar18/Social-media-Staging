@@ -237,7 +237,7 @@
                     <div class="grid gap-3 sm:grid-cols-2">
                         <template x-for="item in visibleItems()" :key="item.groupKey + '-' + item.key">
                             <label
-                                class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition"
+                                class="relative flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition"
                                 x-bind:style="isSelected(item.key)
                                     ? 'border-color: rgba(var(--theme-accent-rgb), 0.42); background-color: rgba(var(--theme-accent-rgb), 0.07);'
                                     : 'border-color: rgba(var(--theme-border-color-rgb), 0.55); background-color: color-mix(in srgb, var(--theme-surface-base) 92%, transparent);'"

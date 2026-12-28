@@ -44,7 +44,16 @@
                         ])
 
                         @if (! $isOwner)
-                            <x-ui.button type="button" size="sm" variant="danger" wire:click="removeMember({{ $member->id }})" wire:confirm="{{ __('Remove this member from the team?') }}">{{ __('Remove') }}</x-ui.button>
+                            <button
+                                type="button"
+                                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border transition hover:brightness-110"
+                                style="border-color: rgba(248,113,113,0.45); background: rgba(239,68,68,0.14); color: rgb(248,113,113);"
+                                title="{{ __('Remove member') }}"
+                                wire:click="removeMember({{ $member->id }})"
+                                wire:confirm="{{ __('Remove this member from the team?') }}"
+                            >
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
                         @endif
                     </div>
                 @endif

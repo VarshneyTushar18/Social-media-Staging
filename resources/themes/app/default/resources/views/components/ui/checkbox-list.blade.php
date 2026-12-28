@@ -26,7 +26,7 @@
         </div>
 
         @if (($selectAllLabel ?? true) && count($optionKeys) > 1)
-            <label class="group inline-flex cursor-pointer items-start gap-3 whitespace-nowrap">
+            <label class="group relative inline-flex cursor-pointer items-start gap-3 whitespace-nowrap">
                 <input
                     type="checkbox"
                     class="peer sr-only"

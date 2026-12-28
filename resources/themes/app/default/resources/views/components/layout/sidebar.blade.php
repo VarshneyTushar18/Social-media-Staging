@@ -44,18 +44,16 @@
             >
                 <div x-cloak x-show="sidebarContentVisible" class="flex w-full items-center">
                     <img
-                        x-show="appearanceResolved !== 'dark'"
                         src="{{ $sidebarBrandDarkUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
-                        class="block shrink-0"
+                        class="block shrink-0 dark:hidden"
                         style="height: 3rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
                     <img
-                        x-show="appearanceResolved === 'dark'"
                         src="{{ $sidebarBrandLightUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
-                        class="block shrink-0"
+                        class="hidden shrink-0 dark:block"
                         style="height: 3rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
@@ -63,18 +61,16 @@
 
                 <div x-cloak x-show="!sidebarContentVisible" class="flex items-center justify-center">
                     <img
-                        x-show="appearanceResolved !== 'dark'"
                         src="{{ $sidebarLogoDarkUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
-                        class="block shrink-0"
+                        class="block shrink-0 dark:hidden"
                         style="height: 2.45rem; width: 2.45rem; object-fit: contain; object-position: center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >
                     <img
-                        x-show="appearanceResolved === 'dark'"
                         src="{{ $sidebarLogoLightUrl }}"
                         alt="{{ config('app.name', 'Stackposts') }}"
-                        class="block shrink-0"
+                        class="hidden shrink-0 dark:block"
                         style="height: 2.45rem; width: 2.45rem; object-fit: contain; object-position: center;"
                         onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                     >

@@ -497,33 +497,20 @@
                 <h2 data-reveal class="nova-stagger-1 mx-auto mt-5 max-w-4xl text-4xl font-semibold tracking-[-0.05em] text-white md:text-6xl">{{ __('Pick the plan that matches your publishing volume and team size.') }}</h2>
                 <p data-reveal class="nova-stagger-2 mx-auto mt-5 max-w-3xl text-base leading-8 text-white/56 md:text-lg">{{ __('Clean pricing, scalable automation, and enough operational headroom to run support, sales, and campaign workflows from one place.') }}</p>
 
-                <div data-reveal class="nova-stagger-3 mt-10 flex justify-center">
-                    <div class="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-                        @foreach ($homePlanTypes as $typeKey => $typeLabel)
-                            <button
-                                type="button"
-                                x-on:click="type = {{ $typeKey }}"
-                                :class="type === {{ $typeKey }} ? 'bg-emerald-500 text-white shadow-[0_12px_24px_-18px_rgba(16,185,129,0.6)]' : 'text-white/58 hover:bg-white/[0.05] hover:text-white'"
-                                class="rounded-full px-5 py-2.5 text-sm font-semibold transition"
-                            >
-                                {{ $typeLabel }}
-                            </button>
-                        @endforeach
-                    </div>
-                </div>
+                @include(theme_view('partials.pricing-billing-type-toggle', 'guest'), [
+                    'planTypes' => $homePlanTypes,
+                    'toggleWrapperClass' => 'nova-stagger-3 mt-10 flex justify-center',
+                    'toggleOuterAttributes' => 'data-reveal',
+                ])
             </div>
 
             <div class="mt-14">
-                @foreach ($homePlanTypes as $typeKey => $typeLabel)
-                    <div x-cloak x-show="type === {{ $typeKey }}" x-transition.opacity.duration.200ms style="display: none;">
-                        @include(theme_view('partials.pricing-plans-row', 'guest'), [
-                            'plans' => $homePricing[$typeKey] ?? [],
-                            'typeLabel' => $typeLabel,
-                            'reveal' => true,
-                            'actionContext' => ['signupEnabled' => $signupEnabled ?? true],
-                        ])
-                    </div>
-                @endforeach
+                @include(theme_view('partials.pricing-plans-by-type', 'guest'), [
+                    'pricing' => $homePricing,
+                    'planTypes' => $homePlanTypes,
+                    'reveal' => true,
+                    'actionContext' => ['signupEnabled' => $signupEnabled ?? true],
+                ])
             </div>
         </section>
     @endif

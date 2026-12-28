@@ -31,15 +31,16 @@
                     <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
                         <x-ui.badge :variant="$isOwner ? 'primary' : 'neutral'">{{ $roleLabel }}</x-ui.badge>
                         @if (($directoryCanManageMembers ?? false) && ! $isOwner)
-                            <x-ui.button
+                            <button
                                 type="button"
-                                size="sm"
-                                variant="outline"
+                                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border transition hover:brightness-110"
+                                style="border-color: rgba(248,113,113,0.45); background: rgba(239,68,68,0.14); color: rgb(248,113,113);"
+                                title="{{ __('Remove member') }}"
                                 wire:click="removeDirectoryMember({{ $member->id }})"
                                 wire:confirm="{{ __('Remove this member from the team?') }}"
                             >
-                                {{ __('Remove') }}
-                            </x-ui.button>
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
                         @endif
                     </div>
                 </div>

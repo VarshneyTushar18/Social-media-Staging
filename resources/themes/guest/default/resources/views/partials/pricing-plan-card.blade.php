@@ -11,7 +11,7 @@
     @class([
         'guest-pricing-card nova-tilt-hover relative flex h-full flex-col rounded-[1.75rem] border p-5 md:p-6',
         'guest-pricing-card--spotlight z-10 overflow-visible lg:h-[36rem] lg:-translate-y-2 lg:scale-[1.03]' => $isSpotlight,
-        'overflow-hidden lg:h-[34rem] nova-card-surface border-white/8 bg-[linear-gradient(180deg,rgba(14,17,31,0.92)_0%,rgba(10,13,25,0.82)_100%)] shadow-[0_24px_60px_-42px_rgba(0,0,0,0.7)]' => ! $isSpotlight,
+        'overflow-visible lg:h-[34rem] nova-card-surface border-white/8 bg-[linear-gradient(180deg,rgba(14,17,31,0.92)_0%,rgba(10,13,25,0.82)_100%)] shadow-[0_24px_60px_-42px_rgba(0,0,0,0.7)]' => ! $isSpotlight,
     ])
 >
     @if ($isSpotlight)
@@ -22,7 +22,7 @@
         </span>
     @endif
 
-    <div @class(['relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden', 'pt-1' => $isSpotlight])>
+    <div @class(['relative z-10 flex min-h-0 flex-1 flex-col overflow-visible', 'pt-1' => $isSpotlight])>
         <div class="flex shrink-0 items-start justify-between gap-4">
             <div class="flex flex-wrap items-center gap-2">
                 <span @class([
@@ -61,6 +61,9 @@
 
         @include(theme_view('partials.pricing-included-heading', 'guest'))
 
-        @include(theme_view('partials.pricing-feature-list', 'guest'), ['features' => $plan['features'] ?? []])
+        @include(theme_view('partials.pricing-feature-list', 'guest'), [
+            'features' => $plan['features'] ?? [],
+            'planPopoverScope' => (string) ($plan['id'] ?? 'plan'),
+        ])
     </div>
 </article>

@@ -3,7 +3,9 @@
 namespace Modules\AdminMailServer\Livewire;
 
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Mail;
+use App\Notifications\WelcomeNewUserNotification;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -89,22 +91,19 @@ class MailServerSettings extends Component
         MailServerConfigurator::apply($this->currentState());
 
         try {
-            Mail::raw(
-                __('This is a test email sent from the :app mail server configuration on :date.', [
-                    'app' => config('app.name', 'Stackposts'),
-                    'date' => now()->format('Y-m-d H:i:s'),
-                ]),
-                function ($message) use ($validated): void {
-                    $message
-                        ->to($validated['test_email'])
-                        ->subject(__('Test email from :app', ['app' => config('app.name', 'Stackposts')]));
-                }
-            );
+            $recipient = (string) $validated['test_email'];
+            $displayName = trim((string) (Auth::user()?->name ?? ''));
+            if ($displayName === '') {
+                $displayName = str($recipient)->before('@')->replace(['.', '_', '-'], ' ')->title()->toString();
+            }
+
+            Notification::route('mail', $recipient)
+                ->notify(new WelcomeNewUserNotification($displayName));
 
             $this->testStatus = 'success';
             $this->testMessage = $this->mail_protocol === 'log'
-                ? __('Test message queued into the log mailer. Check your mail log channel for the rendered email.')
-                : __('Test email sent using the current configuration.');
+                ? __('Welcome email preview written to the log mailer. Check your mail log channel for the rendered message.')
+                : __('Welcome email sent to :email using the current configuration.', ['email' => $recipient]);
         } catch (Throwable $exception) {
             $this->testStatus = 'danger';
             $this->testMessage = str($exception->getMessage())->squish()->limit(280)->toString();

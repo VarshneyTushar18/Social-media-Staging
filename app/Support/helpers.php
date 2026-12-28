@@ -395,7 +395,7 @@ if (! function_exists('auth_activation_email_enabled')) {
 if (! function_exists('auth_welcome_email_enabled')) {
     function auth_welcome_email_enabled(): bool
     {
-        return app(OptionStore::class)->get('auth_welcome_email_new_user_status', '0') === '1';
+        return app(OptionStore::class)->get('auth_welcome_email_new_user_status', '1') === '1';
     }
 }
 

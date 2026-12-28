@@ -408,6 +408,8 @@
 @if (filled(theme_setting('custom_js', 'app')))
     <script>{!! theme_setting('custom_js', 'app') !!}</script>
 @endif
+@include(theme_view('partials.overlay-background-scroll', 'app'))
+
 @livewireStyles
 
 {!! theme_vite('app', theme_vite_entry_points('app')) !!}

@@ -76,13 +76,6 @@ class AppPublishingServiceProvider extends ServiceProvider
                         'admin' => ['post.publish'],
                     ],
                 ],
-                'bulk_posts.view' => [
-                    'label' => __('Access bulk posts'),
-                    'defaults' => [
-                        'admin' => ['bulk_posts.view'],
-                        'editor' => ['bulk_posts.view'],
-                    ],
-                ],
                 'rss_schedules.view' => [
                     'label' => __('Access RSS schedules'),
                     'defaults' => [

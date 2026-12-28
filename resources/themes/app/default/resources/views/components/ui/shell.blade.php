@@ -1092,6 +1092,12 @@
             @include('appagencyonboarding::partials.portal-workspace-tour')
         @endif
         @include(theme_view('partials.embed-code-body', 'app'))
+        @if ($shellArea === 'user')
+            @include('appfiles::partials.google-picker-script')
+            @include('appfiles::partials.dropbox-chooser-script')
+            @include('appfiles::partials.onedrive-picker-script')
+            @include('appfiles::partials.adobe-express-script')
+        @endif
         @livewireScripts
     </body>
 </html>
