@@ -32,11 +32,14 @@
         active: true,
         stepIndex: 0,
         steps: @js($tourSteps),
+        agentsStepIndex: 2,
         padding: 12,
         box: null,
         card: null,
+        cardArrow: null,
         completing: false,
         moving: false,
+        agentsSidebarPrepared: false,
         get step() {
             return this.steps[this.stepIndex] ?? null;
         },
@@ -46,18 +49,112 @@
         get hasSpotlight() {
             return Boolean(this.step?.target) && this.box !== null;
         },
+        get isMobileViewport() {
+            return window.matchMedia('(max-width: 1023px)').matches;
+        },
         init() {
             document.body.style.overflow = 'hidden';
             this.$nextTick(() => this.focusStep(false));
-            window.addEventListener('resize', () => this.focusStep(false));
+            this._onResize = () => this.focusStep(false);
+            window.addEventListener('resize', this._onResize);
+        },
+        destroy() {
+            window.removeEventListener('resize', this._onResize);
+            this.cleanupAgentsStep();
+        },
+        resetStepLayout() {
+            this.box = null;
+            this.card = null;
+            this.cardArrow = null;
+        },
+        async prepareAgentsStep() {
+            const shell = window.__appShellCurrent;
+            if (! shell) {
+                return;
+            }
+
+            if (this.isMobileViewport) {
+                shell.sidebarOpen = true;
+                await new Promise((resolve) => setTimeout(resolve, 320));
+            } else if (shell.sidebarCollapsed) {
+                shell.sidebarHovered = true;
+                await new Promise((resolve) => setTimeout(resolve, 120));
+            }
+
+            this.agentsSidebarPrepared = true;
+        },
+        cleanupAgentsStep() {
+            const shell = window.__appShellCurrent;
+            if (! shell || ! this.agentsSidebarPrepared) {
+                this.agentsSidebarPrepared = false;
+                return;
+            }
+
+            if (this.isMobileViewport) {
+                shell.sidebarOpen = false;
+            }
+
+            shell.sidebarHovered = false;
+            this.agentsSidebarPrepared = false;
+        },
+        resolveStepElement(selector) {
+            if (this.stepIndex !== this.agentsStepIndex) {
+                return document.querySelector(selector);
+            }
+
+            if (this.isMobileViewport) {
+                return document.querySelector('[data-portal-tour=sidebar-agents-mobile]')
+                    || document.querySelector(selector);
+            }
+
+            return document.querySelector(selector);
+        },
+        agentsCardPlacement(box) {
+            const gap = 16;
+            const width = Math.min(420, Math.max(260, window.innerWidth - 24));
+            const estimatedHeight = 280;
+
+            if (this.isMobileViewport) {
+                const top = Math.max(12, window.innerHeight - estimatedHeight - 24);
+                const left = Math.max(12, (window.innerWidth - width) / 2);
+
+                return { mode: 'mobile-bottom', top, left, width };
+            }
+
+            let left = box.left + box.width + gap;
+            let top = box.top + (box.height / 2) - (estimatedHeight / 2);
+
+            if (left + width > window.innerWidth - 12) {
+                left = Math.max(12, window.innerWidth - width - 12);
+                top = Math.min(box.top + box.height + gap, window.innerHeight - estimatedHeight - 12);
+            }
+
+            top = Math.max(12, Math.min(top, window.innerHeight - estimatedHeight - 12));
+            left = Math.max(12, Math.min(left, window.innerWidth - width - 12));
+
+            return { mode: 'right', top, left, width };
+        },
+        updateAgentsArrow(box, card) {
+            if (this.stepIndex !== this.agentsStepIndex || ! box || ! card || card.mode === 'mobile-bottom') {
+                this.cardArrow = null;
+                return;
+            }
+
+            const arrowTop = box.top + (box.height / 2) - 8;
+            const arrowLeft = card.left - 10;
+
+            this.cardArrow = {
+                top: Math.max(12, Math.min(arrowTop, window.innerHeight - 24)),
+                left: Math.max(12, arrowLeft),
+            };
         },
         async focusStep(animate = true) {
             if (this.moving) {
                 return;
             }
             this.moving = true;
-            this.box = null;
-            this.card = null;
+            this.cleanupAgentsStep();
+            this.resetStepLayout();
 
             const selector = this.step?.target;
             if (! selector) {
@@ -66,9 +163,16 @@
                 return;
             }
 
-            const element = document.querySelector(selector);
+            if (this.stepIndex === this.agentsStepIndex) {
+                await this.prepareAgentsStep();
+            }
+
+            const element = this.resolveStepElement(selector);
             if (! element) {
-                this.card = { mode: 'center' };
+                this.cleanupAgentsStep();
+                this.card = this.stepIndex === this.agentsStepIndex
+                    ? this.agentsCardPlacement({ top: 0, left: 0, width: 0, height: 0 })
+                    : { mode: 'center' };
                 this.moving = false;
                 return;
             }
@@ -93,7 +197,14 @@
                 width: Math.min(rect.width + pad * 2, window.innerWidth - 16),
                 height: Math.min(rect.height + pad * 2, window.innerHeight - 16),
             };
-            this.card = this.cardPlacement(this.box, this.step?.placement || 'bottom');
+
+            if (this.stepIndex === this.agentsStepIndex) {
+                this.card = this.agentsCardPlacement(this.box);
+                this.updateAgentsArrow(this.box, this.card);
+            } else {
+                this.card = this.cardPlacement(this.box, this.step?.placement || 'bottom');
+            }
+
             this.moving = false;
         },
         cardPlacement(box, preferred) {
@@ -173,19 +284,26 @@
             if (! this.box) {
                 return 'display: none;';
             }
-            return `${this.spotlightStyle()} position: absolute; border-radius: 16px; pointer-events: none; box-shadow: 0 0 0 3px #ffffff, 0 0 0 8px rgba(255, 255, 255, 0.18), 0 20px 50px -12px rgba(0, 0, 0, 0.5);`;
+            return `${this.spotlightStyle()} position: absolute; border-radius: 16px; pointer-events: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent, #2563eb) 28%, white), 0 0 0 7px rgba(var(--theme-accent-rgb), 0.22), 0 20px 50px -12px rgba(0, 0, 0, 0.45);`;
         },
         cardStyle() {
             if (! this.card || this.card.mode === 'center') {
-                return 'position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); width: min(28rem, calc(100vw - 1.5rem));';
+                return 'position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(28rem, calc(100vw - 1.5rem));';
             }
-            return `position: fixed; top: ${this.card.top}px; left: ${this.card.left}px; width: ${this.card.width}px; transition: top 0.28s ease, left 0.28s ease;`;
+            return `position: fixed; top: ${this.card.top}px; left: ${this.card.left}px; width: ${this.card.width}px; transform: none; bottom: auto; transition: top 0.28s ease, left 0.28s ease;`;
+        },
+        cardArrowStyle() {
+            if (! this.cardArrow) {
+                return 'display: none;';
+            }
+            return `position: fixed; top: ${this.cardArrow.top}px; left: ${this.cardArrow.left}px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-right: 10px solid var(--theme-accent, #2563eb); z-index: 262; pointer-events: none; transition: top 0.28s ease, left 0.28s ease;`;
         },
         async finish() {
             if (this.completing) {
                 return;
             }
             this.completing = true;
+            this.cleanupAgentsStep();
             try {
                 await fetch(@js(route('portal.dashboard.tour.complete')), {
                     method: 'POST',
@@ -200,6 +318,7 @@
             }
             this.active = false;
             document.body.style.overflow = '';
+            this.destroy();
         },
         async next() {
             if (this.moving) {
@@ -220,6 +339,7 @@
             await this.focusStep(true);
         },
     }"
+    x-init="init()"
     x-cloak
     x-show="active"
     class="fixed inset-0 z-[260]"
@@ -238,6 +358,8 @@
     ></div>
 
     <div x-show="hasSpotlight" x-bind:style="ringStyle()"></div>
+
+    <div x-show="cardArrow && !moving" x-bind:style="cardArrowStyle()" aria-hidden="true"></div>
 
     <div
         class="pointer-events-auto z-[262]"

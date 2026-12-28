@@ -211,10 +211,16 @@
                             </span>
                         </x-ui.table-cell>
                         <x-ui.table-cell class="text-right">
-                            @if ($member['is_owner'])
+                            @if ($member['is_owner'] ?? false)
                                 <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg border" style="{{ $actionLockStyle }}" title="{{ __('Workspace owner') }}">
                                     <i class="fa-solid fa-lock text-xs"></i>
                                 </span>
+                            @elseif ($member['can_remove'] ?? false)
+                                <x-appagencyonboarding::agency-member-remove-button
+                                    :member-id="(int) $member['id']"
+                                    :member-name="$member['name'] ?? ''"
+                                    :member-teams="$member['teams_label'] ?? ''"
+                                />
                             @endif
                         </x-ui.table-cell>
                     </x-ui.table-row>

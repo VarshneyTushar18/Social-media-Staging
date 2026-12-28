@@ -20,35 +20,23 @@
             </p>
 
             @if ($planTypes->isNotEmpty())
-                <div data-reveal class="nova-stagger-3 mt-10 flex justify-center">
-                    <div class="nova-soft-surface inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-                        @foreach ($planTypes as $typeKey => $typeLabel)
-                            <button
-                                type="button"
-                                x-on:click="type = {{ $typeKey }}"
-                                :class="type === {{ $typeKey }} ? 'bg-emerald-500 text-white shadow-[0_12px_24px_-18px_rgba(16,185,129,0.6)]' : 'text-white/58 hover:bg-white/[0.05] hover:text-white'"
-                                class="rounded-full px-5 py-2.5 text-sm font-semibold transition"
-                            >
-                                {{ $typeLabel }}
-                            </button>
-                        @endforeach
-                    </div>
-                </div>
+                @include(theme_view('partials.pricing-billing-type-toggle', 'guest'), [
+                    'planTypes' => $planTypes,
+                    'toggleWrapperClass' => 'nova-stagger-3 mt-10 flex justify-center',
+                    'toggleOuterAttributes' => 'data-reveal',
+                    'toggleSurfaceClass' => 'nova-soft-surface inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]',
+                ])
             @endif
         </div>
 
         <div class="mt-14">
-            @foreach ($planTypes as $typeKey => $typeLabel)
-                <div x-cloak x-show="type === {{ $typeKey }}" x-transition.opacity.duration.200ms style="display: none;">
-                    @include(theme_view('partials.pricing-plans-row', 'guest'), [
-                        'plans' => $pricing[$typeKey] ?? [],
-                        'typeLabel' => $typeLabel,
-                        'reveal' => true,
-                        'actionContext' => ['signupEnabled' => $signupEnabled ?? true],
-                        'planDescriptionFallback' => __('A practical StackPosts plan for scheduling, automation, workspace control, and content operations.'),
-                    ])
-                </div>
-            @endforeach
+            @include(theme_view('partials.pricing-plans-by-type', 'guest'), [
+                'pricing' => $pricing,
+                'planTypes' => $planTypes,
+                'reveal' => true,
+                'actionContext' => ['signupEnabled' => $signupEnabled ?? true],
+                'planDescriptionFallback' => __('A practical StackPosts plan for scheduling, automation, workspace control, and content operations.'),
+            ])
         </div>
     </section>
 

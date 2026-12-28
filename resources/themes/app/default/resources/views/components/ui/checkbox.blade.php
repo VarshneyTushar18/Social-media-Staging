@@ -13,7 +13,7 @@
         : 'checkbox-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(10)));
 @endphp
 
-<label for="{{ $checkboxId }}" {{ $attributes->only('class')->class($minimal ? 'group inline-flex cursor-pointer items-center gap-2' : 'group inline-flex cursor-pointer items-start gap-3') }}>
+<label for="{{ $checkboxId }}" {{ $attributes->only('class')->class($minimal ? 'group relative inline-flex cursor-pointer items-center gap-2' : 'group relative inline-flex cursor-pointer items-start gap-3') }}>
     <input
         id="{{ $checkboxId }}"
         type="checkbox"

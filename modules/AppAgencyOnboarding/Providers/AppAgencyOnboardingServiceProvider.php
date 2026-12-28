@@ -8,6 +8,7 @@ use Modules\AppAgencyOnboarding\Http\Middleware\RedirectPreviewAgentRoutes;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
 use Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard;
 use Modules\AppAgencyOnboarding\Support\AgentCatalog;
+use Modules\AppCredits\Support\CreditQuotaMeter;
 use Modules\AppCredits\Support\PortalCreditAccess;
 
 class AppAgencyOnboardingServiceProvider extends ServiceProvider
@@ -66,6 +67,7 @@ class AppAgencyOnboardingServiceProvider extends ServiceProvider
                     'planName' => $user?->plan?->name ?? __('No plan assigned'),
                     'workspaceCounts' => $user ? AgencyWorkspaceDashboard::workspaceCounts($user) : ['teams' => 0, 'members' => 0, 'projects' => 0],
                     'workspacePlanLimits' => $user ? AgencyWorkspaceDashboard::workspacePlanLimits($user) : ['teams' => 0, 'members_per_team' => 0, 'projects' => -1],
+                    'creditMeter' => CreditQuotaMeter::fromSummary($credits),
                     'credits' => [
                         'used' => $used,
                         'remaining' => $remaining,

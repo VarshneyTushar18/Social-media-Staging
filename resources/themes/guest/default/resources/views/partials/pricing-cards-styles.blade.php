@@ -103,12 +103,13 @@
 
     html[data-theme-resolved='light'] .guest-pricing-card__frame::after,
     html[data-theme-resolved='light'] .guest-pricing-scope .guest-pricing-card__frame::after {
-        background: linear-gradient(
-            180deg,
-            rgba(255, 255, 255, 0.99) 0%,
-            rgba(248, 244, 255, 0.98) 52%,
-            rgba(236, 252, 255, 0.96) 100%
-        );
+        background: linear-gradient(180deg, rgba(15, 18, 34, 0.98) 0%, rgba(9, 11, 22, 0.96) 100%);
+    }
+
+    html[data-theme-resolved='light'] .guest-pricing-card.nova-card-surface,
+    html[data-theme-resolved='light'] .guest-pricing-scope .guest-pricing-card.nova-card-surface {
+        background: linear-gradient(180deg, rgba(14, 17, 31, 0.96) 0%, rgba(10, 13, 25, 0.94) 100%) !important;
+        border-color: rgba(255, 255, 255, 0.12) !important;
     }
 
     html[data-theme-resolved='light'] .guest-pricing-card--spotlight,
@@ -143,4 +144,21 @@
     .guest-pricing-scope .nova-popover-soft {
         border-color: var(--nova-popover-soft-border) !important;
         background: var(--nova-popover-soft-bg) !important;
+    }
+
+    /* Teleported to <body>; must not depend on .guest-pricing-scope ancestor */
+    .guest-pricing-feature-popover {
+        border-color: rgba(255, 255, 255, 0.12) !important;
+        background-color: #0a0c18 !important;
+        background-image: linear-gradient(180deg, #0d1120 0%, #0a0c18 100%) !important;
+        box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.92) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+
+    html[data-theme-resolved='light'] .guest-pricing-feature-popover {
+        border-color: rgba(148, 163, 184, 0.24) !important;
+        background-color: #0d1120 !important;
+        background-image: linear-gradient(180deg, #111527 0%, #0a0c18 100%) !important;
+        box-shadow: 0 28px 70px -42px rgba(15, 23, 42, 0.45) !important;
     }

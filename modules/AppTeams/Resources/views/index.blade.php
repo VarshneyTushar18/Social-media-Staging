@@ -75,7 +75,6 @@
                         :initially-open="$errors->hasAny(['invite_member_name', 'invite_member_username', 'email', 'invite_password', 'invite_password_confirmation', 'message', 'invite_permissions', 'inviteManagedAccounts'])"
                         :title="__('Invite member')"
                         :description="__('Create a member account, set their access, and send login details by email. They join this team only — no personal workspace is created.')"
-                        body-class="overflow-visible max-h-none px-6 py-6"
                     >
                         <x-slot:trigger>
                             <x-ui.button type="button">

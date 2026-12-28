@@ -5,6 +5,7 @@
     'dismissible' => true,
     'closeOnBackdrop' => true,
     'initiallyOpen' => false,
+    'lockBackground' => true,
     'bodyClass' => '',
     'footerClass' => '',
     'openEvent' => null,
@@ -25,12 +26,20 @@
 
 <div
     x-data="{ open: @js((bool) $initiallyOpen) }"
+    x-init="
+        @if ($lockBackground)
+            $watch('open', (isOpen) => window.uiOverlayBackgroundScroll?.sync(Boolean(isOpen)));
+            if (open) { window.uiOverlayBackgroundScroll?.sync(true); }
+        @endif
+        @if ($closeEvent)
+            if (window.Livewire?.on) { Livewire.on(@js($closeEvent), () => { open = false }); }
+        @endif
+    "
     @if ($openEvent)
         x-on:{{ $openEvent }}.window="open = true"
     @endif
     @if ($closeEvent)
         x-on:{{ $closeEvent }}.window="open = false"
-        x-init="Livewire.on(@js($closeEvent), () => { open = false })"
     @endif
     {{ $attributes }}
 >
@@ -44,13 +53,25 @@
         <div
             x-cloak
             x-show="open"
-            class="fixed inset-0 z-[120] flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-4 md:p-6"
+            data-ui-modal-layer
+            class="fixed inset-0 flex items-center justify-center overflow-hidden p-4 sm:p-6"
+            style="position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9999; width: 100%; height: 100%; min-height: 100vh; min-height: 100dvh;"
             x-on:keydown.escape.window="open = false"
+            role="dialog"
+            aria-modal="true"
         >
-            <div class="absolute inset-0 bg-white/55 backdrop-blur-[6px] dark:bg-slate-950/55" x-on:click="@if($closeOnBackdrop) open = false @endif"></div>
+            <div
+                class="absolute inset-0 bg-white/55 dark:bg-slate-950/70"
+                style="top: 0; right: 0; bottom: 0; left: 0; min-height: 100vh; min-height: 100dvh;"
+                x-on:click="@if($closeOnBackdrop) open = false @endif"
+            ></div>
 
-            <div x-show="open" x-transition.opacity.scale.90 class="relative flex w-full max-h-[calc(100dvh-1rem)] {{ $widths[$width] ?? $widths['md'] }} flex-col sm:max-h-[calc(100dvh-2rem)]">
-                <div class="flex max-h-[inherit] min-h-0 flex-col overflow-hidden rounded-t-[1.2rem] border shadow-[0_32px_80px_-34px_rgba(15,23,42,0.32)] sm:rounded-[1.2rem]" style="border-color: color-mix(in srgb, var(--theme-border-color) 58%, transparent); background-color: var(--theme-surface-overlay);">
+            <div
+                x-show="open"
+                x-transition.opacity
+                class="relative z-[1] flex max-h-[calc(100dvh-2rem)] w-full min-h-0 {{ $widths[$width] ?? $widths['md'] }} flex-col"
+            >
+                <div class="flex max-h-full min-h-0 flex-col overflow-hidden rounded-[1.2rem] border shadow-[0_32px_80px_-34px_rgba(15,23,42,0.32)]" style="border-color: color-mix(in srgb, var(--theme-border-color) 58%, transparent); background-color: var(--theme-surface-overlay);">
                     @if ($title || $description)
                         <div class="flex shrink-0 items-start justify-between gap-4 border-b px-5 py-4 sm:px-6 sm:py-5" style="border-color: color-mix(in srgb, var(--theme-border-color) 52%, transparent);">
                             <div class="min-w-0">
@@ -71,7 +92,11 @@
                     @endif
 
                     @if ($hasBodyContent)
-                        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 {{ $bodyClass }}" @if($title || $description || $hasFooter) style="border-color: color-mix(in srgb, var(--theme-border-color) 52%, transparent);" @endif>
+                        <div
+                            data-ui-modal-scroll
+                            class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 {{ $bodyClass }}"
+                            style="overscroll-behavior: contain; -webkit-overflow-scrolling: touch;@if($title || $description || $hasFooter) border-color: color-mix(in srgb, var(--theme-border-color) 52%, transparent);@endif"
+                        >
                             {{ $slot }}
                         </div>
                     @endif

@@ -230,6 +230,17 @@ class AgencyWorkspaceDashboard
         return $id !== null ? (int) $id : null;
     }
 
+    /**
+     * @return array<int, int>
+     */
+    public static function completedProjectIdsForOwner(int $ownerUserId): array
+    {
+        return self::completedProjectIds($ownerUserId);
+    }
+
+    /**
+     * @return array<int, int>
+     */
     protected static function completedProjectIds(int $ownerUserId): array
     {
         if (! Schema::hasTable('agency_projects')) {
@@ -311,6 +322,7 @@ class AgencyWorkspaceDashboard
                         : __(str($primaryRole)->headline()->toString()),
                     'status_label' => __('Active'),
                     'is_owner' => $isOwner,
+                    'can_remove' => ! $isOwner,
                     'search_blob' => strtolower(implode(' ', array_filter([
                         $row['name'],
                         $row['username'],

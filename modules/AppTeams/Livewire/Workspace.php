@@ -1141,16 +1141,24 @@ class Workspace extends Component
         $this->syncMemberAccessState($team);
         session(['portal_team_id' => $team->id]);
 
-        $conversationExists = TeamConversation::query()
-            ->where('team_id', $team->id)
-            ->when($this->conversation !== '', fn ($query) => $query->whereKey((int) $this->conversation))
-            ->exists();
+        if (! TeamWorkspaceAccess::teamHasModule($team, 'chat')) {
+            $this->conversation = '';
 
-        if (! $conversationExists) {
-            $this->conversation = (string) (TeamConversation::query()
+            if ($this->teams_tab === 'chat') {
+                $this->teams_tab = 'overview';
+            }
+        } else {
+            $conversationExists = TeamConversation::query()
                 ->where('team_id', $team->id)
-                ->latest('last_message_at')
-                ->value('id') ?? '');
+                ->when($this->conversation !== '', fn ($query) => $query->whereKey((int) $this->conversation))
+                ->exists();
+
+            if (! $conversationExists) {
+                $this->conversation = (string) (TeamConversation::query()
+                    ->where('team_id', $team->id)
+                    ->latest('last_message_at')
+                    ->value('id') ?? '');
+            }
         }
     }
 

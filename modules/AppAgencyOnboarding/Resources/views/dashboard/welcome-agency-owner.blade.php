@@ -1,11 +1,17 @@
 @php
     use Illuminate\Support\Facades\Route;
     use Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard;
+    use Modules\AppCredits\Support\CreditQuotaMeter;
 
+    $creditMeter = $creditMeter ?? CreditQuotaMeter::fromSummary([
+        'limit' => $credits['limit'] ?? null,
+        'used' => $credits['used'] ?? 0,
+        'remaining' => $credits['remaining'] ?? null,
+        'unlimited' => $credits['unlimited'] ?? false,
+    ]);
     $creditRemainingLabel = $credits['unlimited']
         ? __('Unlimited')
         : number_format((int) ($credits['remaining'] ?? 0));
-    $usagePercent = (int) ($credits['usage_percent'] ?? 0);
     $inTrial = (bool) $user?->isInPlanTrial();
     $trialDaysLeft = $inTrial && $user?->plan_expires_at
         ? max(0, (int) today()->diffInDays($user->plan_expires_at->copy()->startOfDay()))
@@ -27,9 +33,6 @@
 
     $badgeClass = 'shrink-0 rounded-full border px-3 py-1 text-xs font-semibold leading-tight';
     $badgeStyle = 'border-color: rgba(var(--theme-warning-color-rgb),0.38); background: rgba(var(--theme-warning-color-rgb),0.14); color: var(--theme-warning-color);';
-    $barWidth = $credits['unlimited']
-        ? max(5, min(10, $usagePercent > 0 ? $usagePercent : 7))
-        : max(4, $usagePercent);
 @endphp
 
 <div class="workspace-owner-welcome min-w-0 max-w-full" data-portal-tour="dashboard-welcome">
@@ -192,9 +195,16 @@
         <div class="workspace-credits-body">
             <p class="mt-5 text-[1.75rem] font-semibold leading-none tracking-[-0.04em] sm:text-[2rem]" style="color: var(--theme-header-text-color);">{{ $creditRemainingLabel }}</p>
 
-            <div class="mt-4 h-1.5 overflow-hidden rounded-full" style="background: rgba(var(--theme-border-color-rgb),0.34);">
-                <div class="h-full rounded-full" style="width: {{ $barWidth }}%; background: linear-gradient(90deg, rgba(var(--theme-accent-rgb),0.95), rgba(var(--theme-accent-rgb),0.45));"></div>
-            </div>
+            @if ($credits['unlimited'])
+                <div class="mt-4 h-1.5 overflow-hidden rounded-full" style="background: rgba(var(--theme-border-color-rgb),0.34);">
+                    <div class="h-full rounded-full" style="width: 100%; background-color: {{ CreditQuotaMeter::COLOR_GREEN }};"></div>
+                </div>
+            @else
+                @include('appcredits::partials.credit-quota-meter', [
+                    'meter' => $creditMeter,
+                    'class' => 'mt-4',
+                ])
+            @endif
 
             <p class="mt-3 text-sm leading-6" style="color: var(--theme-muted-text-color);">
                 @if ($credits['unlimited'])

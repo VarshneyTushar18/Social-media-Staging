@@ -117,7 +117,7 @@
                             })
                             <label
                                 for="{{ $channelId }}"
-                                class="group flex min-h-16 cursor-pointer items-center gap-3 rounded-[0.85rem] border px-3.5 py-3 transition hover:-translate-y-[1px] hover:shadow-[0_14px_34px_-28px_rgba(15,23,42,0.35)] [&:has(input:checked)]:border-[color:rgba(var(--theme-accent-rgb),0.55)] [&:has(input:checked)]:bg-[color:rgba(var(--theme-accent-rgb),0.07)]"
+                                class="group relative flex min-h-16 cursor-pointer items-center gap-3 rounded-[0.85rem] border px-3.5 py-3 transition hover:-translate-y-[1px] hover:shadow-[0_14px_34px_-28px_rgba(15,23,42,0.35)] [&:has(input:checked)]:border-[color:rgba(var(--theme-accent-rgb),0.55)] [&:has(input:checked)]:bg-[color:rgba(var(--theme-accent-rgb),0.07)]"
                                 style="border-color: rgba(var(--theme-border-color-rgb), 0.58); background: var(--theme-surface-base);"
                             >
                                 <input

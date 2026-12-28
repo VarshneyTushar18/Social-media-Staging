@@ -241,7 +241,7 @@
                                     >
                                     </span>
 
-                                    <label class="group inline-flex cursor-pointer items-center gap-2">
+                                    <label class="group relative inline-flex cursor-pointer items-center gap-2">
                                         <input
                                             type="checkbox"
                                             class="peer sr-only"

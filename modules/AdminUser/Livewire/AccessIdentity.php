@@ -97,7 +97,7 @@ class AccessIdentity extends Component
             'auth_landing_page_status' => '1',
             'auth_signup_page_status' => '1',
             'auth_activation_email_new_user_status' => '1',
-            'auth_welcome_email_new_user_status' => '0',
+            'auth_welcome_email_new_user_status' => '1',
             'auth_user_change_email_status' => '0',
             'auth_user_change_username_status' => '0',
             'auth_two_factor_authentication_status' => '1',

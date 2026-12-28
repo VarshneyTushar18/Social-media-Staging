@@ -115,4 +115,18 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Welcome email image base URL
+    |--------------------------------------------------------------------------
+    |
+    | Welcome mail loads hero/agent images from a public HTTPS URL so clients
+    | like Gmail do not list them as attachments. When APP_URL is localhost,
+    | set this to your staging or production site URL (where /public/img/...
+    | is reachable).
+    |
+    */
+
+    'welcome_asset_base_url' => env('MAIL_WELCOME_ASSET_BASE_URL'),
+
 ];

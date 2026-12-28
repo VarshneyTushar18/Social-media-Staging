@@ -25,29 +25,25 @@ class TeamMemberProvisionedNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $loginUrl = route('login');
-        $teamsUrl = route('portal.teams', ['team' => $this->team->id]);
+        $link = route('portal.teams', ['team' => $this->team->id]);
+        $teamDisplayName = self::displayTeamNameForEmail((string) $this->team->name);
 
-        $message = (new MailMessage)
-            ->subject(__('You have been added to :team', ['team' => $this->team->name]))
-            ->greeting(__('Hello :name,', ['name' => $notifiable->name ?: $notifiable->username]))
-            ->line(__(':inviter added you to the team workspace :team.', [
+        return (new MailMessage)
+            ->subject(__('Welcome to Digierp!'))
+            ->view('appteams::emails.team-member-provisioned', [
                 'inviter' => $this->inviterName,
-                'team' => $this->team->name,
-            ]));
+                'team' => $teamDisplayName,
+                'email' => $notifiable->email,
+                'password' => $this->plainPassword,
+                'ownerMessage' => $this->ownerMessage,
+                'link' => $link,
+            ]);
+    }
 
-        if (trim($this->ownerMessage) !== '') {
-            $message->line($this->ownerMessage);
-        }
+    public static function displayTeamNameForEmail(string $name): string
+    {
+        $decoded = html_entity_decode($name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-        $message
-            ->line(__('Use these credentials to sign in:'))
-            ->line(__('Email: :email', ['email' => $notifiable->email]))
-            ->line(__('Password: :password', ['password' => $this->plainPassword]))
-            ->action(__('Sign in'), $loginUrl)
-            ->line(__('After signing in, open your team workspace:'))
-            ->action(__('Open :team', ['team' => $this->team->name]), $teamsUrl);
-
-        return $message;
+        return preg_replace("/['\x{2019}]s/u", '', $decoded) ?? $decoded;
     }
 }

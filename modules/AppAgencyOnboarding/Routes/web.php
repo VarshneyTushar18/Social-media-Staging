@@ -10,6 +10,7 @@ use Modules\AppAgencyOnboarding\Http\Controllers\PrefillOnboardingSetupRequireme
 use Modules\AppAgencyOnboarding\Http\Controllers\StoreOnboardingSetupController;
 use Modules\AppAgencyOnboarding\Http\Controllers\DeleteAgencyProjectController;
 use Modules\AppAgencyOnboarding\Http\Controllers\SwitchAgencyProjectController;
+use Modules\AppAgencyOnboarding\Http\Controllers\RemoveAgencyWorkspaceMemberController;
 use Modules\AppAgencyOnboarding\Http\Controllers\UpdateAgencyProjectController;
 use Modules\AppAgencyOnboarding\Livewire\OnboardingPlan;
 use Modules\AppAgencyOnboarding\Livewire\OnboardingProject;
@@ -20,6 +21,9 @@ Route::middleware(['web', 'auth'])->group(function (): void {
 
     Route::post('portal/dashboard/tour/complete', CompletePortalWorkspaceTourController::class)
         ->name('portal.dashboard.tour.complete');
+
+    Route::delete('portal/dashboard/members/remove', RemoveAgencyWorkspaceMemberController::class)
+        ->name('portal.dashboard.members.remove');
 
     Route::get('portal/onboarding', OnboardingHomeController::class)->name('portal.onboarding');
 

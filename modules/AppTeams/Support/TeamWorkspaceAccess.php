@@ -446,14 +446,20 @@ class TeamWorkspaceAccess
      * @param  array<int, mixed>  $modules
      * @return array<int, string>
      */
+    /**
+     * @return array<int, string>
+     */
+    public static function retiredModuleKeys(): array
+    {
+        return ['chat'];
+    }
+
     public static function normalizeModuleList(array $modules): array
     {
-        static $retired = ['chat'];
-
         return collect($modules)
             ->filter()
             ->map(fn ($module) => (string) $module)
-            ->reject(fn (string $module) => in_array($module, $retired, true))
+            ->reject(fn (string $module) => in_array($module, self::retiredModuleKeys(), true))
             ->unique()
             ->values()
             ->all();
@@ -461,6 +467,10 @@ class TeamWorkspaceAccess
 
     public static function teamHasModule(?Team $team, string $module): bool
     {
+        if (in_array($module, self::retiredModuleKeys(), true)) {
+            return false;
+        }
+
         if (! $team) {
             return true;
         }

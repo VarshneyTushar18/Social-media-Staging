@@ -38,48 +38,14 @@
             {{ __('No active plans are configured yet. Ask an admin to enable plans in the admin area, then refresh this page.') }}
         </x-ui.card>
     @else
-        <style>
-            @include(theme_view('partials.pricing-cards-styles', 'guest'))
-        </style>
-
-        <div
-            class="guest-pricing-scope overflow-hidden rounded-[1.75rem] border px-4 py-6 sm:px-6 lg:px-8"
-            style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background:
-                radial-gradient(circle at 0% 0%, rgba(var(--theme-accent-rgb), 0.14), transparent 38%),
-                radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.08), transparent 34%),
-                linear-gradient(180deg, rgba(8, 11, 22, 0.98) 0%, rgba(6, 8, 18, 0.96) 100%);
-            "
-        >
-            <div x-data="{ type: {{ $defaultType }} }">
-                @if ($planTypes->count() > 1)
-                    <div class="mb-2 flex justify-center pb-4">
-                        <div class="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-                            @foreach ($planTypes as $typeKey => $typeLabel)
-                                <button
-                                    type="button"
-                                    x-on:click="type = {{ $typeKey }}"
-                                    x-bind:class="type === {{ $typeKey }} ? 'bg-emerald-500 text-white shadow-[0_12px_24px_-18px_rgba(16,185,129,0.6)]' : 'text-white/58 hover:bg-white/[0.05] hover:text-white'"
-                                    class="rounded-full px-5 py-2.5 text-sm font-semibold transition"
-                                >
-                                    {{ $typeLabel }}
-                                </button>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-
-                @foreach ($planTypes as $typeKey => $typeLabel)
-                    <div x-cloak x-show="type === {{ $typeKey }}" x-transition.opacity.duration.200ms style="display: none;">
-                        @include(theme_view('partials.pricing-plans-row', 'guest'), [
-                            'plans' => $pricing[$typeKey] ?? [],
-                            'typeLabel' => $typeLabel,
-                            'actionsView' => 'appagencyonboarding::partials.pricing-plan-card-actions-onboarding',
-                            'actionContext' => ['user' => $user],
-                        ])
-                    </div>
-                @endforeach
-            </div>
-        </div>
+        @include(theme_view('partials.pricing-catalog-scope', 'guest'), [
+            'pricing' => $pricing,
+            'planTypes' => $planTypes,
+            'defaultType' => $defaultType,
+            'actionsView' => 'appagencyonboarding::partials.pricing-plan-card-actions-onboarding',
+            'actionContext' => ['user' => $user],
+            'planDescriptionFallback' => __('A practical plan for daily publishing, media organization, team coordination, and automation.'),
+        ])
     @endif
 
     @if ($planChosen ?? false)
