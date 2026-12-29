@@ -134,6 +134,57 @@ if (! function_exists('channel_provider_cards')) {
     }
 }
 
+if (! function_exists('channel_picker_subtitle')) {
+    function channel_picker_subtitle(string $providerLabel, ?string $accountCategory = null, ?string $capabilityKey = null): string
+    {
+        $typeWord = channel_picker_subtitle_type_word($accountCategory, $capabilityKey);
+        $providerLabel = trim($providerLabel);
+
+        if ($typeWord !== '' && $typeWord !== strtolower(__('Channel'))) {
+            $stripped = preg_replace('/\s+'.preg_quote($typeWord, '/').'\s*$/iu', '', $providerLabel);
+            $providerLabel = trim((string) $stripped) ?: $providerLabel;
+        }
+
+        if ($providerLabel === '') {
+            return str($typeWord)->headline();
+        }
+
+        return trim($providerLabel.' '.$typeWord);
+    }
+}
+
+if (! function_exists('channel_picker_subtitle_type_word')) {
+    function channel_picker_subtitle_type_word(?string $accountCategory, ?string $capabilityKey): string
+    {
+        $category = strtolower(trim((string) $accountCategory));
+
+        if (in_array($category, ['profile', 'page'], true)) {
+            return $category;
+        }
+
+        if ($capabilityKey !== null && trim($capabilityKey) !== '') {
+            $capability = channel_capability(trim($capabilityKey));
+            $label = strtolower(trim((string) data_get($capability, 'label', '')));
+
+            if (in_array($label, ['profile', 'page'], true)) {
+                return $label;
+            }
+
+            $registryCategory = strtolower(trim((string) data_get($capability, 'categories.0', '')));
+
+            if (in_array($registryCategory, ['profile', 'page'], true)) {
+                return $registryCategory;
+            }
+        }
+
+        if ($category !== '') {
+            return $category;
+        }
+
+        return strtolower(__('Channel'));
+    }
+}
+
 if (! function_exists('social_integration_registry')) {
     function social_integration_registry(): ChannelCatalog
     {

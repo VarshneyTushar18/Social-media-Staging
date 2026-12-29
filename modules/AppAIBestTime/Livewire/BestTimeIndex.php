@@ -51,7 +51,7 @@ class BestTimeIndex extends Component
             ->where('created_by_user_id', $this->workspaceOwnerUserId())
             ->where('is_active', true)
             ->orderBy('display_name')
-            ->get(['id', 'display_name', 'username', 'provider_key', 'category', 'avatar_url']);
+            ->get(['id', 'display_name', 'username', 'provider_key', 'capability_key', 'category', 'avatar_url']);
 
         $channelProviderRegistry = collect(channel_provider_cards())->keyBy('key');
 
@@ -59,13 +59,16 @@ class BestTimeIndex extends Component
             ->map(function ($account) use ($channelProviderRegistry) {
                 $provider = $channelProviderRegistry->get((string) $account->provider_key, []);
                 $providerLabel = (string) data_get($provider, 'label', str($account->provider_key)->headline());
-                $capabilityLabel = (string) ($account->category ?: __('Channel'));
                 $providerTone = publishing_provider_tone((string) $account->provider_key);
 
                 return [
                     'key' => (string) $account->id,
                     'label' => (string) ($account->display_name ?: ($account->username ? '@'.$account->username : strtoupper((string) $account->provider_key))),
-                    'subtitle' => trim($providerLabel.' '.str($capabilityLabel)->lower()),
+                    'subtitle' => channel_picker_subtitle(
+                        $providerLabel,
+                        (string) ($account->category ?? ''),
+                        (string) ($account->capability_key ?? '')
+                    ),
                     'avatarUrl' => (string) ($account->avatar_url ?? ''),
                     'providerKey' => (string) $account->provider_key,
                     'providerLabel' => $providerLabel,

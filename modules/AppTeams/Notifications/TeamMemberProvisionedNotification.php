@@ -29,7 +29,7 @@ class TeamMemberProvisionedNotification extends Notification
         $teamDisplayName = self::displayTeamNameForEmail((string) $this->team->name);
 
         return (new MailMessage)
-            ->subject(__('Welcome to Digierp!'))
+            ->subject(__('You’ve been added to :team', ['team' => $teamDisplayName]))
             ->view('appteams::emails.team-member-provisioned', [
                 'inviter' => $this->inviterName,
                 'team' => $teamDisplayName,
