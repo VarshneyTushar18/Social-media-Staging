@@ -12,6 +12,8 @@
         --nova-popover-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9);
         --nova-popover-soft-bg: rgba(255, 255, 255, 0.03);
         --nova-popover-soft-border: rgba(255, 255, 255, 0.07);
+        --guest-pricing-scrollbar-track: rgba(255, 255, 255, 0.05);
+        --guest-pricing-scrollbar-thumb-border: rgba(13, 17, 32, 0.98);
         border-color: var(--guest-pricing-scope-border) !important;
         background: var(--guest-pricing-scope-bg) !important;
     }
@@ -30,6 +32,47 @@
         --nova-popover-shadow: 0 28px 70px -42px rgba(15, 23, 42, 0.18);
         --nova-popover-soft-bg: rgba(15, 23, 42, 0.04);
         --nova-popover-soft-border: rgba(148, 163, 184, 0.16);
+        --guest-pricing-scrollbar-track: rgba(15, 23, 42, 0.06);
+        --guest-pricing-scrollbar-thumb-border: #ffffff;
+    }
+
+    .guest-pricing-scope .nova-scrollbar,
+    .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(139, 92, 246, 0.88) var(--guest-pricing-scrollbar-track);
+    }
+
+    .guest-pricing-scope .nova-scrollbar::-webkit-scrollbar,
+    .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar::-webkit-scrollbar {
+        width: 10px;
+    }
+
+    .guest-pricing-scope .nova-scrollbar::-webkit-scrollbar-track,
+    .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar::-webkit-scrollbar-track {
+        background: var(--guest-pricing-scrollbar-track);
+        border-radius: 999px;
+    }
+
+    .guest-pricing-scope .nova-scrollbar::-webkit-scrollbar-thumb,
+    .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar::-webkit-scrollbar-thumb {
+        background: linear-gradient(180deg, rgba(167, 139, 250, 0.98) 0%, rgba(124, 58, 237, 0.82) 100%);
+        border-radius: 999px;
+        border: 2px solid var(--guest-pricing-scrollbar-thumb-border);
+    }
+
+    .guest-pricing-scope .nova-scrollbar::-webkit-scrollbar-thumb:hover,
+    .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: linear-gradient(180deg, rgba(196, 181, 253, 1) 0%, rgba(139, 92, 246, 0.94) 100%);
+    }
+
+    .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar {
+        --guest-pricing-scrollbar-track: rgba(255, 255, 255, 0.06);
+        --guest-pricing-scrollbar-thumb-border: #0d1120;
+    }
+
+    html[data-theme-resolved='light'] .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar {
+        --guest-pricing-scrollbar-track: rgba(15, 23, 42, 0.06);
+        --guest-pricing-scrollbar-thumb-border: #ffffff;
     }
 
     .guest-pricing-scope .guest-pricing-card.nova-card-surface {
@@ -220,14 +263,6 @@
         padding-right: 0.35rem;
     }
 
-    .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar {
-        scrollbar-color: rgba(var(--theme-accent-rgb, 99, 102, 241), 0.55) rgba(255, 255, 255, 0.06);
-    }
-
-    .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar::-webkit-scrollbar-thumb {
-        border-color: #0d1120;
-    }
-
     .guest-pricing-popover-feature-title {
         color: #f8fafc;
         padding-bottom: 0.65rem;
@@ -269,18 +304,6 @@
     html[data-theme-resolved='light'] .guest-pricing-feature-popover::before {
         background-color: #ffffff;
         border-color: rgba(148, 163, 184, 0.32);
-    }
-
-    html[data-theme-resolved='light'] .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar {
-        scrollbar-color: rgba(var(--theme-accent-rgb, 99, 102, 241), 0.45) rgba(15, 23, 42, 0.06);
-    }
-
-    html[data-theme-resolved='light'] .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar::-webkit-scrollbar-track {
-        background: rgba(15, 23, 42, 0.05);
-    }
-
-    html[data-theme-resolved='light'] .guest-pricing-feature-popover .guest-pricing-feature-popover__scroll.nova-scrollbar::-webkit-scrollbar-thumb {
-        border-color: #ffffff;
     }
 
     html[data-theme-resolved='light'] .guest-pricing-popover-feature-title {
