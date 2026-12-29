@@ -16,28 +16,24 @@
             'title' => __('Social Media Agent'),
             'body' => __('Create, schedule and publish social media content.'),
             'bg' => '#f3f0ff',
-            'image' => 'agent-social.png',
             'glyph' => '📣',
         ],
         [
             'title' => __('SEO Agent'),
             'body' => __('Improve rankings and grow your search visibility.'),
             'bg' => '#eff6ff',
-            'image' => 'agent-seo.png',
             'glyph' => '🔍',
         ],
         [
             'title' => __('Website Builder'),
             'body' => __('Build and manage professional websites with AI.'),
             'bg' => '#ecfdf5',
-            'image' => 'agent-website.png',
             'glyph' => '🌐',
         ],
         [
             'title' => __('Email Marketing'),
             'body' => __('Design campaigns and connect with your audience.'),
             'bg' => '#fff7ed',
-            'image' => 'agent-email.png',
             'glyph' => '✉️',
         ],
     ];
@@ -142,12 +138,7 @@
                                                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-radius:16px; background-color:{{ $agent['bg'] }}; border:1px solid rgba(15,23,42,0.06);">
                                                     <tr>
                                                         <td align="center" style="padding:16px 16px 4px 16px;">
-                                                            @php($agentImageSrc = WelcomeEmailAssets::imageSrcForMail($agent['image'], $message ?? null))
-                                                            @if ($agentImageSrc)
-                                                                <img src="{{ $agentImageSrc }}" width="120" height="120" alt="" style="display:block; width:120px; max-width:100%; height:auto; margin:0 auto;">
-                                                            @else
-                                                                <p style="margin:0; font-size:40px; line-height:48px; text-align:center;">{{ $agent['glyph'] }}</p>
-                                                            @endif
+                                                            <p style="margin:0; font-size:40px; line-height:48px; text-align:center;">{{ $agent['glyph'] }}</p>
                                                         </td>
                                                     </tr>
                                                     <tr>

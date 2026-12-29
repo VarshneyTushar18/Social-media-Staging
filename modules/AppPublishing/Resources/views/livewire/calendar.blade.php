@@ -2409,14 +2409,16 @@
                             $composerChannelOptions = $composerAccounts
                                 ->map(function ($account) use ($channelProviderRegistry) {
                                     $provider = $channelProviderRegistry->get((string) $account->provider_key, []);
-                                    $capability = channel_capability((string) ($account->capability_key ?: $account->provider_key));
                                     $providerLabel = (string) data_get($provider, 'label', str($account->provider_key)->headline());
-                                    $capabilityLabel = (string) data_get($capability, 'title', data_get($capability, 'label', __('Channel')));
 
                                     return [
                                         'key' => (string) $account->id,
                                         'label' => (string) $account->display_name,
-                                        'subtitle' => trim($providerLabel.' '.str($capabilityLabel)->lower()),
+                                        'subtitle' => channel_picker_subtitle(
+                                            $providerLabel,
+                                            (string) ($account->category ?? ''),
+                                            (string) ($account->capability_key ?? '')
+                                        ),
                                         'avatarUrl' => (string) ($account->avatar_url ?? ''),
                                         'providerKey' => (string) $account->provider_key,
                                         'providerLabel' => $providerLabel,
