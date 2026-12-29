@@ -13,12 +13,7 @@
 </style>
 
 <div
-    class="guest-pricing-scope overflow-hidden rounded-[1.75rem] border px-4 py-6 sm:px-6 lg:px-8"
-    style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background:
-        radial-gradient(circle at 0% 0%, rgba(var(--theme-accent-rgb), 0.14), transparent 38%),
-        radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.08), transparent 34%),
-        linear-gradient(180deg, rgba(8, 11, 22, 0.98) 0%, rgba(6, 8, 18, 0.96) 100%);
-    "
+    class="guest-pricing-scope overflow-visible rounded-[1.75rem] border px-4 pb-6 pt-8 sm:px-6 lg:px-8"
 >
     @include(theme_view('partials.pricing-plans-interactive', 'guest'), [
         'pricing' => $pricing,
