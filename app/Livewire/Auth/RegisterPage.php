@@ -3,7 +3,9 @@
 namespace App\Livewire\Auth;
 
 use App\Concerns\PasswordValidationRules;
-use App\Notifications\WelcomeNewUserNotification;
+use App\Models\RegistrationPendingSignupRecord;
+use App\Support\WelcomeEmailDispatcher;
+use App\Support\NamedEntityInput;
 use App\Support\RegistrationPendingSignup;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\View\View;
@@ -28,6 +30,8 @@ class RegisterPage extends Component
 
     public string $name = '';
 
+    public string $agency_name = '';
+
     public string $email = '';
 
     public string $username = '';
@@ -47,6 +51,8 @@ class RegisterPage extends Component
     public string $pendingToken = '';
 
     public string $verificationCode = '';
+
+    public string $verificationCodeMessage = '';
 
     public string $maskedEmail = '';
 
@@ -81,12 +87,26 @@ class RegisterPage extends Component
         $this->signup_account_type = $pending['signup_account_type'] !== ''
             ? $pending['signup_account_type']
             : $this->signup_account_type;
+        $this->agency_name = (string) ($pending['agency_name'] ?? '');
+    }
+
+    public function updatedSignupAccountType(string $value): void
+    {
+        if ($value !== SignupAccountType::Agency) {
+            $this->agency_name = '';
+            $this->resetErrorBag('agency_name');
+        }
     }
 
     public function register(CreateNewUser $creator, RegistrationPendingSignup $pendingSignup)
     {
-        $validated = $this->validate($this->rules(), [], [
+        if ($this->signup_account_type === SignupAccountType::Agency) {
+            $this->agency_name = NamedEntityInput::normalize($this->agency_name);
+        }
+
+        $validated = $this->validate($this->rules(), NamedEntityInput::messages('agency_name', __('Agency name'), 2, 100), [
             'accept_terms' => __('terms and conditions'),
+            'agency_name' => __('Agency name'),
         ]);
 
         if (function_exists('captcha_enabled') && captcha_enabled()) {
@@ -120,6 +140,7 @@ class RegisterPage extends Component
             $this->maskedEmail = RegistrationPendingSignup::maskEmail($validated['email']);
             $this->step = 'verify';
             $this->verificationCode = '';
+            $this->verificationCodeMessage = '';
             session()->forget('status');
 
             return null;
@@ -128,13 +149,24 @@ class RegisterPage extends Component
         return $this->finishRegistration($creator, $validated, emailAlreadyVerified: true);
     }
 
+    public function updatedVerificationCode(string $value): void
+    {
+        if (strlen(preg_replace('/\D+/', '', $value) ?? '') < 6) {
+            $this->resetErrorBag('verificationCode');
+            $this->verificationCodeMessage = '';
+        }
+    }
+
     public function verifyRegistration(CreateNewUser $creator, RegistrationPendingSignup $pendingSignup)
     {
         $this->verificationCode = preg_replace('/\D+/', '', $this->verificationCode) ?? '';
 
         $this->validate([
             'verificationCode' => ['required', 'string', 'digits:6'],
-        ], [], [
+        ], [
+            'verificationCode.required' => __('Enter the 6-digit code from your email.'),
+            'verificationCode.digits' => __('Enter all 6 digits of the code.'),
+        ], [
             'verificationCode' => __('verification code'),
         ]);
 
@@ -152,7 +184,24 @@ class RegisterPage extends Component
         );
 
         if ($payload === null) {
-            $this->addError('verificationCode', __('That code is invalid or expired. Request a new code or start over.'));
+            $record = $token !== ''
+                ? RegistrationPendingSignupRecord::query()->where('token', $token)->first()
+                : null;
+            if ($record === null && $this->email !== '') {
+                $record = RegistrationPendingSignupRecord::query()
+                    ->where('email', strtolower(trim($this->email)))
+                    ->orderByDesc('id')
+                    ->first();
+            }
+
+            $expired = $record === null
+                || ($record->expires_at !== null && $record->expires_at->isPast());
+
+            $this->verificationCodeMessage = $expired
+                ? __('This code has expired. Use Resend code to get a new one.')
+                : __('Invalid code.');
+
+            $this->addError('verificationCode', $this->verificationCodeMessage);
 
             return null;
         }
@@ -164,9 +213,10 @@ class RegisterPage extends Component
         try {
             $response = $this->finishRegistration($creator, $payload, emailAlreadyVerified: true);
         } catch (ValidationException $exception) {
-            $this->addError('verificationCode', __('Your code is correct, but we could not create the account: :reason Use Edit registration to fix it.', [
+            $this->verificationCodeMessage = __('Your code is correct, but we could not create the account: :reason Use Edit registration to fix it.', [
                 'reason' => collect($exception->errors())->flatten()->first() ?? __('invalid details.'),
-            ]));
+            ]);
+            $this->addError('verificationCode', $this->verificationCodeMessage);
 
             return null;
         }
@@ -183,6 +233,7 @@ class RegisterPage extends Component
         }
 
         $this->resetErrorBag('verificationCode');
+        $this->verificationCodeMessage = '';
 
         try {
             $this->pendingToken = $pendingSignup->start([
@@ -193,6 +244,9 @@ class RegisterPage extends Component
                 'timezone' => $this->timezone,
                 'accept_terms' => $this->accept_terms ? '1' : '0',
                 'signup_account_type' => $this->signup_account_type,
+                'agency_name' => $this->signup_account_type === SignupAccountType::Agency
+                    ? NamedEntityInput::normalize($this->agency_name)
+                    : '',
             ], (string) session()->getId());
             $this->codeExpiresAt = $pendingSignup->expiresAtTimestamp($this->pendingToken);
             session()->flash('status', __('We emailed your code again to :email.', ['email' => $this->maskedEmail]));
@@ -206,6 +260,7 @@ class RegisterPage extends Component
         session()->forget(RegistrationPendingSignup::SESSION_TOKEN_KEY);
         $this->pendingToken = '';
         $this->verificationCode = '';
+        $this->verificationCodeMessage = '';
         $this->step = 'form';
     }
 
@@ -229,9 +284,7 @@ class RegisterPage extends Component
 
         event(new Registered($user));
 
-        if (auth_welcome_email_enabled()) {
-            $user->notify(new WelcomeNewUserNotification);
-        }
+        WelcomeEmailDispatcher::sendAfterResponse($user);
 
         Auth::guard(config('fortify.guard'))->login($user);
         request()->session()->regenerate();
@@ -250,6 +303,10 @@ class RegisterPage extends Component
             'password' => $this->passwordRules(),
             'password_confirmation' => ['required', 'string'],
             'signup_account_type' => ['required', 'string', Rule::in(SignupAccountType::values())],
+            'agency_name' => [
+                Rule::excludeIf(fn (): bool => $this->signup_account_type !== SignupAccountType::Agency),
+                ...NamedEntityInput::rules(2, 100),
+            ],
         ];
     }
 

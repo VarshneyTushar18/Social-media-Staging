@@ -10,7 +10,7 @@
     $termsUrl = (string) ($termsUrl ?? url('/terms-of-use'));
     $year = (int) ($year ?? now()->year);
 
-    $heroImageSrc = WelcomeEmailAssets::imageSrc('hero.png');
+    $heroImageSrc = WelcomeEmailAssets::imageSrcForMail('hero.png', $message ?? null);
     $agents = [
         [
             'title' => __('Social Media Agent'),
@@ -142,7 +142,7 @@
                                                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-radius:16px; background-color:{{ $agent['bg'] }}; border:1px solid rgba(15,23,42,0.06);">
                                                     <tr>
                                                         <td align="center" style="padding:16px 16px 4px 16px;">
-                                                            @php($agentImageSrc = WelcomeEmailAssets::imageSrc($agent['image']))
+                                                            @php($agentImageSrc = WelcomeEmailAssets::imageSrcForMail($agent['image'], $message ?? null))
                                                             @if ($agentImageSrc)
                                                                 <img src="{{ $agentImageSrc }}" width="120" height="120" alt="" style="display:block; width:120px; max-width:100%; height:auto; margin:0 auto;">
                                                             @else

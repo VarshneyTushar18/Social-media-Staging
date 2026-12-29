@@ -7,7 +7,7 @@
     ];
 @endphp
 
-<div class="workspace-dashboard min-w-0 max-w-full space-y-5 lg:space-y-6">
+<div class="workspace-dashboard min-w-0 max-w-full space-y-5 overflow-x-hidden lg:space-y-6">
     <style>
         .workspace-agency-table thead th,
         .workspace-agency-table [data-table-head] {
@@ -16,6 +16,13 @@
             letter-spacing: 0.12em;
             text-transform: uppercase;
             color: var(--theme-muted-text-color);
+        }
+
+        @media (pointer: coarse) {
+            .workspace-dashboard button:not(.sr-only),
+            .workspace-dashboard .workspace-owner-welcome a.inline-flex {
+                min-height: 2.75rem;
+            }
         }
     </style>
 

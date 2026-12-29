@@ -49,18 +49,90 @@
         get hasSpotlight() {
             return Boolean(this.step?.target) && this.box !== null;
         },
-        get isMobileViewport() {
+        get isDrawerViewport() {
             return window.matchMedia('(max-width: 1023px)').matches;
+        },
+        cardMaxWidth() {
+            return Math.min(380, Math.max(260, window.innerWidth - 32));
+        },
+        estimatedCardHeight() {
+            const el = this.$refs.tourCard;
+            return el && el.offsetHeight > 40 ? el.offsetHeight : 268;
         },
         init() {
             document.body.style.overflow = 'hidden';
             this.$nextTick(() => this.focusStep(false));
-            this._onResize = () => this.focusStep(false);
-            window.addEventListener('resize', this._onResize);
+            this._onReflow = () => this.focusStep(false);
+            window.addEventListener('resize', this._onReflow);
+            window.addEventListener('orientationchange', this._onReflow);
         },
         destroy() {
-            window.removeEventListener('resize', this._onResize);
+            window.removeEventListener('resize', this._onReflow);
+            window.removeEventListener('orientationchange', this._onReflow);
             this.cleanupAgentsStep();
+        },
+        async waitForStableLayout() {
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        },
+        rectsOverlap(a, b, gap = 10) {
+            return ! (
+                a.left + a.width + gap <= b.left
+                || b.left + b.width + gap <= a.left
+                || a.top + a.height + gap <= b.top
+                || b.top + b.height + gap <= a.top
+            );
+        },
+        viewportFits(rect) {
+            const margin = 16;
+            return rect.top >= margin
+                && rect.left >= margin
+                && rect.top + rect.height <= window.innerHeight - margin
+                && rect.left + rect.width <= window.innerWidth - margin;
+        },
+        clampLeft(anchorLeft, width) {
+            return Math.max(16, Math.min(anchorLeft, window.innerWidth - width - 16));
+        },
+        clampTop(top, height) {
+            return Math.max(16, Math.min(top, window.innerHeight - height - 16));
+        },
+        cardRectFor(mode, box, width, height) {
+            const gap = 14;
+            let top = 16;
+            let left = 16;
+            if (mode === 'bottom') {
+                top = box.top + box.height + gap;
+                left = this.clampLeft(box.left, width);
+            } else if (mode === 'top') {
+                top = box.top - height - gap;
+                left = this.clampLeft(box.left, width);
+            } else if (mode === 'right') {
+                left = box.left + box.width + gap;
+                top = this.clampTop(box.top + ((box.height - height) / 2), height);
+            } else if (mode === 'left') {
+                left = box.left - width - gap;
+                top = this.clampTop(box.top + ((box.height - height) / 2), height);
+            }
+            return { top, left, width, height };
+        },
+        bottomDockPlacement(width, height) {
+            return {
+                mode: 'bottom-dock',
+                top: Math.max(16, window.innerHeight - height - 20),
+                left: Math.max(16, (window.innerWidth - width) / 2),
+                width,
+            };
+        },
+        chooseCardPlacement(box, preferred = 'bottom') {
+            const width = this.cardMaxWidth();
+            const height = this.estimatedCardHeight();
+            const modes = [preferred, 'bottom', 'top', 'right', 'left'].filter((value, index, all) => all.indexOf(value) === index);
+            for (const mode of modes) {
+                const rect = this.cardRectFor(mode, box, width, height);
+                if (this.viewportFits(rect) && ! this.rectsOverlap(rect, box)) {
+                    return { mode, top: rect.top, left: rect.left, width };
+                }
+            }
+            return this.bottomDockPlacement(width, height);
         },
         resetStepLayout() {
             this.box = null;
@@ -73,7 +145,7 @@
                 return;
             }
 
-            if (this.isMobileViewport) {
+            if (this.isDrawerViewport) {
                 shell.sidebarOpen = true;
                 await new Promise((resolve) => setTimeout(resolve, 320));
             } else if (shell.sidebarCollapsed) {
@@ -90,7 +162,7 @@
                 return;
             }
 
-            if (this.isMobileViewport) {
+            if (this.isDrawerViewport) {
                 shell.sidebarOpen = false;
             }
 
@@ -102,50 +174,32 @@
                 return document.querySelector(selector);
             }
 
-            if (this.isMobileViewport) {
+            if (this.isDrawerViewport) {
                 return document.querySelector('[data-portal-tour=sidebar-agents-mobile]')
                     || document.querySelector(selector);
             }
 
             return document.querySelector(selector);
         },
-        agentsCardPlacement(box) {
-            const gap = 16;
-            const width = Math.min(420, Math.max(260, window.innerWidth - 24));
-            const estimatedHeight = 280;
-
-            if (this.isMobileViewport) {
-                const top = Math.max(12, window.innerHeight - estimatedHeight - 24);
-                const left = Math.max(12, (window.innerWidth - width) / 2);
-
-                return { mode: 'mobile-bottom', top, left, width };
-            }
-
-            let left = box.left + box.width + gap;
-            let top = box.top + (box.height / 2) - (estimatedHeight / 2);
-
-            if (left + width > window.innerWidth - 12) {
-                left = Math.max(12, window.innerWidth - width - 12);
-                top = Math.min(box.top + box.height + gap, window.innerHeight - estimatedHeight - 12);
-            }
-
-            top = Math.max(12, Math.min(top, window.innerHeight - estimatedHeight - 12));
-            left = Math.max(12, Math.min(left, window.innerWidth - width - 12));
-
-            return { mode: 'right', top, left, width };
-        },
         updateAgentsArrow(box, card) {
-            if (this.stepIndex !== this.agentsStepIndex || ! box || ! card || card.mode === 'mobile-bottom') {
+            if (this.stepIndex !== this.agentsStepIndex || ! box || ! card || card.mode === 'bottom-dock' || card.mode === 'center') {
+                this.cardArrow = null;
+                return;
+            }
+            if (card.mode !== 'right' && card.mode !== 'left') {
                 this.cardArrow = null;
                 return;
             }
 
             const arrowTop = box.top + (box.height / 2) - 8;
-            const arrowLeft = card.left - 10;
+            const arrowLeft = card.mode === 'right'
+                ? card.left - 10
+                : card.left + card.width + 2;
 
             this.cardArrow = {
                 top: Math.max(12, Math.min(arrowTop, window.innerHeight - 24)),
                 left: Math.max(12, arrowLeft),
+                mode: card.mode,
             };
         },
         async focusStep(animate = true) {
@@ -170,9 +224,7 @@
             const element = this.resolveStepElement(selector);
             if (! element) {
                 this.cleanupAgentsStep();
-                this.card = this.stepIndex === this.agentsStepIndex
-                    ? this.agentsCardPlacement({ top: 0, left: 0, width: 0, height: 0 })
-                    : { mode: 'center' };
+                this.card = { mode: 'center' };
                 this.moving = false;
                 return;
             }
@@ -184,10 +236,10 @@
             });
 
             if (animate) {
-                await new Promise((resolve) => setTimeout(resolve, 280));
-            } else {
-                await this.$nextTick();
+                await new Promise((resolve) => setTimeout(resolve, 320));
             }
+
+            await this.waitForStableLayout();
 
             const rect = element.getBoundingClientRect();
             const pad = this.padding;
@@ -198,62 +250,27 @@
                 height: Math.min(rect.height + pad * 2, window.innerHeight - 16),
             };
 
+            const preferred = this.stepIndex === this.agentsStepIndex
+                ? (this.step?.placement || 'right')
+                : (this.step?.placement || 'bottom');
+            this.card = this.chooseCardPlacement(this.box, preferred);
             if (this.stepIndex === this.agentsStepIndex) {
-                this.card = this.agentsCardPlacement(this.box);
                 this.updateAgentsArrow(this.box, this.card);
             } else {
-                this.card = this.cardPlacement(this.box, this.step?.placement || 'bottom');
+                this.cardArrow = null;
             }
 
             this.moving = false;
-        },
-        cardPlacement(box, preferred) {
-            const gap = 16;
-            const width = Math.min(420, window.innerWidth - 24);
-            const estimatedHeight = 280;
-            const spaceBelow = window.innerHeight - (box.top + box.height);
-            const spaceAbove = box.top;
-            const spaceRight = window.innerWidth - (box.left + box.width);
-            const spaceLeft = box.left;
-
-            let mode = preferred;
-            if (mode === 'bottom' && spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
-                mode = 'top';
+            await this.$nextTick();
+            if (this.card?.mode && this.card.mode !== 'center' && this.box) {
+                const refined = this.chooseCardPlacement(this.box, preferred);
+                this.card = refined;
+                if (this.stepIndex === this.agentsStepIndex) {
+                    this.updateAgentsArrow(this.box, this.card);
+                } else {
+                    this.cardArrow = null;
+                }
             }
-            if (mode === 'top' && spaceAbove < estimatedHeight && spaceBelow > spaceAbove) {
-                mode = 'bottom';
-            }
-            if (mode === 'right' && spaceRight < width + gap && spaceLeft > spaceRight) {
-                mode = 'left';
-            }
-            if (mode === 'left' && spaceLeft < width + gap && spaceRight > spaceLeft) {
-                mode = 'right';
-            }
-
-            let top = box.top;
-            let left = box.left;
-
-            if (mode === 'bottom') {
-                top = box.top + box.height + gap;
-                left = Math.min(Math.max(12, box.left), window.innerWidth - width - 12);
-            } else if (mode === 'top') {
-                top = Math.max(12, box.top - estimatedHeight - gap);
-                left = Math.min(Math.max(12, box.left), window.innerWidth - width - 12);
-            } else if (mode === 'right') {
-                top = Math.min(Math.max(12, box.top), window.innerHeight - estimatedHeight - 12);
-                left = Math.min(box.left + box.width + gap, window.innerWidth - width - 12);
-            } else if (mode === 'left') {
-                top = Math.min(Math.max(12, box.top), window.innerHeight - estimatedHeight - 12);
-                left = Math.max(12, box.left - width - gap);
-            } else {
-                return { mode: 'center' };
-            }
-
-            if (top + estimatedHeight > window.innerHeight - 12) {
-                top = Math.max(12, window.innerHeight - estimatedHeight - 12);
-            }
-
-            return { mode, top, left, width };
         },
         spotlightStyle() {
             if (! this.box) {
@@ -287,14 +304,21 @@
             return `${this.spotlightStyle()} position: absolute; border-radius: 16px; pointer-events: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent, #2563eb) 28%, white), 0 0 0 7px rgba(var(--theme-accent-rgb), 0.22), 0 20px 50px -12px rgba(0, 0, 0, 0.45);`;
         },
         cardStyle() {
+            const width = this.card?.width ?? this.cardMaxWidth();
             if (! this.card || this.card.mode === 'center') {
-                return 'position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(28rem, calc(100vw - 1.5rem));';
+                return `position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(${width}px, calc(100vw - 2rem)); max-width: calc(100vw - 2rem);`;
             }
-            return `position: fixed; top: ${this.card.top}px; left: ${this.card.left}px; width: ${this.card.width}px; transform: none; bottom: auto; transition: top 0.28s ease, left 0.28s ease;`;
+            if (this.card.mode === 'bottom-dock') {
+                return `position: fixed; top: auto; bottom: max(16px, env(safe-area-inset-bottom, 0px)); left: ${this.card.left}px; width: ${width}px; transform: none; max-width: calc(100vw - 2rem); transition: left 0.28s ease, bottom 0.28s ease;`;
+            }
+            return `position: fixed; top: ${this.card.top}px; left: ${this.card.left}px; width: ${width}px; max-width: calc(100vw - 2rem); transform: none; bottom: auto; transition: top 0.28s ease, left 0.28s ease;`;
         },
         cardArrowStyle() {
             if (! this.cardArrow) {
                 return 'display: none;';
+            }
+            if (this.cardArrow.mode === 'left') {
+                return `position: fixed; top: ${this.cardArrow.top}px; left: ${this.cardArrow.left}px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 10px solid var(--theme-accent, #2563eb); z-index: 262; pointer-events: none; transition: top 0.28s ease, left 0.28s ease;`;
             }
             return `position: fixed; top: ${this.cardArrow.top}px; left: ${this.cardArrow.left}px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-right: 10px solid var(--theme-accent, #2563eb); z-index: 262; pointer-events: none; transition: top 0.28s ease, left 0.28s ease;`;
         },
@@ -364,11 +388,13 @@
     <div
         class="pointer-events-auto z-[262]"
         x-bind:style="cardStyle()"
+        x-ref="tourCard"
         wire:ignore
     >
         <div
             class="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)] dark:border-slate-700 dark:bg-slate-950"
-            x-show="!moving"
+            x-bind:class="moving ? 'opacity-0' : 'opacity-100'"
+            x-bind:aria-hidden="moving"
             x-transition:enter="transition ease-out duration-200"
             x-transition:enter-start="opacity-0 translate-y-2"
             x-transition:enter-end="opacity-100 translate-y-0"
@@ -382,7 +408,7 @@
                 </p>
                 <button
                     type="button"
-                    class="text-sm font-semibold text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+                    class="inline-flex min-h-11 items-center text-sm font-semibold text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
                     x-on:click="finish()"
                 >
                     {{ __('Skip') }}

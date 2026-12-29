@@ -37,9 +37,9 @@
         <h2 class="text-base font-semibold tracking-[-0.02em] sm:text-lg" style="color: var(--theme-header-text-color);">{{ __('Your agency') }}</h2>
 
         <div class="inline-flex w-full rounded-full border p-1 text-sm font-medium sm:w-auto" style="border-color: rgba(var(--theme-border-color-rgb),0.55); background: color-mix(in srgb, var(--theme-surface-overlay) 90%, transparent);">
-            <button type="button" class="flex-1 rounded-full px-4 py-1.5 transition sm:flex-none" :class="tab === 'teams' ? 'shadow-sm' : ''" :style="tab === 'teams' ? 'background: var(--theme-card-background); color: var(--theme-header-text-color);' : 'color: var(--theme-muted-text-color);'" x-on:click="tab = 'teams'">{{ __('Teams') }}</button>
-            <button type="button" class="flex-1 rounded-full px-4 py-1.5 transition sm:flex-none" :class="tab === 'projects' ? 'shadow-sm' : ''" :style="tab === 'projects' ? 'background: var(--theme-card-background); color: var(--theme-header-text-color);' : 'color: var(--theme-muted-text-color);'" x-on:click="tab = 'projects'">{{ __('Projects') }}</button>
-            <button type="button" class="flex-1 rounded-full px-4 py-1.5 transition sm:flex-none" :class="tab === 'members' ? 'shadow-sm' : ''" :style="tab === 'members' ? 'background: var(--theme-card-background); color: var(--theme-header-text-color);' : 'color: var(--theme-muted-text-color);'" x-on:click="tab = 'members'">{{ __('Members') }}</button>
+            <button type="button" class="inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-4 py-2 transition sm:flex-none" :class="tab === 'teams' ? 'shadow-sm' : ''" :style="tab === 'teams' ? 'background: var(--theme-card-background); color: var(--theme-header-text-color);' : 'color: var(--theme-muted-text-color);'" x-on:click="tab = 'teams'">{{ __('Teams') }}</button>
+            <button type="button" class="inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-4 py-2 transition sm:flex-none" :class="tab === 'projects' ? 'shadow-sm' : ''" :style="tab === 'projects' ? 'background: var(--theme-card-background); color: var(--theme-header-text-color);' : 'color: var(--theme-muted-text-color);'" x-on:click="tab = 'projects'">{{ __('Projects') }}</button>
+            <button type="button" class="inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-4 py-2 transition sm:flex-none" :class="tab === 'members' ? 'shadow-sm' : ''" :style="tab === 'members' ? 'background: var(--theme-card-background); color: var(--theme-header-text-color);' : 'color: var(--theme-muted-text-color);'" x-on:click="tab = 'members'">{{ __('Members') }}</button>
         </div>
     </div>
 
@@ -57,7 +57,7 @@
         </label>
     </div>
 
-    <div class="mt-5 overflow-x-auto" x-show="tab === 'teams'" x-cloak>
+    <div class="mt-5 -mx-1 max-w-full overflow-x-auto overscroll-x-contain px-1" x-show="tab === 'teams'" x-cloak>
         <x-ui.table class="workspace-agency-table min-w-[52rem] rounded-[1.1rem] border shadow-none" style="border-color: rgba(var(--theme-border-color-rgb),0.45); background: color-mix(in srgb, var(--theme-surface-overlay) 92%, transparent);">
             <x-ui.table-head>
                 <x-ui.table-cell head>{{ __('Team') }}</x-ui.table-cell>
@@ -110,7 +110,7 @@
         </x-ui.table>
     </div>
 
-    <div class="mt-5 overflow-x-auto" x-show="tab === 'projects'" x-cloak>
+    <div class="mt-5 -mx-1 max-w-full overflow-x-auto overscroll-x-contain px-1" x-show="tab === 'projects'" x-cloak>
         <x-ui.table class="workspace-agency-table min-w-[52rem] rounded-[1.1rem] border shadow-none" style="border-color: rgba(var(--theme-border-color-rgb),0.45); background: color-mix(in srgb, var(--theme-surface-overlay) 92%, transparent);">
             <x-ui.table-head>
                 <x-ui.table-cell head>{{ __('Project') }}</x-ui.table-cell>
@@ -176,7 +176,7 @@
         </x-ui.table>
     </div>
 
-    <div class="mt-5 overflow-x-auto" x-show="tab === 'members'" x-cloak>
+    <div class="mt-5 -mx-1 max-w-full overflow-x-auto overscroll-x-contain px-1" x-show="tab === 'members'" x-cloak>
         <x-ui.table class="workspace-agency-table min-w-[52rem] rounded-[1.1rem] border shadow-none" style="border-color: rgba(var(--theme-border-color-rgb),0.45); background: color-mix(in srgb, var(--theme-surface-overlay) 92%, transparent);">
             <x-ui.table-head>
                 <x-ui.table-cell head>{{ __('Member') }}</x-ui.table-cell>

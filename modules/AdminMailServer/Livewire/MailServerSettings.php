@@ -3,9 +3,7 @@
 namespace Modules\AdminMailServer\Livewire;
 
 use Illuminate\Contracts\View\View;
-use App\Notifications\WelcomeNewUserNotification;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -90,20 +88,25 @@ class MailServerSettings extends Component
 
         MailServerConfigurator::apply($this->currentState());
 
+        $mailTimeout = (int) ($this->mail_timeout !== '' ? $this->mail_timeout : 30);
+        if ($this->mail_protocol === 'smtp') {
+            set_time_limit(max(90, $mailTimeout + 15));
+        }
+
         try {
             $recipient = (string) $validated['test_email'];
-            $displayName = trim((string) (Auth::user()?->name ?? ''));
-            if ($displayName === '') {
-                $displayName = str($recipient)->before('@')->replace(['.', '_', '-'], ' ')->title()->toString();
-            }
+            $sentAt = now()->timezone(config('app.timezone', 'UTC'))->format('Y-m-d H:i:s T');
 
-            Notification::route('mail', $recipient)
-                ->notify(new WelcomeNewUserNotification($displayName));
+            Mail::send(
+                'emails.mail-server-test',
+                ['sentAt' => $sentAt],
+                static function ($message) use ($recipient): void {
+                    $message->to($recipient)->subject(__('Mail test'));
+                },
+            );
 
             $this->testStatus = 'success';
-            $this->testMessage = $this->mail_protocol === 'log'
-                ? __('Welcome email preview written to the log mailer. Check your mail log channel for the rendered message.')
-                : __('Welcome email sent to :email using the current configuration.', ['email' => $recipient]);
+            $this->testMessage = null;
         } catch (Throwable $exception) {
             $this->testStatus = 'danger';
             $this->testMessage = str($exception->getMessage())->squish()->limit(280)->toString();

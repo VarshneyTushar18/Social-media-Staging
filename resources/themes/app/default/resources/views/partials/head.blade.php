@@ -284,6 +284,13 @@
         scrollbar-color: rgba(var(--theme-border-color-rgb), 0.9) color-mix(in srgb, var(--theme-surface-soft) 88%, transparent);
     }
 
+    @media (pointer: coarse) and (min-width: 1024px) {
+        .app-shell-sidebar a.group.relative.flex,
+        .app-shell-sidebar button.group {
+            min-height: 2.75rem;
+        }
+    }
+
     *::-webkit-scrollbar {
         width: 12px;
         height: 12px;

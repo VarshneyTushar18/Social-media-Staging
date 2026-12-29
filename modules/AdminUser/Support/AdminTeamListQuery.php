@@ -185,7 +185,9 @@ class AdminTeamListQuery
     public function agenciesByOwnerNames(): Collection
     {
         return Agency::query()
-            ->pluck('name', 'owner_user_id');
+            ->with('owner')
+            ->get()
+            ->mapWithKeys(fn (Agency $agency) => [(int) $agency->owner_user_id => $agency->displayName()]);
     }
 
     /**
