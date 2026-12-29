@@ -86,16 +86,23 @@
 
             <x-theme.section-card
                 :title="__('Test delivery')"
-                :description="__('Send the new-user welcome email to any inbox using the current form state. You can verify a new SMTP profile before saving it permanently.')"
+                :description="__('Send a short test message using the current form values. Save changes to apply the same settings to all outgoing mail.')"
                 body-class="space-y-5 p-6"
             >
-                @if ($testStatus && $testMessage)
-                    <x-ui.alert :variant="$testStatus" :title="$testStatus === 'success' ? __('Test completed') : __('Test failed')" :description="$testMessage" />
+                @if ($testStatus)
+                    <x-ui.alert
+                        :variant="$testStatus"
+                        :title="$testStatus === 'success' ? __('Test mail sent') : __('Test failed')"
+                        :description="$testMessage ?: null"
+                    />
                 @endif
 
                 <div class="grid gap-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
                     <x-ui.input wire:model="test_email" type="email" :label="__('Recipient Email')" :error="$errors->first('test_email')" placeholder="owner@example.com" />
-                    <x-ui.button type="button" variant="outline" wire:click="sendTestEmail">{{ __('Send test email') }}</x-ui.button>
+                    <x-ui.button type="button" variant="outline" wire:click="sendTestEmail" wire:loading.attr="disabled" wire:target="sendTestEmail">
+                        <span wire:loading.remove wire:target="sendTestEmail">{{ __('Send test email') }}</span>
+                        <span wire:loading wire:target="sendTestEmail">{{ __('Sending…') }}</span>
+                    </x-ui.button>
                 </div>
 
                 <x-ui.alert variant="neutral" :title="__('Recommended rollout')" :description="__('Start with the log mailer in local environments, validate SMTP with a real inbox, then switch transactional notifications and queued jobs over once delivery is confirmed.')" />

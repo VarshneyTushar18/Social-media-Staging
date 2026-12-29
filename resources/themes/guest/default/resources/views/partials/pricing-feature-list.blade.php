@@ -15,6 +15,8 @@
         activeTrigger: null,
         panelTop: -9999,
         panelLeft: -9999,
+        panelPlacement: 'bottom',
+        panelArrowLeft: 24,
         toggle(featureId, btn) {
             if (this.openFeatureId === featureId) {
                 this.openFeatureId = null;
@@ -38,25 +40,40 @@
                 return;
             }
             const panelWidth = Math.min(288, window.innerWidth - 24);
+            const edge = 12;
+            const gap = 8;
             const rect = btn.getBoundingClientRect();
             let left = rect.right - panelWidth;
-            left = Math.max(12, Math.min(left, window.innerWidth - panelWidth - 12));
+            left = Math.max(edge, Math.min(left, window.innerWidth - panelWidth - edge));
             this.panelLeft = left;
-            this.panelTop = rect.top;
+            this.panelTop = -9999;
             this.$nextTick(() => {
                 const panel = this.$refs.floatingPanel;
                 if (! panel) {
                     return;
                 }
                 const height = panel.offsetHeight;
-                let top = rect.top - height - 10;
-                if (top < 12) {
-                    top = rect.bottom + 10;
-                }
-                if (top + height > window.innerHeight - 12) {
-                    top = Math.max(12, window.innerHeight - height - 12);
+                const spaceBelow = window.innerHeight - rect.bottom - gap - edge;
+                const spaceAbove = rect.top - gap - edge;
+                let top;
+                let placement = 'bottom';
+                if (spaceBelow >= Math.min(height, 160) || spaceBelow >= spaceAbove) {
+                    top = rect.bottom + gap;
+                    placement = 'bottom';
+                    if (top + height > window.innerHeight - edge) {
+                        top = Math.max(edge, window.innerHeight - height - edge);
+                    }
+                } else {
+                    top = rect.top - height - gap;
+                    placement = 'top';
+                    if (top < edge) {
+                        top = edge;
+                    }
                 }
                 this.panelTop = top;
+                this.panelPlacement = placement;
+                const btnCenter = rect.left + rect.width / 2;
+                this.panelArrowLeft = Math.max(18, Math.min(btnCenter - left, panelWidth - 18));
             });
         },
     }"
@@ -113,37 +130,47 @@
             x-cloak
             x-transition.opacity.duration.150ms
             x-on:click.outside="close()"
-            x-bind:style="`top: ${panelTop}px; left: ${panelLeft}px;`"
-            class="nova-scrollbar nova-popover-surface guest-pricing-feature-popover fixed z-[500] max-h-[min(22rem,calc(100vh-24px))] w-[min(18rem,calc(100vw-24px))] overflow-y-auto overflow-x-hidden rounded-[1.2rem] border border-violet-400/22 p-4 pr-3 shadow-[0_28px_70px_-32px_rgba(0,0,0,0.92)]"
-            style="display: none; scrollbar-gutter: stable;"
+            x-bind:class="panelPlacement === 'top' ? 'guest-pricing-feature-popover--above' : 'guest-pricing-feature-popover--below'"
+            x-bind:style="`top: ${panelTop}px; left: ${panelLeft}px; --popover-arrow-left: ${panelArrowLeft}px;`"
+            class="nova-popover-surface guest-pricing-feature-popover fixed z-[1200] flex w-[min(18rem,calc(100vw-24px))] max-h-[min(22rem,calc(100vh-24px))] flex-col overflow-hidden rounded-[1.15rem] border border-violet-400/22 shadow-[0_28px_70px_-32px_rgba(0,0,0,0.92)]"
+            style="display: none;"
+            role="dialog"
+            aria-modal="false"
         >
-            @foreach ($featuresListed as $feature)
-                @if (! empty($feature['subfeature']))
-                    @php($featurePopoverId = $planPopoverScope.'-'.$loop->index)
-                    <div x-show="openFeatureId === @js($featurePopoverId)" x-cloak style="display: none;">
-                        @foreach (($feature['subfeature'] ?? []) as $tabGroup)
-                            <div class="mb-4 last:mb-0">
-                                <p class="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/42">{{ $tabGroup['tab_name'] }}</p>
-                                <div class="space-y-1.5">
-                                    @foreach ($tabGroup['items'] as $sub)
-                                        <div class="flex items-center justify-between gap-3 py-1">
-                                            <div class="flex min-w-0 items-center gap-2">
-                                                <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full {{ $sub['check'] ? 'bg-emerald-400/12 text-emerald-100' : 'bg-white/[0.05] text-white/36' }}">
-                                                    <i class="fa-solid {{ $sub['check'] ? 'fa-check' : 'fa-minus' }} text-[10px]"></i>
-                                                </span>
-                                                <span class="truncate text-xs font-medium text-white/78">{{ $sub['label'] }}</span>
+            <div class="guest-pricing-feature-popover__scroll nova-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-3.5">
+                @foreach ($featuresListed as $feature)
+                    @if (! empty($feature['subfeature']))
+                        @php($featurePopoverId = $planPopoverScope.'-'.$loop->index)
+                        <div x-show="openFeatureId === @js($featurePopoverId)" x-cloak style="display: none;">
+                            <p class="guest-pricing-popover-feature-title mb-3 text-sm font-semibold leading-snug">{{ $feature['label'] }}</p>
+                            @foreach (($feature['subfeature'] ?? []) as $tabGroup)
+                                <div class="guest-pricing-popover-section mb-3.5 last:mb-0">
+                                    <p class="guest-pricing-popover-section-title mb-2 text-[11px] font-semibold uppercase tracking-[0.18em]">{{ $tabGroup['tab_name'] }}</p>
+                                    <div class="space-y-1">
+                                        @foreach ($tabGroup['items'] as $sub)
+                                            <div class="flex items-center justify-between gap-3 rounded-lg px-1 py-1">
+                                                <div class="flex min-w-0 items-center gap-2">
+                                                    <span @class([
+                                                        'guest-pricing-popover-check inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full',
+                                                        'guest-pricing-popover-check--on' => $sub['check'],
+                                                        'guest-pricing-popover-check--off' => ! $sub['check'],
+                                                    ])>
+                                                        <i class="fa-solid {{ $sub['check'] ? 'fa-check' : 'fa-minus' }} text-[10px]"></i>
+                                                    </span>
+                                                    <span class="guest-pricing-popover-label truncate text-xs font-medium">{{ $sub['label'] }}</span>
+                                                </div>
+                                                @if (($sub['display'] ?? null) !== null && ($sub['display'] ?? '') !== '')
+                                                    <span class="guest-pricing-popover-value shrink-0 text-[10px] font-semibold tabular-nums">{{ $sub['display'] }}</span>
+                                                @endif
                                             </div>
-                                            @if (($sub['display'] ?? null) !== null && ($sub['display'] ?? '') !== '')
-                                                <span class="shrink-0 text-[10px] font-semibold tabular-nums text-white/52">{{ $sub['display'] }}</span>
-                                            @endif
-                                        </div>
-                                    @endforeach
+                                        @endforeach
+                                    </div>
                                 </div>
-                            </div>
-                        @endforeach
-                    </div>
-                @endif
-            @endforeach
+                            @endforeach
+                        </div>
+                    @endif
+                @endforeach
+            </div>
         </div>
     </template>
 </div>

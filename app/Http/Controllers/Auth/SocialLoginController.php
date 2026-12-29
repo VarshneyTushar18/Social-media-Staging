@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Notifications\WelcomeNewUserNotification;
+use App\Support\WelcomeEmailDispatcher;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\RedirectResponse;
@@ -352,9 +352,7 @@ class SocialLoginController extends Controller
 
         event(new Registered($user));
 
-        if (auth_welcome_email_enabled()) {
-            $user->notify(new WelcomeNewUserNotification);
-        }
+        WelcomeEmailDispatcher::sendAfterResponse($user);
 
         return $user;
     }

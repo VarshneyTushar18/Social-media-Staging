@@ -43,7 +43,7 @@
             gap: 1.25rem;
         }
 
-        @media (min-width: 1100px) {
+        @media (min-width: 1280px) {
             .workspace-owner-welcome {
                 display: grid;
                 grid-template-columns: minmax(0, 1.92fr) minmax(0, 1fr);
@@ -74,11 +74,6 @@
             }
         }
 
-        .workspace-plan-panel {
-            container-type: inline-size;
-            container-name: workspace-plan;
-        }
-
         .workspace-plan-stats {
             display: grid;
             gap: 0.75rem;
@@ -86,15 +81,15 @@
             margin-top: 1.25rem;
         }
 
-        @container workspace-plan (min-width: 36rem) {
+        @media (min-width: 768px) and (max-width: 1279px) {
             .workspace-plan-stats {
-                grid-template-columns: repeat(4, minmax(0, 1fr));
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
 
-        @container workspace-plan (min-width: 22rem) and (max-width: 35.99rem) {
+        @media (min-width: 1280px) {
             .workspace-plan-stats {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-columns: repeat(4, minmax(0, 1fr));
             }
         }
 

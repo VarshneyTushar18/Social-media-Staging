@@ -74,13 +74,21 @@ class Agency extends Model
 
     public function displayName(): string
     {
-        $name = trim((string) $this->name);
+        $owner = $this->owner;
 
-        if ($name !== '') {
-            return $name;
+        if ($owner?->signedUpAsIndividual()) {
+            $ownerName = trim((string) ($owner->name ?? ''));
+
+            return $ownerName !== '' ? $ownerName : __('Individual');
         }
 
-        $ownerName = trim((string) ($this->owner?->name ?? ''));
+        $agencyName = trim((string) $this->name);
+
+        if ($agencyName !== '') {
+            return $agencyName;
+        }
+
+        $ownerName = trim((string) ($owner?->name ?? ''));
 
         return $ownerName !== '' ? $ownerName : __('Agency');
     }
@@ -179,6 +187,16 @@ class Agency extends Model
     public function ownerInitials(): string
     {
         $owner = $this->owner;
+
+        if ($owner?->signedUpAsIndividual()) {
+            return trim((string) ($owner->name ?? '')) !== ''
+                ? $owner->initials()
+                : $this->initials();
+        }
+
+        if (trim((string) $this->name) !== '') {
+            return $this->initials();
+        }
 
         if ($owner && trim((string) $owner->name) !== '') {
             return $owner->initials();

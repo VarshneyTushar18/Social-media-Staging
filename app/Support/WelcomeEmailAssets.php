@@ -12,7 +12,8 @@ final class WelcomeEmailAssets
     public static function imageSrc(string $filename): ?string
     {
         $filename = ltrim($filename, '/');
-        if ($filename === '' || ! is_file(public_path(self::DIRECTORY.'/'.$filename))) {
+        $path = self::imagePath($filename);
+        if ($path === null) {
             return null;
         }
 
@@ -22,6 +23,83 @@ final class WelcomeEmailAssets
         }
 
         return $base.'/'.self::DIRECTORY.'/'.$filename;
+    }
+
+    public static function imagePath(string $filename): ?string
+    {
+        $filename = ltrim($filename, '/');
+        if ($filename === '') {
+            return null;
+        }
+
+        $path = public_path(self::DIRECTORY.'/'.$filename);
+
+        return is_file($path) ? $path : null;
+    }
+
+    /**
+     * Public HTTPS URL in production; MIME embed on local APP_URL so images render in dev mail previews.
+     */
+    public static function imageSrcForMail(string $filename, ?object $message = null): ?string
+    {
+        $filename = ltrim($filename, '/');
+        $path = self::imagePath($filename);
+        if ($path === null) {
+            return null;
+        }
+
+        $https = self::publicHttpsBaseUrl();
+        if ($https !== '') {
+            return $https.'/'.self::DIRECTORY.'/'.$filename;
+        }
+
+        if ($message !== null && method_exists($message, 'embed')) {
+            return $message->embed($path);
+        }
+
+        $base = rtrim((string) config('app.url'), '/');
+
+        return $base !== '' ? $base.'/'.self::DIRECTORY.'/'.$filename : null;
+    }
+
+    /**
+     * Tech2Globe header logo (includes tagline) for transactional emails.
+     */
+    public static function brandLogoSrcForMail(?object $message = null): ?string
+    {
+        foreach (['img/live-brand/brand-light.png', 'img/logo-brand-light.png'] as $relative) {
+            $path = public_path($relative);
+            if (! is_file($path)) {
+                continue;
+            }
+
+            $https = self::publicHttpsBaseUrl();
+            if ($https !== '') {
+                return $https.'/'.ltrim($relative, '/');
+            }
+
+            if ($message !== null && method_exists($message, 'embed')) {
+                return $message->embed($path);
+            }
+
+            $base = rtrim((string) config('app.url'), '/');
+
+            return $base !== '' ? $base.'/'.ltrim($relative, '/') : null;
+        }
+
+        return null;
+    }
+
+    public static function publicHttpsBaseUrl(): string
+    {
+        foreach (self::baseUrlCandidates() as $candidate) {
+            $candidate = rtrim($candidate, '/');
+            if ($candidate !== '' && ! self::isLocalUrl($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return '';
     }
 
     public static function publicBaseUrl(): string

@@ -85,21 +85,146 @@
                     @endif
                 </div>
 
-                <form wire:submit.prevent="verifyRegistration" onsubmit="return false;" class="flex flex-col gap-4 px-6 py-6 sm:px-8">
-                    <x-ui.input
-                        wire:model="verificationCode"
-                        name="verificationCode"
-                        :label="__('Verification code')"
-                        type="text"
-                        inputmode="numeric"
-                        autocomplete="one-time-code"
-                        maxlength="6"
-                        required
-                        autofocus
-                        :placeholder="__('000000')"
-                        :error="$errors->first('verificationCode')"
-                    />
-                    <x-ui.button type="submit" class="w-full" wire:loading.attr="disabled" wire:target="verifyRegistration">
+                @php
+                    $otpInitial = preg_replace('/\D+/', '', $verificationCode ?? '');
+                @endphp
+                <form
+                    class="flex flex-col gap-4 px-6 py-6 sm:px-8"
+                    x-on:submit.prevent="submitVerification(digits.join(''))"
+                    wire:key="registration-otp-{{ $pendingToken }}-{{ $codeExpiresAt }}"
+                    x-data="{
+                        digits: ['', '', '', '', '', ''],
+                        verificationCodeMessage: @entangle('verificationCodeMessage'),
+                        verifying: false,
+                        pasting: false,
+                        otpHasError() {
+                            return this.verificationCodeMessage !== '' && this.digits.join('').length === 6;
+                        },
+                        init() {
+                            const seed = @js($otpInitial);
+                            if (seed.length > 0) {
+                                this.applyDigits(seed);
+                            }
+                        },
+                        applyDigits(code) {
+                            const six = String(code ?? '').replace(/\\D/g, '').slice(0, 6);
+                            this.digits = Array.from({ length: 6 }, (_, i) => six[i] ?? '');
+                            return six;
+                        },
+                        async submitVerification(code) {
+                            if (code.length !== 6 || this.verifying) {
+                                return;
+                            }
+                            this.verifying = true;
+                            try {
+                                await $wire.set('verificationCode', code);
+                                await $wire.verifyRegistration();
+                            } finally {
+                                this.verifying = false;
+                            }
+                        },
+                        clearVerificationMessage() {
+                            if (this.verificationCodeMessage !== '') {
+                                this.verificationCodeMessage = '';
+                            }
+                        },
+                        fillFromString(raw) {
+                            this.clearVerificationMessage();
+                            this.pasting = true;
+                            const six = this.applyDigits(raw);
+                            this.$nextTick(() => {
+                                const lastIdx = six.length === 6 ? 5 : Math.max(0, six.length - 1);
+                                this.$refs['otp' + lastIdx]?.focus();
+                                this.pasting = false;
+                                $wire.set('verificationCode', six, false);
+                            });
+                        },
+                        onInput(index, event) {
+                            if (this.pasting) {
+                                return;
+                            }
+                            this.clearVerificationMessage();
+                            let value = (event.target.value || '').replace(/\\D/g, '');
+                            if (value.length > 1) {
+                                this.fillFromString(value);
+                                return;
+                            }
+                            const digit = value.slice(-1);
+                            this.digits = this.digits.map((d, i) => (i === index ? digit : d));
+                            event.target.value = digit;
+                            if (digit && index < 5) {
+                                this.$refs['otp' + (index + 1)]?.focus();
+                            }
+                            $wire.set('verificationCode', this.digits.join(''), false);
+                        },
+                        onKeydown(index, event) {
+                            if (event.key !== 'Backspace') { return; }
+                            this.clearVerificationMessage();
+                            if (this.digits[index]) {
+                                this.digits = this.digits.map((d, i) => (i === index ? '' : d));
+                                $wire.set('verificationCode', this.digits.join(''), false);
+                                return;
+                            }
+                            if (index > 0) {
+                                this.digits = this.digits.map((d, i) => (i === index - 1 ? '' : d));
+                                this.$refs['otp' + (index - 1)]?.focus();
+                                $wire.set('verificationCode', this.digits.join(''), false);
+                            }
+                        },
+                        onPaste(event) {
+                            event.preventDefault();
+                            this.fillFromString(event.clipboardData?.getData('text') || '');
+                        },
+                    }"
+                    x-on:paste.capture="onPaste($event)"
+                >
+                    <div>
+                        <label class="mb-3 block text-center text-sm font-medium text-white/80">
+                            {{ __('Verification code') }}
+                        </label>
+                        <div
+                            wire:ignore
+                            class="flex flex-wrap justify-center gap-2 sm:gap-2"
+                            role="group"
+                            aria-label="{{ __('Verification code') }}"
+                        >
+                            @foreach (range(0, 5) as $index)
+                                <input
+                                    x-ref="otp{{ $index }}"
+                                    type="text"
+                                    inputmode="numeric"
+                                    pattern="[0-9]*"
+                                    maxlength="{{ $index === 0 ? 6 : 1 }}"
+                                    autocomplete="{{ $index === 0 ? 'one-time-code' : 'off' }}"
+                                    aria-label="{{ __('Digit :n of 6', ['n' => $index + 1]) }}"
+                                    @if ($index === 0) autofocus @endif
+                                    class="h-11 w-10 shrink-0 rounded-lg border bg-violet-500/10 text-center text-xl font-bold tabular-nums text-white outline-none transition sm:h-[3.25rem] sm:w-12 sm:rounded-xl sm:text-2xl"
+                                    x-bind:class="otpHasError()
+                                        ? 'border-red-400/55 bg-red-500/10 ring-1 ring-red-400/25 focus:border-red-400/70 focus:ring-red-400/30'
+                                        : 'border-white/15 focus:border-violet-400/60 focus:bg-violet-500/15 focus:ring-2 focus:ring-violet-400/25'"
+                                    x-bind:value="digits[{{ $index }}]"
+                                    x-on:input="onInput({{ $index }}, $event)"
+                                    x-on:keydown="onKeydown({{ $index }}, $event)"
+                                />
+                            @endforeach
+                        </div>
+                        <div
+                            class="mt-4 rounded-xl border border-red-400/35 bg-red-500/10 px-4 py-3 text-center"
+                            role="alert"
+                            x-show="otpHasError()"
+                            x-cloak
+                        >
+                            <p class="text-sm font-semibold text-red-200" x-text="verificationCodeMessage"></p>
+                            <p class="mt-1 text-xs text-red-200/80">{{ __('Try again or use Resend code below.') }}</p>
+                        </div>
+                    </div>
+                    <x-ui.button
+                        type="submit"
+                        class="w-full"
+                        wire:loading.attr="disabled"
+                        wire:target="verifyRegistration"
+                        x-bind:disabled="digits.join('').length < 6"
+                    >
                         <span wire:loading.remove wire:target="verifyRegistration">{{ __('Verify and continue') }}</span>
                         <span wire:loading wire:target="verifyRegistration">{{ __('Verifying…') }}</span>
                     </x-ui.button>
@@ -131,6 +256,20 @@
                     :placeholder="__('Enter your full name')"
                     :error="$errors->first('name')"
                 />
+
+                @if ($signup_account_type === 'agency')
+                    <x-ui.input
+                        class="md:col-span-2"
+                        wire:model.defer="agency_name"
+                        name="agency_name"
+                        :label="__('Agency name')"
+                        type="text"
+                        required
+                        autocomplete="organization"
+                        :placeholder="__('Enter your agency name')"
+                        :error="$errors->first('agency_name')"
+                    />
+                @endif
 
                 <x-ui.input
                     wire:model.defer="email"
@@ -190,6 +329,8 @@
             <x-ui.checkbox wire:model.defer="accept_terms" name="accept_terms" value="1" :checked="$accept_terms" labelClass="text-slate-200">
                 {{ __('I agree to the') }}
                 <a href="{{ route('guest.terms-of-use') }}" class="font-semibold transition hover:opacity-90" style="color: var(--theme-link-color);" onmouseover="this.style.color='var(--theme-link-hover-color)'" onmouseout="this.style.color='var(--theme-link-color)'" wire:navigate>{{ __('Terms & Conditions') }}</a>
+                {{ __('and') }}
+                <a href="{{ route('guest.privacy-policy') }}" class="font-semibold transition hover:opacity-90" style="color: var(--theme-link-color);" onmouseover="this.style.color='var(--theme-link-hover-color)'" onmouseout="this.style.color='var(--theme-link-color)'" wire:navigate>{{ __('Privacy Policy') }}</a>
             </x-ui.checkbox>
             @if ($errors->first('accept_terms'))
                 <p class="-mt-3 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('accept_terms') }}</p>

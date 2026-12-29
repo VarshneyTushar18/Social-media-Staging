@@ -98,7 +98,7 @@ class AdminAgencyListQuery
                 'manual_grant' => AdminAgencyStatus::isManualGrant($owner),
                 'last_active' => $lastActive,
                 'is_internal' => AdminAgencyConfig::isInternalAgency($agency),
-                'display_name' => trim((string) $agency->name) !== '' ? $agency->name : ($owner?->name ?? __('Agency')),
+                'display_name' => $agency->displayName(),
             ];
         });
 
