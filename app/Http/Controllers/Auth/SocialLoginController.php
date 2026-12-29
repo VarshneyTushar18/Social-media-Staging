@@ -86,7 +86,7 @@ class SocialLoginController extends Controller
         }
 
         $guard = app(StatefulGuard::class);
-        $guard->login($user, true);
+        $guard->login($user, false);
         $request->session()->regenerate();
 
         return redirect()->to(app(AgencyOnboarding::class)->postAuthRedirectPath($user));

@@ -22,8 +22,6 @@ class LoginPage extends Component
 
     public string $password = '';
 
-    public bool $remember = false;
-
     public string $captchaToken = '';
 
     public function mount(): void
@@ -112,7 +110,7 @@ class LoginPage extends Component
 
             request()->session()->put([
                 'login.id' => $user->getKey(),
-                'login.remember' => $this->remember,
+                'login.remember' => false,
                 'url.intended' => $intendedUrl,
             ]);
 
@@ -121,7 +119,7 @@ class LoginPage extends Component
             return redirect()->route('two-factor.login');
         }
 
-        $guard->login($user, $this->remember);
+        $guard->login($user, false);
         request()->session()->regenerate();
 
         if ($redirect = $this->completeIntendedEmailVerification($user)) {

@@ -142,6 +142,8 @@ class InstallerService
             'DB_USERNAME' => (string) ($data['db_username'] ?? ''),
             'DB_PASSWORD' => (string) ($data['db_password'] ?? ''),
             'SESSION_DRIVER' => $installed ? (string) config('installer.final_session_driver', 'database') : 'file',
+            'SESSION_LIFETIME' => '120',
+            'SESSION_EXPIRE_ON_CLOSE' => 'true',
             'SESSION_PATH' => $sessionPath,
             'SESSION_COOKIE' => $sessionCookie,
             'SESSION_SECURE_COOKIE' => $secureSessionCookie ? 'true' : 'false',

@@ -24,6 +24,9 @@
             layoutTickCount: 0,
             lastLayoutWidth: 0,
             registerBridge() {
+                // The Vite bundle keeps Highcharts on the bridge and does not set window.Highcharts.
+                window.Highcharts = window.Highcharts || window.StackpostsHighcharts?.lib;
+
                 window.StackpostsHighcharts = {
                     lib: window.Highcharts,
                     render: (elOrId, options = {}) => {
@@ -342,11 +345,7 @@
                 }, options), theme);
             },
             ensureLibrary() {
-                if (window.StackpostsHighcharts) {
-                    return Promise.resolve(this.registerBridge());
-                }
-
-                if (window.Highcharts) {
+                if (window.Highcharts || window.StackpostsHighcharts?.lib) {
                     return Promise.resolve(this.registerBridge());
                 }
 
