@@ -38,21 +38,7 @@ class AppSocialServiceProvider extends ServiceProvider
 
     protected function projectHasSocialAgent(): bool
     {
-        $user = auth()->user();
-
-        if (! $user || ! app(AgencyOnboarding::class)->isComplete($user)) {
-            return false;
-        }
-
-        $project = app(AgencyOnboarding::class)->activeProject($user);
-
-        if (! $project) {
-            return true;
-        }
-
-        $enabled = app(AgencyOnboarding::class)->enabledAgentsForProject($user);
-
-        return in_array('social', $enabled, true);
+        return app(AgencyOnboarding::class)->shouldShowAgentNavItem('social');
     }
 
     /**

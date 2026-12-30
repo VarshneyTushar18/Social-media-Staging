@@ -18,6 +18,21 @@ class PortalCreditAccess
         'website' => ['website_builder_%'],
     ];
 
+    public static function userCanManagePortalBilling(?User $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+
+        if ($user->isTeamProvisionedMember()) {
+            return false;
+        }
+
+        $ownerUserId = TeamWorkspaceAccess::workspaceOwnerUserId($user);
+
+        return $ownerUserId <= 0 || (int) $user->id === $ownerUserId;
+    }
+
     public static function userCanViewPortalCredits(?User $user): bool
     {
         if ($user === null) {

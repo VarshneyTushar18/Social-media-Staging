@@ -111,8 +111,10 @@ class AgencyOnboarding
 
             if ($team) {
                 session(['portal_team_id' => (int) $team->id]);
+            }
 
-                return route('portal.teams', ['team' => $team->id]);
+            if (Route::has('portal.dashboard')) {
+                return route('portal.dashboard');
             }
         }
 
@@ -146,8 +148,10 @@ class AgencyOnboarding
 
             if ($team) {
                 session(['portal_team_id' => (int) $team->id]);
+            }
 
-                return route('portal.teams', ['team' => $team->id]);
+            if (Route::has('portal.dashboard')) {
+                return route('portal.dashboard');
             }
         }
 
@@ -844,7 +848,11 @@ class AgencyOnboarding
             return AgentCatalog::get($agentKey) !== null;
         }
 
-        return in_array($agentKey, $this->enabledAgentsForProject($user), true);
+        if (! in_array($agentKey, $this->enabledAgentsForProject($user), true)) {
+            return false;
+        }
+
+        return TeamWorkspaceAccess::userCanAccessAgent($user, $agentKey);
     }
 
     /**
@@ -951,15 +959,9 @@ class AgencyOnboarding
      */
     protected function applyTeamAgentFilter(User $user, array $projectAgents): array
     {
-        // Per-project agent selection applies to owners and self-serve users; only
-        // team-provisioned members are limited by the team agent toggles.
-        if (! $user->isTeamProvisionedMember()) {
-            return $projectAgents;
-        }
-
         $team = TeamWorkspaceAccess::teamForAgentScope($user);
 
-        if (! $team) {
+        if (! $team || TeamWorkspaceAccess::userBypassesWorkspaceRestrictions($user, $team)) {
             return $projectAgents;
         }
 
@@ -1243,7 +1245,7 @@ class AgencyOnboarding
         }
 
         $agents = collect($this->enabledAgentsForProject($user))
-            ->filter(fn (string $key): bool => AgentCatalog::isLive($key))
+            ->filter(fn (string $key): bool => AgentCatalog::isLive($key) && $this->shouldShowAgentNavItem($key))
             ->map(function (string $key): ?array {
                 $agent = AgentCatalog::get($key);
 

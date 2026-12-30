@@ -25,7 +25,9 @@ class TeamMemberProvisionedNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $link = route('portal.teams', ['team' => $this->team->id]);
+        $link = \Illuminate\Support\Facades\Route::has('portal.dashboard')
+            ? route('portal.dashboard')
+            : route('portal.teams', ['team' => $this->team->id]);
         $teamDisplayName = self::displayTeamNameForEmail((string) $this->team->name);
 
         return (new MailMessage)

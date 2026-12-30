@@ -3,7 +3,7 @@
     $limitMb = (int) ($metrics['limit_mb'] ?? 0);
     $limitBytes = $limitMb > 0 ? $limitMb * 1024 * 1024 : 0;
     $usagePercentExact = $limitBytes > 0 ? ($storageBytes / $limitBytes) * 100 : null;
-    $usagePercentBar = $usagePercentExact !== null ? min(100, max(1, (int) round($usagePercentExact))) : 8;
+    $usagePercentBar = $usagePercentExact !== null ? min(100, max(0, $usagePercentExact)) : 0;
 
     $formatBytes = static function (int $bytes): string {
         if ($bytes >= 1073741824) {
@@ -28,8 +28,8 @@
     $usageCaption = match (true) {
         $limitMb <= 0 => __('No storage limit on this workspace.'),
         $usagePercentExact === null => __(':used of :limit MB', ['used' => $storageLabel, 'limit' => $limitDisplayMb]),
-        $usagePercentExact > 0 && $usagePercentExact < 1 => __('Less than 1% of :limit MB', ['limit' => $limitDisplayMb]),
-        default => __(':percent% of :limit MB', [
+        $usagePercentExact > 0 && $usagePercentExact < 1 => __('Less than 1% of :limit MB used', ['limit' => $limitDisplayMb]),
+        default => __(':percent% of :limit MB used', [
             'percent' => number_format($usagePercentExact, $usagePercentExact >= 10 ? 0 : 1),
             'limit' => $limitDisplayMb,
         ]),
@@ -54,10 +54,10 @@
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="min-w-0">
             <h2 class="text-lg font-semibold tracking-[-0.03em]" style="color: var(--theme-header-text-color);">{{ __('Files and storage') }}</h2>
-            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Your library at a glance.') }}</p>
+            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Storage usage and asset mix.') }}</p>
         </div>
-        <x-ui.button :href="$item['route'] ?? route('portal.files.index')" size="sm" variant="outline" wire:navigate>
-            {{ __('Manage files') }}
+        <x-ui.button :href="$item['route'] ?? route('portal.files.index')" size="sm" wire:navigate>
+            {{ __('Open files') }}
         </x-ui.button>
     </div>
 
@@ -66,7 +66,7 @@
             class="flex min-h-[12rem] flex-col justify-between rounded-[1.2rem] border px-5 py-5 sm:px-6"
             style="border-color: rgba(var(--theme-border-color-rgb), 0.48); background: color-mix(in srgb, var(--theme-surface-overlay) 92%, transparent);"
         >
-            <p class="text-sm font-medium" style="color: var(--theme-muted-text-color);">{{ __('Storage used') }}</p>
+            <p class="text-sm font-medium" style="color: var(--theme-muted-text-color);">{{ __('Storage usage') }}</p>
             <p class="mt-3 text-[2rem] font-semibold tracking-[-0.04em] sm:text-[2.15rem]" style="color: var(--theme-header-text-color);">{{ $storageLabel }}</p>
             <div class="mt-5 h-2 overflow-hidden rounded-full" style="background: rgba(var(--theme-border-color-rgb), 0.32);">
                 <div
@@ -78,10 +78,11 @@
         </div>
 
         <div
-            class="rounded-[1.2rem] border px-5 py-5 sm:px-6"
+            class="flex min-h-[12rem] flex-col rounded-[1.2rem] border px-5 py-5 sm:px-6"
             style="border-color: rgba(var(--theme-border-color-rgb), 0.48); background: color-mix(in srgb, var(--theme-surface-overlay) 92%, transparent);"
         >
-            <div class="space-y-5">
+            <p class="text-sm font-medium" style="color: var(--theme-muted-text-color);">{{ __('Asset mix') }}</p>
+            <div class="mt-5 flex flex-1 flex-col justify-center space-y-5">
                 @foreach ($breakdownKeys as $category)
                     @php
                         $bytes = (int) ($storageByCategory[$category] ?? 0);
@@ -92,7 +93,11 @@
                         <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                             <span class="font-medium" style="color: var(--theme-header-text-color);">{{ $categoryLabels[$category] }}</span>
                             <span style="color: var(--theme-muted-text-color);">
-                                {{ $formatBytes($bytes) }}{{ $breakdownTotal > 0 ? ' ('.$share.'%)' : '' }}
+                                @if ($breakdownTotal > 0)
+                                    {{ $formatBytes($bytes) }} — {{ $share }}%
+                                @else
+                                    {{ $formatBytes($bytes) }}
+                                @endif
                             </span>
                         </div>
                         <div class="h-2.5 overflow-hidden rounded-full" style="background: rgba(var(--theme-border-color-rgb), 0.28);">
@@ -107,11 +112,12 @@
         </div>
     </div>
 
-    <div class="mt-4 grid gap-3 sm:grid-cols-3">
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ([
+            ['value' => number_format((int) ($metrics['total'] ?? 0)), 'label' => __('All entries')],
             ['value' => number_format((int) ($metrics['files'] ?? 0)), 'label' => __('Files')],
             ['value' => number_format((int) ($metrics['folders'] ?? 0)), 'label' => __('Folders')],
-            ['value' => $averageFileLabel, 'label' => __('Average file size')],
+            ['value' => $averageFileLabel, 'label' => __('Avg file size')],
         ] as $stat)
             <div
                 class="rounded-[1.1rem] border px-4 py-4 text-center"

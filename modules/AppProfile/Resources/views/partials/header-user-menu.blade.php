@@ -1,7 +1,7 @@
 @auth
     @php($user = auth()->user())
     @php($isPortal = request()->routeIs('portal.*'))
-    @php($hasBillingAccess = $user?->hasActivePlan())
+    @php($hasBillingAccess = $user?->hasActivePlan() && \Modules\AppCredits\Support\PortalCreditAccess::userCanManagePortalBilling($user))
 
     <x-ui.dropdown-menu align="right" width="auto" class="min-w-[16rem]">
         <x-slot:trigger>

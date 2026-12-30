@@ -8,8 +8,9 @@
         $creditSummary = $user?->creditSummary() ?? ['limit' => null, 'used' => 0, 'remaining' => null, 'unlimited' => true];
         $creditMeter = \Modules\AppCredits\Support\CreditQuotaMeter::fromSummary($creditSummary);
         $upgradeLabel = $hasBillingAccess ? __('Upgrade plan') : __('Choose plan');
-        $packagesUrl = Route::has('portal.packages') ? route('portal.packages') : null;
-        $creditsUrl = Route::has('portal.credits') ? route('portal.credits') : null;
+        $canManageBilling = \Modules\AppCredits\Support\PortalCreditAccess::userCanManagePortalBilling($user);
+        $packagesUrl = $canManageBilling && Route::has('portal.packages') ? route('portal.packages') : null;
+        $creditsUrl = $canManageBilling && Route::has('portal.credits') ? route('portal.credits') : null;
         $creditsCompactLabel = $creditSummary['unlimited']
             ? __('Unlimited')
             : ($creditMeter['remaining'] !== null || ($creditSummary['remaining'] ?? null) !== null

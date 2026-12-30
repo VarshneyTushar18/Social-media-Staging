@@ -1,5 +1,8 @@
 @php
     $hasActivity = $logs->isNotEmpty();
+    $todayCount = (int) ($metrics['today'] ?? 0);
+    $weekCount = (int) ($metrics['week'] ?? 0);
+    $loadedCount = (int) ($metrics['loaded'] ?? $logs->count());
 @endphp
 
 <section
@@ -9,9 +12,25 @@
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="min-w-0">
             <h2 class="text-lg font-semibold tracking-[-0.03em]" style="color: var(--theme-header-text-color);">{{ __('Recent activity') }}</h2>
-            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Your actions, day by day.') }}</p>
+            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Your account actions, day by day.') }}</p>
         </div>
-        <x-ui.button :href="$route" size="sm" variant="outline" wire:navigate>{{ __('Open log') }}</x-ui.button>
+        <x-ui.button :href="$route" size="sm" wire:navigate>{{ __('Open log') }}</x-ui.button>
+    </div>
+
+    <div class="mt-6 grid gap-3 sm:grid-cols-3">
+        @foreach ([
+            ['value' => $todayCount, 'label' => __('Today')],
+            ['value' => $weekCount, 'label' => __('Last 7 days')],
+            ['value' => $loadedCount, 'label' => __('Entries loaded')],
+        ] as $stat)
+            <div
+                class="rounded-[1.1rem] border px-4 py-4 text-center"
+                style="border-color: rgba(var(--theme-border-color-rgb), 0.45); background: color-mix(in srgb, var(--theme-surface-overlay) 90%, transparent);"
+            >
+                <p class="text-[1.35rem] font-semibold tracking-[-0.03em]" style="color: var(--theme-header-text-color);">{{ number_format($stat['value']) }}</p>
+                <p class="mt-1 text-xs" style="color: var(--theme-muted-text-color);">{{ $stat['label'] }}</p>
+            </div>
+        @endforeach
     </div>
 
     @if ($hasActivity)
@@ -34,9 +53,9 @@
             class="mt-6 flex min-h-[10rem] flex-col items-center justify-center rounded-[1.2rem] border border-dashed px-6 py-10 text-center"
             style="border-color: rgba(var(--theme-border-color-rgb), 0.55); background: color-mix(in srgb, var(--theme-surface-overlay) 85%, transparent);"
         >
-            <p class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('No activity yet') }}</p>
+            <p class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('No activity recorded yet') }}</p>
             <p class="mt-2 max-w-md text-sm leading-6" style="color: var(--theme-muted-text-color);">
-                {{ __('Create a post or upload a file and it will appear here.') }}
+                {{ __('Your actions will appear here.') }}
             </p>
         </div>
     @endif

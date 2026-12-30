@@ -60,7 +60,7 @@ class Dashboard extends Component
                 $items,
                 fn (array $item): bool => in_array($item['id'] ?? '', $allowed, true)
             ));
-        } elseif ($user?->isTeamProvisionedMember()) {
+        } elseif ($user !== null && ! AgencyWorkspaceDashboard::usesOwnerLayout($user)) {
             $allowed = [
                 'app-files.storage-summary',
                 'admin-user.activity-summary',

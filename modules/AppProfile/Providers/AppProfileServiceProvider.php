@@ -49,13 +49,26 @@ class AppProfileServiceProvider extends ServiceProvider
                 $agencyName = $ownerUserId > 0
                     ? (string) (Agency::query()->where('owner_user_id', $ownerUserId)->value('name') ?: '')
                     : '';
-                $activeTeam = $user ? TeamWorkspaceAccess::activeTeam($user) : null;
+                $activeTeam = $user ? TeamWorkspaceAccess::resolveTeam($user) : null;
+                $activeTeam?->loadMissing('owner');
+                $workspaceLabel = (string) ($activeTeam?->name ?: '');
+
+                if ($workspaceLabel === '' && $activeTeam?->owner) {
+                    $ownerDisplay = (string) ($activeTeam->owner->name ?: $activeTeam->owner->username ?: '');
+                    $workspaceLabel = $ownerDisplay !== ''
+                        ? __(':name\'s Team', ['name' => $ownerDisplay])
+                        : __('Workspace');
+                } elseif ($workspaceLabel === '') {
+                    $workspaceLabel = __('Workspace');
+                }
 
                 return [
                     'user' => $user,
                     'billingUser' => $billingUser,
+                    'dateBadge' => mb_strtoupper(now()->translatedFormat('j F Y')),
+                    'roleLabel' => __('Team member'),
                     'todayLabel' => now()->translatedFormat('l, j F Y'),
-                    'workspaceTeamName' => (string) ($activeTeam?->name ?: __('Workspace')),
+                    'workspaceTeamName' => $workspaceLabel,
                     'agencyName' => $agencyName !== '' ? $agencyName : __('Agency'),
                     'planName' => $billingUser?->plan?->name ?? __('No plan assigned'),
                     'planExpiryLabel' => $billingUser?->plan_expires_at

@@ -59,13 +59,7 @@ class AppEmailMarketingServiceProvider extends ServiceProvider
 
     protected function projectHasEmailAgent(): bool
     {
-        $user = auth()->user();
-
-        if ($user === null) {
-            return false;
-        }
-
-        return in_array('email', app(AgencyOnboarding::class)->enabledAgentsForProject($user), true);
+        return app(AgencyOnboarding::class)->shouldShowAgentNavItem('email');
     }
 
     /**

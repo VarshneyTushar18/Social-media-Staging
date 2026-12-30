@@ -565,6 +565,112 @@ class TeamWorkspaceAccess
         return in_array($permission, self::permissionsForUser($user, $team), true);
     }
 
+    public static function userBypassesWorkspaceRestrictions(?User $user, ?Team $team): bool
+    {
+        return $user !== null
+            && $team !== null
+            && (int) $team->owner_user_id === (int) $user->id;
+    }
+
+    public static function teamHasAgentFeature(?Team $team, string $agentKey, string $moduleKey): bool
+    {
+        if (! $team) {
+            return true;
+        }
+
+        $featureKey = TeamAgentModuleCatalog::featureStorageKey($agentKey, $moduleKey);
+        $stored = self::storedEnabledAgentFeatures($team);
+
+        if ($stored === null) {
+            return true;
+        }
+
+        return in_array($featureKey, $stored, true);
+    }
+
+    public static function userHasAnyPermissionForRegistryModule(?User $user, ?Team $team, string $moduleKey): bool
+    {
+        if (self::userBypassesWorkspaceRestrictions($user, $team)) {
+            return true;
+        }
+
+        if (! self::teamHasModule($team, $moduleKey)) {
+            return false;
+        }
+
+        $enabledModules = self::enabledModules($team);
+        $foundPermission = false;
+
+        foreach (array_keys(TeamPermissionRegistry::permissionLabels($enabledModules)) as $permissionKey) {
+            if (TeamPermissionRegistry::permissionModule($permissionKey) !== $moduleKey) {
+                continue;
+            }
+
+            $foundPermission = true;
+
+            if (self::hasPermission($user, $permissionKey, $team)) {
+                return true;
+            }
+        }
+
+        $accessKey = $moduleKey.'.access';
+
+        if (TeamPermissionRegistry::hasPermission($accessKey) && in_array($moduleKey, $enabledModules, true)) {
+            $foundPermission = true;
+
+            if (self::hasPermission($user, $accessKey, $team)) {
+                return true;
+            }
+        }
+
+        return ! $foundPermission;
+    }
+
+    public static function userCanAccessAgentModule(?User $user, ?Team $team, string $agentKey, array $module): bool
+    {
+        $moduleKey = (string) ($module['key'] ?? '');
+        $type = (string) ($module['type'] ?? 'registry');
+
+        if ($type === 'registry') {
+            return self::userHasAnyPermissionForRegistryModule($user, $team, $moduleKey);
+        }
+
+        if (! self::teamHasAgentFeature($team, $agentKey, $moduleKey)) {
+            return false;
+        }
+
+        $permissionKey = $agentKey.'.'.$moduleKey.'.access';
+
+        return self::hasPermission($user, $permissionKey, $team);
+    }
+
+    public static function userCanAccessAgent(?User $user, string $agentKey): bool
+    {
+        if (! $user || ! class_exists(TeamAgentModuleCatalog::class)) {
+            return true;
+        }
+
+        $team = self::teamForAgentScope($user);
+
+        if (! $team || self::userBypassesWorkspaceRestrictions($user, $team)) {
+            return true;
+        }
+
+        $definition = TeamAgentModuleCatalog::agents()[$agentKey] ?? null;
+
+        if ($definition === null) {
+            return false;
+        }
+
+        foreach ($definition['modules'] as $module) {
+            if (self::userCanAccessAgentModule($user, $team, $agentKey, $module)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function managedAccountIds(?User $user, ?Team $team = null): ?array
     {
         if (! $user) {
@@ -669,10 +775,4 @@ class TeamWorkspaceAccess
         return [];
     }
 
-    protected static function userBypassesWorkspaceRestrictions(?User $user, ?Team $team): bool
-    {
-        return $user !== null
-            && $team !== null
-            && (int) $team->owner_user_id === (int) $user->id;
-    }
 }

@@ -92,9 +92,7 @@ class WebsiteTeamAccess
             return true;
         }
 
-        // Project-enabled website is enough for owners and direct accounts; team
-        // agent toggles only gate provisioned members (same as portal agent list).
-        if ($user !== null && ! $user->isTeamProvisionedMember()) {
+        if (TeamWorkspaceAccess::userBypassesWorkspaceRestrictions($user, $team)) {
             return true;
         }
 
