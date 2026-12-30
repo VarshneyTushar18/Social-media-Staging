@@ -4,19 +4,19 @@
     @include(theme_view('partials.head', 'guest'), ['title' => $pageTitle ?? null])
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
     <style>
-        html[data-theme-resolved='light'] .marketing-brand-logo-dark {
+        html[data-theme-resolved='light'] .marketing-brand-logo-light {
             display: block;
         }
 
-        html[data-theme-resolved='light'] .marketing-brand-logo-light {
+        html[data-theme-resolved='light'] .marketing-brand-logo-dark {
             display: none;
         }
 
-        html[data-theme-resolved='dark'] .marketing-brand-logo-light {
+        html[data-theme-resolved='dark'] .marketing-brand-logo-dark {
             display: block;
         }
 
-        html[data-theme-resolved='dark'] .marketing-brand-logo-dark {
+        html[data-theme-resolved='dark'] .marketing-brand-logo-light {
             display: none;
         }
     </style>

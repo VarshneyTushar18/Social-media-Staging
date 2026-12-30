@@ -36,7 +36,7 @@
                         value-field="url"
                         :label="__('Website logo dark')"
                         :error="$errors->first('website_logo_dark')"
-                        :help="__('Choose the logo used on dark or high-contrast surfaces.')"
+                        :help="__('Shown in dark mode and on dark backgrounds (usually a light/white mark). Also used for the collapsed sidebar icon in dark mode.')"
                         :dialog-title="__('Choose dark logo')"
                     />
 
@@ -46,7 +46,7 @@
                         value-field="url"
                         :label="__('Website logo light')"
                         :error="$errors->first('website_logo_light')"
-                        :help="__('Choose the logo used on light surfaces when an alternate version is needed.')"
+                        :help="__('Shown in light mode and on light backgrounds (usually your full-color or dark ink mark). Also used for the collapsed sidebar icon in light mode.')"
                         :dialog-title="__('Choose light logo')"
                     />
                 </div>
@@ -58,7 +58,7 @@
                         value-field="url"
                         :label="__('Website logo brand dark')"
                         :error="$errors->first('website_logo_brand_dark')"
-                        :help="__('Used by guest headers, auth layouts, and shared brand blocks on dark surfaces.')"
+                        :help="__('Full wordmark in dark mode: admin/portal sidebar, guest headers, and login pages.')"
                         :dialog-title="__('Choose dark brand logo')"
                     />
 
@@ -68,7 +68,7 @@
                         value-field="url"
                         :label="__('Website logo brand light')"
                         :error="$errors->first('website_logo_brand_light')"
-                        :help="__('Use this when your brand mark needs a dedicated version for light surfaces.')"
+                        :help="__('Full wordmark in light mode: admin/portal sidebar, guest headers, and login pages.')"
                         :dialog-title="__('Choose light brand logo')"
                     />
                 </div>

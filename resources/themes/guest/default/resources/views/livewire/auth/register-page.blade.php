@@ -243,9 +243,31 @@
             </div>
         @else
         <form wire:submit.prevent="register" onsubmit="return false;" class="flex flex-col gap-6">
-            <div class="grid gap-5 md:grid-cols-2">
+            <x-ui.select-menu
+                wire:model.live="signup_account_type"
+                name="signup_account_type"
+                :label="__('Sign up as')"
+                :value="$signup_account_type"
+                :error="$errors->first('signup_account_type')"
+                :options="[
+                    [
+                        'value' => 'individual',
+                        'label' => __('Individual'),
+                        'description' => __('Personal brand, freelancer, or solo marketer'),
+                        'icon' => 'fa-solid fa-user',
+                    ],
+                    [
+                        'value' => 'agency',
+                        'label' => __('Agency'),
+                        'description' => __('Client workspaces, teams, and multi-project delivery'),
+                        'icon' => 'fa-solid fa-building',
+                    ],
+                ]"
+            />
+
+            <div class="grid gap-5 sm:grid-cols-2" wire:key="register-fields-{{ $signup_account_type }}">
                 <x-ui.input
-                    class="md:col-span-2"
+                    @class(['sm:col-span-2' => $signup_account_type !== 'agency'])
                     wire:model.defer="name"
                     name="name"
                     :label="__('Full Name')"
@@ -259,7 +281,6 @@
 
                 @if ($signup_account_type === 'agency')
                     <x-ui.input
-                        class="md:col-span-2"
                         wire:model.defer="agency_name"
                         name="agency_name"
                         :label="__('Agency name')"
@@ -314,23 +335,22 @@
                     :placeholder="__('Confirm your password')"
                     :error="$errors->first('password_confirmation')"
                 />
-
-                <x-ui.timezone-select
-                    class="md:col-span-2"
-                    wire:model.defer="timezone"
-                    name="timezone"
-                    :label="__('Timezone')"
-                    :error="$errors->first('timezone')"
-                    :value="$selectedTimezone"
-                    :placeholder="__('Select your timezone')"
-                />
             </div>
+
+            <x-ui.timezone-select
+                wire:model.defer="timezone"
+                name="timezone"
+                :label="__('Timezone')"
+                :error="$errors->first('timezone')"
+                :value="$selectedTimezone"
+                :placeholder="__('Select your timezone')"
+            />
 
             <x-ui.checkbox wire:model.defer="accept_terms" name="accept_terms" value="1" :checked="$accept_terms" labelClass="text-slate-200">
                 {{ __('I agree to the') }}
-                <a href="{{ route('guest.terms-of-use') }}" class="font-semibold transition hover:opacity-90" style="color: var(--theme-link-color);" onmouseover="this.style.color='var(--theme-link-hover-color)'" onmouseout="this.style.color='var(--theme-link-color)'" wire:navigate>{{ __('Terms & Conditions') }}</a>
+                <a href="{{ route('guest.terms-of-use') }}" class="font-semibold underline decoration-violet-400/60 underline-offset-2 transition hover:opacity-90" style="color: var(--theme-link-color);" wire:navigate>{{ __('Terms & Conditions') }}</a>
                 {{ __('and') }}
-                <a href="{{ route('guest.privacy-policy') }}" class="font-semibold transition hover:opacity-90" style="color: var(--theme-link-color);" onmouseover="this.style.color='var(--theme-link-hover-color)'" onmouseout="this.style.color='var(--theme-link-color)'" wire:navigate>{{ __('Privacy Policy') }}</a>
+                <a href="{{ route('guest.privacy-policy') }}" class="font-semibold underline decoration-violet-400/60 underline-offset-2 transition hover:opacity-90" style="color: var(--theme-link-color);" wire:navigate>{{ __('Privacy Policy') }}</a>
             </x-ui.checkbox>
             @if ($errors->first('accept_terms'))
                 <p class="-mt-3 text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('accept_terms') }}</p>
@@ -340,30 +360,8 @@
                 @include(theme_view('livewire.auth.partials.captcha', 'guest'))
             @endif
 
-            <x-ui.select-menu
-                wire:model.live="signup_account_type"
-                name="signup_account_type"
-                :label="__('Sign up as')"
-                :value="$signup_account_type"
-                :error="$errors->first('signup_account_type')"
-                :options="[
-                    [
-                        'value' => 'individual',
-                        'label' => __('Individual'),
-                        'description' => __('Personal brand, freelancer, or solo marketer'),
-                        'icon' => 'fa-solid fa-user',
-                    ],
-                    [
-                        'value' => 'agency',
-                        'label' => __('Agency'),
-                        'description' => __('Client workspaces, teams, and multi-project delivery'),
-                        'icon' => 'fa-solid fa-building',
-                    ],
-                ]"
-            />
-
             <div class="pt-1">
-                <x-ui.button type="submit" class="w-full" data-test="register-user-button" wire:loading.attr="disabled" wire:target="register">
+                <x-ui.button type="submit" class="guest-register-submit w-full !border-0 !bg-[#9061FF] !text-white shadow-[0_12px_40px_-16px_rgba(144,97,255,0.85)] hover:!bg-[#7c4dff]" data-test="register-user-button" wire:loading.attr="disabled" wire:target="register">
                     <span wire:loading.remove wire:target="register">{{ __('Sign Up') }}</span>
                     <span wire:loading wire:target="register">{{ __('Creating account...') }}</span>
                 </x-ui.button>
@@ -373,7 +371,7 @@
 
         <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-white/70">
             <span>{{ __('Already have an account?') }}</span>
-            <a href="{{ route('login') }}" class="font-semibold transition hover:opacity-90" style="color: var(--theme-link-color);" onmouseover="this.style.color='var(--theme-link-hover-color)'" onmouseout="this.style.color='var(--theme-link-color)'" wire:navigate>{{ __('Sign in') }}</a>
+            <a href="{{ route('login') }}" class="font-semibold underline decoration-violet-400/60 underline-offset-2 transition hover:opacity-90" style="color: var(--theme-link-color);" wire:navigate>{{ __('Sign in') }}</a>
         </div>
     </div>
 </div>

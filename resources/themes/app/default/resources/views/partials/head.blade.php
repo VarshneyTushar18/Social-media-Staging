@@ -325,6 +325,19 @@
         -webkit-backdrop-filter: none !important;
         backdrop-filter: none !important;
     }
+
+    .theme-brand-logo-light,
+    .theme-brand-logo-dark {
+        display: none;
+    }
+
+    html[data-theme-resolved='light'] .theme-brand-logo-light {
+        display: block;
+    }
+
+    html[data-theme-resolved='dark'] .theme-brand-logo-dark {
+        display: block;
+    }
 </style>
 
 @include(theme_view('partials.embed-code-head', 'app'))

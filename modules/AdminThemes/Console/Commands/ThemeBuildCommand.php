@@ -30,6 +30,13 @@ class ThemeBuildCommand extends Command
 
         $this->line($result->output());
 
+        $hotFile = config('themes.vite.hot_file', public_path('hot'));
+
+        if (is_file($hotFile)) {
+            @unlink($hotFile);
+            $this->comment('Removed stale Vite hot file so production uses the new build.');
+        }
+
         return self::SUCCESS;
     }
 }

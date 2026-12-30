@@ -15,19 +15,19 @@
                 border-color: rgba(148, 163, 184, 0.22);
                 background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.94) 100%);
             }
-            html[data-theme-resolved='light'] .auth-brand-logo-dark {
+            html[data-theme-resolved='light'] .auth-brand-logo-light {
                 display: block;
             }
 
-            html[data-theme-resolved='light'] .auth-brand-logo-light {
+            html[data-theme-resolved='light'] .auth-brand-logo-dark {
                 display: none;
             }
 
-            html[data-theme-resolved='dark'] .auth-brand-logo-light {
+            html[data-theme-resolved='dark'] .auth-brand-logo-dark {
                 display: block;
             }
 
-            html[data-theme-resolved='dark'] .auth-brand-logo-dark {
+            html[data-theme-resolved='dark'] .auth-brand-logo-light {
                 display: none;
             }
         </style>
@@ -54,8 +54,8 @@
 
             <div class="relative mx-auto flex min-h-[calc(100vh-4rem)] max-w-5xl flex-col">
                 <div class="flex flex-1 items-center justify-center">
-                    <div class="w-full max-w-[34rem]">
-                        <div class="mx-auto mb-8 flex w-full max-w-[34rem] items-start justify-between gap-4">
+                    <div class="w-full max-w-[38rem]">
+                        <div class="mx-auto mb-8 flex w-full max-w-[38rem] items-start justify-between gap-4">
                             <a href="{{ route('home') }}" class="flex items-center gap-4 text-white/80 transition hover:text-white" wire:navigate>
                                 <img src="{{ $resolvedAuthLogoDark }}" alt="{{ config('app.name', 'Stackposts') }}" class="auth-brand-logo-dark block h-11 w-auto object-contain" onerror="this.onerror=null;this.src='{{ $fallbackAuthLogoDark }}';">
                                 <img src="{{ $resolvedAuthLogoLight }}" alt="{{ config('app.name', 'Stackposts') }}" class="auth-brand-logo-light block h-11 w-auto object-contain" onerror="this.onerror=null;this.src='{{ $fallbackAuthLogoLight }}';">

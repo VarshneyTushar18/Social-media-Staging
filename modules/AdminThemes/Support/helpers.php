@@ -155,9 +155,57 @@ if (! function_exists('theme_shared_asset')) {
     }
 }
 
+if (! function_exists('theme_discard_stale_vite_hot_file')) {
+    /**
+     * Remove a leftover public/hot file when the Vite dev server is not reachable.
+     * Without this, pages load broken asset URLs and never fall back to built CSS.
+     */
+    function theme_discard_stale_vite_hot_file(?string $hotFile = null): void
+    {
+        static $checked = false;
+
+        if ($checked || app()->runningInConsole()) {
+            return;
+        }
+
+        $checked = true;
+        $hotFile ??= config('themes.vite.hot_file', public_path('hot'));
+
+        if (! is_file($hotFile)) {
+            return;
+        }
+
+        $hotUrl = trim((string) file_get_contents($hotFile));
+
+        if ($hotUrl === '') {
+            @unlink($hotFile);
+
+            return;
+        }
+
+        $probeUrl = rtrim($hotUrl, '/').'/@vite/client';
+
+        try {
+            $response = \Illuminate\Support\Facades\Http::timeout(0.4)
+                ->withOptions(['verify' => false])
+                ->get($probeUrl);
+
+            if ($response->successful()) {
+                return;
+            }
+        } catch (Throwable) {
+            // Dev server is down or blocked — drop hot so built assets or browser fallback can run.
+        }
+
+        @unlink($hotFile);
+    }
+}
+
 if (! function_exists('theme_vite')) {
     function theme_vite(?string $area = null, ?array $entryPoints = null): HtmlString
     {
+        theme_discard_stale_vite_hot_file();
+
         $theme = current_theme($area);
         $entryPoints ??= config('themes.vite.entry_points', ['assets/js/app.js']);
         $entryPoints = array_map(

@@ -4,10 +4,12 @@ namespace Modules\AppProfile\Providers;
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Modules\AdminUser\Models\Agency;
 use Modules\AppAgencyOnboarding\Support\AgencyWorkspaceDashboard;
 use Modules\AppCredits\Support\CreditBillingUser;
 use Modules\AppCredits\Support\CreditService;
 use Modules\AppCredits\Support\PortalCreditAccess;
+use Modules\AppTeams\Support\TeamWorkspaceAccess;
 
 class AppProfileServiceProvider extends ServiceProvider
 {
@@ -43,10 +45,18 @@ class AppProfileServiceProvider extends ServiceProvider
                     ? 0
                     : ($limit > 0 ? min(100, (int) round(($used / $limit) * 100)) : 0);
 
+                $ownerUserId = $user ? TeamWorkspaceAccess::workspaceOwnerUserId($user) : 0;
+                $agencyName = $ownerUserId > 0
+                    ? (string) (Agency::query()->where('owner_user_id', $ownerUserId)->value('name') ?: '')
+                    : '';
+                $activeTeam = $user ? TeamWorkspaceAccess::activeTeam($user) : null;
+
                 return [
                     'user' => $user,
                     'billingUser' => $billingUser,
-                    'todayLabel' => now()->translatedFormat('d M Y'),
+                    'todayLabel' => now()->translatedFormat('l, j F Y'),
+                    'workspaceTeamName' => (string) ($activeTeam?->name ?: __('Workspace')),
+                    'agencyName' => $agencyName !== '' ? $agencyName : __('Agency'),
                     'planName' => $billingUser?->plan?->name ?? __('No plan assigned'),
                     'planExpiryLabel' => $billingUser?->plan_expires_at
                         ? __('Expires: :date', ['date' => $billingUser->plan_expires_at->format('Y-m-d')])

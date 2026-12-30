@@ -34,16 +34,16 @@
                 x-on:click="sidebarOpen = false"
             >
                 <img
-                    src="{{ $sidebarBrandDarkUrl }}"
+                    src="{{ $sidebarBrandLightUrl }}"
                     alt="{{ config('app.name', 'Stackposts') }}"
-                    class="block shrink-0 dark:hidden"
+                    class="theme-brand-logo-light shrink-0"
                     style="height: 3rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                     onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                 >
                 <img
-                    src="{{ $sidebarBrandLightUrl }}"
+                    src="{{ $sidebarBrandDarkUrl }}"
                     alt="{{ config('app.name', 'Stackposts') }}"
-                    class="hidden shrink-0 dark:block"
+                    class="theme-brand-logo-dark shrink-0"
                     style="height: 3rem; width: auto; max-width: 100%; object-fit: contain; object-position: left center;"
                     onerror="this.onerror=null;this.src='{{ $sidebarLogoFallback }}';"
                 >

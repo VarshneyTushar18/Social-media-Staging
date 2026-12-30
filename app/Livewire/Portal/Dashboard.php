@@ -60,11 +60,22 @@ class Dashboard extends Component
                 $items,
                 fn (array $item): bool => in_array($item['id'] ?? '', $allowed, true)
             ));
+        } elseif ($user?->isTeamProvisionedMember()) {
+            $allowed = [
+                'app-files.storage-summary',
+                'admin-user.activity-summary',
+            ];
+
+            $items = array_values(array_filter(
+                $items,
+                fn (array $item): bool => in_array($item['id'] ?? '', $allowed, true)
+            ));
         }
 
         $priority = [
             'app-files.storage-summary' => 0,
             'app-files.storage-summary-compact' => 0,
+            'admin-user.activity-summary' => 1,
             'admin-user.activity-summary-compact' => 1,
         ];
 

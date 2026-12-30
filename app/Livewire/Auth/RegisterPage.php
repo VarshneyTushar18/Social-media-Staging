@@ -46,7 +46,7 @@ class RegisterPage extends Component
 
     public string $captchaToken = '';
 
-    public string $signup_account_type = SignupAccountType::Agency;
+    public string $signup_account_type = SignupAccountType::Individual;
 
     public string $pendingToken = '';
 
