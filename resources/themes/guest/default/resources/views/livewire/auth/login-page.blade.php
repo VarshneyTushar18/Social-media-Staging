@@ -62,17 +62,44 @@
         <div class="relative">
             <div class="space-y-2.5">
                 <label for="password" class="block text-sm font-medium" style="color: var(--theme-header-text-color);">{{ __('Password') }}</label>
-                <input
-                    id="password"
-                    wire:model.defer="password"
-                    name="password"
-                    type="password"
-                    required
-                    autocomplete="current-password"
-                    placeholder="{{ __('Password') }}"
-                    class="flex h-11 w-full border px-4 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 placeholder:font-normal placeholder:text-[var(--theme-input-placeholder)] focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
-                    style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text);"
-                >
+                <div class="relative" x-data="{ showPassword: false }">
+                    <style>#password::-ms-reveal { display: none; }</style>
+                    <input
+                        id="password"
+                        wire:model.defer="password"
+                        name="password"
+                        type="password"
+                        x-bind:type="showPassword ? 'text' : 'password'"
+                        required
+                        autocomplete="current-password"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        placeholder="{{ __('Password') }}"
+                        class="flex h-11 w-full border px-4 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 placeholder:font-normal placeholder:text-[var(--theme-input-placeholder)] focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
+                        style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text); padding-inline-end: 3rem;"
+                    >
+                    <button
+                        type="button"
+                        class="cursor-pointer transition hover:opacity-80"
+                        style="position: absolute; inset-block: 0; inset-inline-end: 0.25rem; width: 2.5rem; display: flex; align-items: center; justify-content: center; color: var(--theme-muted-text-color);"
+                        x-on:mousedown.prevent
+                        x-on:click="showPassword = ! showPassword"
+                        aria-controls="password"
+                        aria-label="{{ __('Show password') }}"
+                        x-bind:aria-label="showPassword ? @js(__('Hide password')) : @js(__('Show password'))"
+                        x-bind:title="showPassword ? @js(__('Hide password')) : @js(__('Show password'))"
+                    >
+                        <svg x-show="! showPassword" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                        <svg x-show="showPassword" x-cloak width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A16.6 16.6 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6"></path>
+                            <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path>
+                            <path d="M3 3l18 18"></path>
+                        </svg>
+                    </button>
+                </div>
                 @error('password')
                     <div class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $message }}</div>
                 @enderror
