@@ -341,7 +341,7 @@ class WebsiteSitePreview extends Component
 
         $user = auth()->user();
         if ($user) {
-            GenerateWebsiteAiImagesJob::dispatch($this->websiteSite->id, $user->id);
+            GenerateWebsiteAiImagesJob::dispatch($this->websiteSite->id, (int) $this->websiteSite->owner_user_id);
         }
     }
 

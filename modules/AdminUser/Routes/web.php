@@ -7,6 +7,7 @@ use Modules\AdminUser\Http\Controllers\UserDetailsController;
 use Modules\AdminUser\Http\Controllers\UserExportController;
 use Modules\AdminUser\Http\Controllers\AdminUserLogController;
 use Modules\AdminUser\Http\Controllers\AdminUserReportController;
+use Modules\AdminUser\Http\Controllers\ClearPortalActivityController;
 use Modules\AdminUser\Http\Controllers\PortalActivityController;
 use Modules\AdminUser\Http\Controllers\UserImpersonationController;
 use Modules\AdminUser\Livewire\AccessIdentity;
@@ -85,6 +86,9 @@ Route::middleware(['web', 'auth'])->group(function (): void {
     Route::get('portal/activity', [PortalActivityController::class, 'index'])
         ->middleware('verified')
         ->name('portal.activity');
+    Route::post('portal/activity/clear', ClearPortalActivityController::class)
+        ->middleware('verified')
+        ->name('portal.activity.clear');
 });
 
 Route::prefix('admin/settings')

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Models\AgencyProject;
+use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 
 class WebsiteSite extends Model
 {
@@ -56,6 +57,28 @@ class WebsiteSite extends Model
             ->when(
                 $projectId !== null,
                 fn (Builder $builder): Builder => $builder->where('agency_project_id', $projectId),
+                fn (Builder $builder): Builder => $builder->whereNull('agency_project_id'),
+            );
+    }
+
+    public function scopeForWorkspace(Builder $query, ?AgencyProject $project, ?User $user): Builder
+    {
+        if (! $user) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $ownerIds = WebsiteSiteAccess::siteOwnerUserIdsForListing($user);
+
+        return $query->whereIn('owner_user_id', $ownerIds)
+            ->when(
+                $project?->id,
+                fn (Builder $builder): Builder => $builder->where(function (Builder $scoped) use ($project, $ownerIds): void {
+                    $scoped->where('agency_project_id', (int) $project->id)
+                        ->orWhere(function (Builder $legacy) use ($ownerIds): void {
+                            $legacy->whereNull('agency_project_id')
+                                ->whereIn('owner_user_id', $ownerIds);
+                        });
+                }),
                 fn (Builder $builder): Builder => $builder->whereNull('agency_project_id'),
             );
     }

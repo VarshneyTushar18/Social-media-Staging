@@ -16,21 +16,23 @@ use Modules\AppWebsiteBuilder\Support\WebsiteDomainProviders;
 use Modules\AppWebsiteBuilder\Support\WebsitePublishConfig;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteCard;
+use Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess;
+use Modules\AdminUser\Models\User;
 
 #[Title('Domains')]
 class WebsiteDomains extends Component
 {
     public function mount(): void
     {
-        $onboarding = app(AgencyOnboarding::class);
         $user = auth()->user();
-
-        abort_unless($user && $onboarding->isComplete($user), 403);
-        abort_unless(in_array('website', $onboarding->enabledAgentsForProject($user), true), 403);
+        WebsiteTeamAccess::ensureWebsiteWorkspaceIsReady($user);
+        abort_unless(WebsiteTeamAccess::canManageDomains($user), 403);
     }
 
     public function dismissQueueItem(int $siteId): void
     {
+        abort_unless(WebsiteTeamAccess::canManageDomains(auth()->user()), 403);
+
         $user = auth()->user();
         abort_unless($user, 403);
 
@@ -53,7 +55,7 @@ class WebsiteDomains extends Component
 
     public function unpublishSubdomain(int $siteId): void
     {
-        $this->guardWebsiteAgent();
+        abort_unless(WebsiteTeamAccess::canManageDomains(auth()->user()), 403);
 
         $user = auth()->user();
         abort_unless($user, 403);
@@ -92,7 +94,7 @@ class WebsiteDomains extends Component
     {
         $onboarding = app(AgencyOnboarding::class);
         $user = auth()->user();
-        $project = $onboarding->activeProject($user);
+        $project = WebsiteSiteAccess::activeAgencyProject($user);
 
         if ($project && $project->active_agent !== 'website') {
             $project->forceFill(['active_agent' => 'website'])->save();
@@ -100,8 +102,8 @@ class WebsiteDomains extends Component
 
         $agent = AgentCatalog::get('website') ?? [];
         $queueItems = $this->domainSetupQueueItems($user);
-        $publishedSubdomains = $this->publishedSubdomainItems($user, $project?->id);
-        $publishedCustomDomains = $this->publishedCustomDomainItems($user, $project?->id);
+        $publishedSubdomains = $this->publishedSubdomainItems($user instanceof User ? $user : null, $project);
+        $publishedCustomDomains = $this->publishedCustomDomainItems($user instanceof User ? $user : null, $project);
         $queueSummary = [
             'total' => count($queueItems),
             'pending_dns' => count($queueItems),
@@ -125,14 +127,14 @@ class WebsiteDomains extends Component
     /**
      * @return list<array<string, mixed>>
      */
-    protected function publishedSubdomainItems(?Authenticatable $user, ?int $projectId): array
+    protected function publishedSubdomainItems(?User $user, ?\Modules\AppAgencyOnboarding\Models\AgencyProject $project): array
     {
         if (! $user || ! Schema::hasTable('website_sites')) {
             return [];
         }
 
         $sites = WebsiteSite::query()
-            ->forProject($projectId, (int) $user->getAuthIdentifier())
+            ->forWorkspace($project, $user)
             ->where('status', WebsiteSite::STATUS_PUBLISHED)
             ->whereNull('custom_domain')
             ->whereNotNull('subdomain_slug')
@@ -165,14 +167,14 @@ class WebsiteDomains extends Component
     /**
      * @return list<array<string, mixed>>
      */
-    protected function publishedCustomDomainItems(?Authenticatable $user, ?int $projectId): array
+    protected function publishedCustomDomainItems(?User $user, ?\Modules\AppAgencyOnboarding\Models\AgencyProject $project): array
     {
         if (! $user || ! Schema::hasTable('website_sites')) {
             return [];
         }
 
         $sites = WebsiteSite::query()
-            ->forProject($projectId, (int) $user->getAuthIdentifier())
+            ->forWorkspace($project, $user)
             ->where('status', WebsiteSite::STATUS_PUBLISHED)
             ->whereNotNull('custom_domain')
             ->where('custom_domain', '!=', '')

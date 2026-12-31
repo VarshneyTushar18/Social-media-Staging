@@ -224,6 +224,14 @@ if (! function_exists('credit_workspace_summary')) {
      */
     function credit_workspace_summary(?\Modules\AdminUser\Models\User $actor): array
     {
+        if ($actor === null) {
+            return credit_service()->summary(null);
+        }
+
+        if (\Modules\AppCredits\Support\CreditBillingUser::isWorkspaceMember($actor)) {
+            return credit_service()->summaryForWorkspaceMember($actor);
+        }
+
         $owner = \Modules\AppCredits\Support\CreditBillingUser::resolve($actor);
 
         return credit_service()->summary($owner);

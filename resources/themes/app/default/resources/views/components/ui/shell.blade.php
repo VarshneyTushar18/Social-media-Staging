@@ -174,21 +174,9 @@
                     this.bindPublishingComposerLoadingGuard();
                     this.bindToastBus();
                     this.$nextTick(() => this.syncShellHeaderHeight());
-                    const flashStatus = @js(session('status'));
-                    const flashError = @js(session('error'));
-                    const flashWarning = @js(session('warning'));
-
-                    if (flashStatus) {
-                        this.pushToast({ type: 'success', message: flashStatus });
-                    }
-
-                    if (flashError) {
-                        this.pushToast({ type: 'error', message: flashError });
-                    }
-
-                    if (flashWarning) {
-                        this.pushToast({ type: 'warning', title: this.demoModeTitle, message: flashWarning });
-                    }
+                    this.showSessionFlashToast('success', @js(session('status')));
+                    this.showSessionFlashToast('error', @js(session('error')));
+                    this.showSessionFlashToast('warning', @js(session('warning')), this.demoModeTitle);
                 },
                 bindNavigationLoadingGuard() {
                     if (this.navigationLoadingGuardBound) {
@@ -212,7 +200,10 @@
                         }
                     };
 
-                    window.addEventListener('livewire:navigate', resetSuppression);
+                    window.addEventListener('livewire:navigate', () => {
+                        resetSuppression();
+                        this.clearToasts();
+                    });
                     window.addEventListener('livewire:navigating', resetSuppression);
                     window.addEventListener('livewire:navigated', normalizeState);
                     document.addEventListener('visibilitychange', () => {
@@ -695,6 +686,40 @@
                     }, type === 'error' ? 5200 : 3600);
 
                     toast.timeout = timeout;
+                },
+                showSessionFlashToast(type, message, title = null) {
+                    if (!message || typeof message !== 'string') {
+                        return;
+                    }
+
+                    const storageKey = `app-shell-flash:${type}:${message}`;
+
+                    try {
+                        if (window.sessionStorage?.getItem(storageKey) === '1') {
+                            return;
+                        }
+
+                        window.sessionStorage?.setItem(storageKey, '1');
+                    } catch (error) {
+                        // Ignore storage failures and still show the toast.
+                    }
+
+                    const detail = { type, message };
+
+                    if (title) {
+                        detail.title = title;
+                    }
+
+                    this.pushToast(detail);
+                },
+                clearToasts() {
+                    (this.toasts || []).forEach((toast) => {
+                        if (toast?.timeout) {
+                            clearTimeout(toast.timeout);
+                        }
+                    });
+
+                    this.toasts = [];
                 },
                 dismissToast(id) {
                     const toast = this.toasts.find((item) => item.id === id);

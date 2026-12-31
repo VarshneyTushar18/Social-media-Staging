@@ -7,6 +7,7 @@
     $workspaceAdmin = (bool) ($isWorkspaceAdmin ?? false);
     $selectedTeamId = (int) (($teamModel ?? $team ?? null)?->id ?? 0);
     $embedded = (bool) ($teamsDirectoryEmbedded ?? false);
+    $memberPortal = (bool) ($teamsDirectoryMemberPortal ?? false);
 @endphp
 
 @if ($teamsList->isNotEmpty())
@@ -29,6 +30,7 @@
                     $owner = $directoryTeam->owner;
                     $isSelected = $selectedTeamId > 0 && $selectedTeamId === (int) $directoryTeam->id;
                     $canManageSettings = TeamWorkspaceAccess::userCanManageTeamSettings($directoryUser, $directoryTeam);
+                    $canManageMembersAction = TeamWorkspaceAccess::hasPermission($directoryUser, 'member.manage', $directoryTeam);
                     $canDelete = TeamWorkspaceAccess::userCanDeleteTeam($directoryUser, $directoryTeam);
                     $teamSubtitle = filled($directoryTeam->description)
                         ? $directoryTeam->description
@@ -63,7 +65,10 @@
                         </a>
 
                         <div
-                            class="hidden min-w-0 items-center gap-2 sm:flex sm:w-[9.5rem] sm:shrink-0"
+                            @class([
+                                'flex min-w-0 items-center gap-2 shrink-0',
+                                'sm:w-[9.5rem]' => true,
+                            ])
                             title="{{ $owner?->email ?: '' }}"
                         >
                             <span
@@ -75,8 +80,8 @@
                             <span class="truncate text-xs font-medium" style="color: var(--theme-header-text-color);">{{ $owner?->name ?: __('Unknown') }}</span>
                         </div>
 
-                        <div class="hidden w-12 shrink-0 text-right tabular-nums sm:block">
-                            <span class="text-xs font-semibold" style="color: var(--theme-muted-text-color);" title="{{ __('Members') }}">{{ number_format((int) ($directoryTeam->members_count ?? 0)) }}</span>
+                        <div class="w-8 shrink-0 text-right tabular-nums sm:w-12">
+                            <span class="text-xs font-semibold" style="color: var(--theme-muted-text-color);" title="{{ __('Members') }}">{{ number_format((int) ($directoryTeam->members_count ?? ($directoryTeam->members?->count() ?? 0))) }}</span>
                         </div>
 
                         @if ($showStatusBadge)
@@ -90,32 +95,55 @@
                             </div>
                         @endif
 
-                        <div class="relative z-20 ml-auto shrink-0 sm:ml-0">
-                            <x-ui.dropdown-menu align="right" width="auto" :position="$loop->last && $embedded ? 'above' : 'below'" class="min-w-[11rem]">
+                        @php
+                            $showDirectoryActions = ! ($memberPortal && $isSelected)
+                                || ($memberPortal && $isSelected && $canManageSettings);
+                        @endphp
+                        @if ($showDirectoryActions)
+                        <div class="relative z-30 ml-auto shrink-0 sm:ml-0" wire:key="teams-directory-actions-{{ $directoryTeam->id }}">
+                            @php
+                                $dropdownPosition = ($memberPortal || ! ($loop->last && $embedded))
+                                    ? 'below'
+                                    : 'above';
+                            @endphp
+                            <x-ui.dropdown-menu align="right" width="auto" :position="$dropdownPosition" class="min-w-[11rem]">
                                 <x-slot:trigger>
-                                    <x-ui.button type="button" variant="outline" size="sm" class="!px-2.5 !py-1.5">
+                                    <x-ui.button type="button" variant="outline" size="sm" class="pointer-events-none !px-2.5 !py-1.5">
                                         <span class="sr-only sm:not-sr-only">{{ __('Actions') }}</span>
                                         <i class="fa-solid fa-ellipsis-vertical text-xs sm:ml-1"></i>
                                     </x-ui.button>
                                 </x-slot:trigger>
 
-                                <x-ui.dropdown-menu-item
-                                    icon="fa-solid fa-users"
-                                    :close="false"
-                                    wire:click="openDirectoryMembers({{ $directoryTeam->id }})"
-                                    x-on:click="open = false"
-                                >
-                                    {{ __('Members') }}
-                                </x-ui.dropdown-menu-item>
-                                @if ($canManageSettings)
+                                @if ($memberPortal && $isSelected)
+                                    @if ($canManageSettings)
+                                        <x-ui.dropdown-menu-item
+                                            icon="fa-solid fa-pen-to-square"
+                                            :close="false"
+                                            wire:click="openDirectoryEdit({{ $directoryTeam->id }})"
+                                            x-on:click="open = false"
+                                        >
+                                            {{ __('Edit') }}
+                                        </x-ui.dropdown-menu-item>
+                                    @endif
+                                @else
                                     <x-ui.dropdown-menu-item
-                                        icon="fa-solid fa-pen-to-square"
+                                        icon="fa-solid fa-users"
                                         :close="false"
-                                        wire:click="openDirectoryEdit({{ $directoryTeam->id }})"
+                                        wire:click="openDirectoryMembers({{ $directoryTeam->id }})"
                                         x-on:click="open = false"
                                     >
-                                        {{ __('Edit') }}
+                                        {{ __('Members') }}
                                     </x-ui.dropdown-menu-item>
+                                    @if ($canManageSettings)
+                                        <x-ui.dropdown-menu-item
+                                            icon="fa-solid fa-pen-to-square"
+                                            :close="false"
+                                            wire:click="openDirectoryEdit({{ $directoryTeam->id }})"
+                                            x-on:click="open = false"
+                                        >
+                                            {{ __('Edit') }}
+                                        </x-ui.dropdown-menu-item>
+                                    @endif
                                 @endif
                                 @if ($canDelete)
                                     <x-ui.dropdown-menu-divider />
@@ -131,6 +159,7 @@
                                 @endif
                             </x-ui.dropdown-menu>
                         </div>
+                        @endif
                     </div>
                 </li>
             @endforeach

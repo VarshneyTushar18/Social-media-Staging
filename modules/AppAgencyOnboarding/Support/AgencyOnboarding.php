@@ -836,6 +836,25 @@ class AgencyOnboarding
         return AgentCatalog::liveKeys();
     }
 
+    public function agentLandingRouteName(string $agentKey, ?User $user = null): string
+    {
+        $user ??= auth()->user();
+
+        if (
+            $agentKey === 'website'
+            && $user !== null
+            && class_exists(\Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess::class)
+        ) {
+            $landing = \Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess::landingRouteName($user);
+
+            if ($landing !== null && Route::has($landing)) {
+                return $landing;
+            }
+        }
+
+        return AgentCatalog::primaryRoute($agentKey);
+    }
+
     public function shouldShowAgentNavItem(string $agentKey): bool
     {
         $user = auth()->user();
@@ -1249,13 +1268,15 @@ class AgencyOnboarding
             ->map(function (string $key): ?array {
                 $agent = AgentCatalog::get($key);
 
-                if ($agent === null || ! Route::has(AgentCatalog::primaryRoute($key))) {
+                $routeName = $this->agentLandingRouteName($key);
+
+                if ($agent === null || ! Route::has($routeName)) {
                     return null;
                 }
 
                 return array_merge($agent, [
                     'key' => $key,
-                    'route_name' => AgentCatalog::primaryRoute($key),
+                    'route_name' => $routeName,
                 ]);
             })
             ->filter()

@@ -77,7 +77,7 @@ class AppFilesServiceProvider extends ServiceProvider
         register_user_dashboard_item('app-files.storage-summary', [
             'title' => 'Files',
             'view' => 'appfiles::dashboard.user-storage-summary',
-            'width' => 'full',
+            'width' => 'wide',
             'order' => 30,
             'surfaces' => ['workspace'],
             'route_name' => 'portal.files.index',

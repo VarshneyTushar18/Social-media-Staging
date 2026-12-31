@@ -5,7 +5,10 @@
 <section class="flex h-full flex-col overflow-hidden rounded-[1.55rem] border p-4 sm:p-5" style="border-color: rgba(var(--theme-border-color-rgb),0.55); background: var(--theme-card-background); box-shadow: 0 22px 50px -44px rgba(15,23,42,0.14);">
     <div class="flex flex-wrap items-start justify-between gap-4">
         <p class="text-[11px] font-semibold uppercase tracking-[0.2em]" style="color: var(--theme-muted-text-color);">{{ __('Recent activity') }}</p>
-        <x-ui.button :href="$route" size="sm" variant="outline" wire:navigate>{{ __('Open log') }}</x-ui.button>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            @include('adminuser::dashboard.partials.portal-activity-clear')
+            <x-ui.button :href="$route" size="sm" variant="outline" wire:navigate>{{ __('Open log') }}</x-ui.button>
+        </div>
     </div>
 
     <div class="mt-4 grid gap-3 sm:grid-cols-2">

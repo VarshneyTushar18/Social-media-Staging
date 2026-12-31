@@ -77,12 +77,10 @@ class TeamMemberAccessPresenter
             $tags[] = __('MANAGE TEAM PROFILE');
         }
 
-        if (in_array('website.dashboard.access', $permissions, true)) {
-            $tags[] = __('WEBSITE: DASHBOARD & SITES');
-        }
-
-        if (in_array('website.templates.access', $permissions, true)) {
-            $tags[] = __('WEBSITE: TEMPLATES');
+        if (in_array('website.create_site.access', $permissions, true)
+            || in_array('website.dashboard.access', $permissions, true)
+            || in_array('website.templates.access', $permissions, true)) {
+            $tags[] = __('WEBSITE: CREATE AND MANAGE SITE');
         }
 
         if (in_array('website.domains.access', $permissions, true)) {

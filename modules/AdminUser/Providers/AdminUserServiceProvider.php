@@ -2,6 +2,7 @@
 
 namespace Modules\AdminUser\Providers;
 
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -173,6 +174,8 @@ class AdminUserServiceProvider extends ServiceProvider
                         'top_module' => __('No activity yet'),
                     ],
                     'route' => route('portal.activity'),
+                    'clear_route' => Route::has('portal.activity.clear') ? route('portal.activity.clear') : null,
+                    'can_clear' => false,
                 ];
 
                 if (! $user) {
@@ -255,7 +258,7 @@ class AdminUserServiceProvider extends ServiceProvider
                             'id' => $log->id,
                             'module' => $module,
                             'action' => $action,
-                            'description' => $log->description ?: __('No description provided.'),
+                            'description' => \Modules\AdminUser\Support\PortalActivityDescription::forLog($log),
                             'area' => $log->area,
                             'area_label' => $log->area === 'user' ? __('Portal') : __('System'),
                             'area_variant' => $log->area === 'user' ? 'primary' : 'neutral',
@@ -273,13 +276,15 @@ class AdminUserServiceProvider extends ServiceProvider
                         'top_module' => $moduleCounts->sortDesc()->keys()->first() ?: __('No activity yet'),
                     ],
                     'route' => route('portal.activity'),
+                    'clear_route' => Route::has('portal.activity.clear') ? route('portal.activity.clear') : null,
+                    'can_clear' => $latestLogs->isNotEmpty(),
                 ];
             })();
 
         register_user_dashboard_item('admin-user.activity-summary', [
             'title' => 'Activity',
             'view' => 'adminuser::dashboard.user-activity-summary',
-            'width' => 'full',
+            'width' => 'compact',
             'order' => 40,
             'surfaces' => ['workspace'],
             'route_name' => 'portal.activity',

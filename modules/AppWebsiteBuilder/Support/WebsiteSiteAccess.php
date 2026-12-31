@@ -5,6 +5,7 @@ namespace Modules\AppWebsiteBuilder\Support;
 use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Models\AgencyProject;
 use Modules\AppAgencyOnboarding\Support\AgencyOnboarding;
+use Modules\AppAgencyOnboarding\Support\AgencyProjectScope;
 use Modules\AppTeams\Support\TeamWorkspaceAccess;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
 
@@ -16,6 +17,44 @@ class WebsiteSiteAccess
     public static function siteOwnerUserId(?User $user): int
     {
         return TeamWorkspaceAccess::workspaceOwnerUserId($user);
+    }
+
+    public static function activeAgencyProject(?User $user): ?AgencyProject
+    {
+        if (! $user) {
+            return null;
+        }
+
+        $team = TeamWorkspaceAccess::activeTeam($user);
+
+        if ($team !== null && (int) $team->owner_user_id !== (int) $user->id) {
+            $teamProject = AgencyProjectScope::projectForTeam($team);
+
+            if ($teamProject !== null) {
+                return $teamProject;
+            }
+        }
+
+        if ($user->isTeamProvisionedMember()) {
+            return AgencyProjectScope::projectForTeam(TeamWorkspaceAccess::resolveTeam($user));
+        }
+
+        return app(AgencyOnboarding::class)->activeProject($user);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public static function siteOwnerUserIdsForListing(?User $user): array
+    {
+        if (! $user) {
+            return [];
+        }
+
+        return array_values(array_unique([
+            self::siteOwnerUserId($user),
+            (int) $user->id,
+        ]));
     }
 
     public static function userCanAccessSite(?User $user, WebsiteSite $site): bool

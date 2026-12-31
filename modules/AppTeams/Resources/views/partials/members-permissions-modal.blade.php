@@ -26,7 +26,7 @@
     width="xl"
     :dismissible="true"
     :close-event="$closeEvent"
-    body-class="!p-0"
+    body-class="!overflow-hidden !p-0"
     footer-class="!justify-between !gap-4 !px-5 !py-4 sm:!px-6"
 >
     <x-slot:trigger>
@@ -39,7 +39,7 @@
         </p>
     @else
         <div
-            class="flex max-h-[min(85vh,42rem)] flex-col"
+            class="flex h-full min-h-0 max-h-[min(85vh,42rem)] flex-col"
             wire:key="member-permissions-modal-{{ $member->id }}"
             x-data="{
                 search: '',
@@ -170,8 +170,12 @@
                 </div>
             </div>
 
-            <div class="grid min-h-0 flex-1 gap-0 lg:grid-cols-[15rem_minmax(0,1fr)]">
-                <div class="max-h-[18rem] shrink-0 space-y-1 overflow-y-auto border-b p-3 lg:max-h-none lg:border-b-0 lg:border-r lg:py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.45);">
+            <div class="grid min-h-0 flex-1 gap-0 overflow-hidden lg:grid-cols-[15rem_minmax(0,1fr)]">
+                <div
+                    data-ui-modal-scroll
+                    class="max-h-[12rem] min-h-0 shrink-0 space-y-1 overflow-y-auto overscroll-contain border-b p-3 lg:max-h-none lg:shrink lg:border-b-0 lg:border-r lg:py-4"
+                    style="border-color: rgba(var(--theme-border-color-rgb), 0.45); -webkit-overflow-scrolling: touch;"
+                >
                     <template x-for="group in groups" :key="group.key">
                         <button
                             type="button"
@@ -190,7 +194,11 @@
                     </template>
                 </div>
 
-                <div class="min-h-[16rem] overflow-y-auto p-4 sm:p-5 lg:min-h-0">
+                <div
+                    data-ui-modal-scroll
+                    class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5"
+                    style="-webkit-overflow-scrolling: touch;"
+                >
                     <div
                         x-show="! isSearchActive() && isUnderDevelopment(activeGroup)"
                         x-cloak

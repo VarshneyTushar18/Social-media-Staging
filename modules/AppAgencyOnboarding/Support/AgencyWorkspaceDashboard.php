@@ -2,6 +2,8 @@
 
 namespace Modules\AppAgencyOnboarding\Support;
 
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -9,6 +11,8 @@ use Illuminate\Support\Facades\Schema;
 use Modules\AdminUser\Models\Team;
 use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Models\AgencyProject;
+use Modules\AppCredits\Models\CreditRequest;
+use Modules\AppCredits\Support\CreditBillingUser;
 use Modules\AppTeams\Support\OwnedTeamService;
 use Modules\AppTeams\Support\TeamWorkspaceAccess;
 
@@ -203,12 +207,15 @@ class AgencyWorkspaceDashboard
             ];
         })->values()->all();
 
-        $memberRows = self::aggregateMembers($teams, $ownerId);
+        $memberRows = self::aggregateMembers($teams, $ownerId, User::query()->find($ownerId));
+        $pendingCreditRequestsCount = (int) ($memberRows['pending_credit_requests_count'] ?? 0);
+        $members = $memberRows['members'] ?? [];
 
         return [
             'teams' => $teamCards,
             'projects' => $projectCards,
-            'members' => $memberRows,
+            'members' => $members,
+            'pending_credit_requests_count' => $pendingCreditRequestsCount,
         ];
     }
 
@@ -274,10 +281,16 @@ class AgencyWorkspaceDashboard
 
     /**
      * @param  Collection<int, Team>  $teams
-     * @return array<int, array<string, mixed>>
+     * @return array{members: array<int, array<string, mixed>>, pending_credit_requests_count: int}
      */
-    protected static function aggregateMembers(Collection $teams, int $ownerUserId): array
+    protected static function aggregateMembers(Collection $teams, int $ownerUserId, ?User $owner = null): array
     {
+        $ownerCredits = $owner && function_exists('credit_summary')
+            ? credit_summary($owner)
+            : ['unlimited' => true, 'limit' => null];
+        $creditsUnlimited = (bool) ($ownerCredits['unlimited'] ?? true);
+        $creditsLimit = $creditsUnlimited ? null : (int) ($ownerCredits['limit'] ?? 0);
+
         /** @var array<int, array<string, mixed>> $byUser */
         $byUser = [];
 
@@ -290,10 +303,22 @@ class AgencyWorkspaceDashboard
                         'id' => $userId,
                         'name' => (string) ($member->name ?: $member->username),
                         'username' => (string) $member->username,
+                        'email' => (string) $member->email,
                         'avatar' => self::memberAvatarPayload($member),
                         'teams' => [],
                         'roles' => [],
+                        'primary_team_id' => (int) $team->id,
+                        'primary_team_name' => (string) $team->name,
+                        'joined_at' => $member->pivot->created_at ?? null,
                     ];
+                }
+
+                $pivotJoinedAt = $member->pivot->created_at ?? null;
+                if ($pivotJoinedAt instanceof CarbonInterface) {
+                    $existing = $byUser[$userId]['joined_at'] ?? null;
+                    if (! $existing instanceof CarbonInterface || $pivotJoinedAt->lt($existing)) {
+                        $byUser[$userId]['joined_at'] = $pivotJoinedAt;
+                    }
                 }
 
                 $byUser[$userId]['teams'][] = (string) $team->name;
@@ -301,14 +326,77 @@ class AgencyWorkspaceDashboard
             }
         }
 
-        return collect($byUser)
-            ->sortBy('name')
-            ->map(function (array $row) use ($ownerUserId): array {
+        $pendingRequests = Schema::hasTable('credit_requests')
+            ? CreditRequest::query()
+                ->where('workspace_owner_user_id', $ownerUserId)
+                ->where('status', CreditRequest::STATUS_PENDING)
+                ->get()
+                ->keyBy(fn (CreditRequest $request) => (int) $request->requester_user_id)
+            : collect();
+
+        $members = collect($byUser)
+            ->sortBy(function (array $row) use ($pendingRequests): string {
+                $hasPending = $pendingRequests->has((int) $row['id']);
+
+                return ($hasPending ? '0-' : '1-').strtolower((string) $row['name']);
+            })
+            ->map(function (array $row) use ($ownerUserId, $creditsUnlimited, $creditsLimit, $pendingRequests): array {
                 $teams = array_values(array_unique($row['teams']));
                 $roles = array_values(array_unique($row['roles']));
                 $primaryRole = collect($roles)->first(fn (string $role) => in_array(strtolower($role), ['owner', 'lead', 'admin', 'manager'], true))
                     ?? ($roles[0] ?? 'member');
                 $isOwner = (int) $row['id'] === $ownerUserId;
+                $memberUser = User::query()->find((int) $row['id']);
+                $memberPool = ($memberUser && function_exists('credit_service') && ! $isOwner && CreditBillingUser::isWorkspaceMember($memberUser))
+                    ? credit_service()->summaryForWorkspaceMember($memberUser)
+                    : null;
+                $creditsUsed = is_array($memberPool)
+                    ? (int) ($memberPool['used'] ?? 0)
+                    : ($memberUser && function_exists('credit_service')
+                        ? (int) credit_service()->used($memberUser)
+                        : 0);
+                $memberSummary = $memberUser && function_exists('credit_summary') ? credit_summary($memberUser) : null;
+                $primaryTeamId = (int) ($row['primary_team_id'] ?? 0);
+                $primaryTeamName = (string) ($row['primary_team_name'] ?? '');
+                $memberCreditsUnlimited = $creditsUnlimited && $isOwner;
+                $creditsGiven = $memberCreditsUnlimited ? null : ($creditsUnlimited && is_array($memberPool)
+                    ? max(0, (int) ($memberPool['limit'] ?? 0))
+                    : max(0, (int) $creditsLimit));
+                $creditsRemaining = null;
+                if ($creditsUnlimited && is_array($memberPool)) {
+                    $creditsRemaining = max(0, (int) ($memberPool['remaining'] ?? 0));
+                } elseif (! $creditsUnlimited && $creditsGiven !== null) {
+                    $creditsRemaining = $isOwner && is_array($memberSummary)
+                        ? (int) ($memberSummary['total_remaining'] ?? max(0, $creditsGiven - $creditsUsed))
+                        : max(0, $creditsGiven - $creditsUsed);
+                }
+                $creditsLimitDisplay = $memberCreditsUnlimited ? null : ($creditsUnlimited && is_array($memberPool)
+                    ? max(0, (int) ($memberPool['limit'] ?? 0))
+                    : max(0, (int) $creditsLimit));
+                $creditsProgress = ($creditsGiven !== null && $creditsGiven > 0)
+                    ? min(100, (int) round(($creditsUsed / $creditsGiven) * 100))
+                    : 0;
+                $joinedAt = $row['joined_at'] ?? null;
+                $contextLabel = $isOwner
+                    ? __('Workspace owner')
+                    : ($primaryTeamName !== ''
+                        ? __('Member in :team', ['team' => $primaryTeamName])
+                        : __('Member'));
+                $pendingRequest = $pendingRequests->get((int) $row['id']);
+                $pendingRequestHint = null;
+                $pendingRequestId = null;
+                $pendingRequestAmount = null;
+                if ($pendingRequest instanceof CreditRequest) {
+                    $pendingRequestId = (int) $pendingRequest->id;
+                    $pendingRequestAmount = (int) $pendingRequest->amount;
+                    $requestMessage = trim((string) $pendingRequest->message);
+                    $pendingRequestHint = $requestMessage !== ''
+                        ? __('Requested :amount credits: :message', [
+                            'amount' => number_format($pendingRequestAmount),
+                            'message' => $requestMessage,
+                        ])
+                        : __('Requested :amount credits', ['amount' => number_format($pendingRequestAmount)]);
+                }
 
                 return [
                     'id' => $row['id'],
@@ -317,22 +405,52 @@ class AgencyWorkspaceDashboard
                     'avatar' => $row['avatar'],
                     'teams_label' => implode(', ', $teams),
                     'teams_count' => count($teams),
+                    'primary_team_id' => $primaryTeamId,
+                    'primary_team_name' => $primaryTeamName,
+                    'email' => (string) ($row['email'] ?? ''),
+                    'context_label' => $contextLabel,
+                    'joined_label' => self::formatAgencyMemberDate($joinedAt),
                     'role_label' => $isOwner
                         ? __('Owner')
                         : __(str($primaryRole)->headline()->toString()),
                     'status_label' => __('Active'),
                     'is_owner' => $isOwner,
                     'can_remove' => ! $isOwner,
+                    'pending_credit_request_id' => $pendingRequestId,
+                    'pending_credit_request_hint' => $pendingRequestHint,
+                    'pending_credit_request_amount' => $pendingRequestAmount,
+                    'can_review_credit_request' => $pendingRequestId !== null
+                        && Route::has('portal.credits.requests.approve')
+                        && Route::has('portal.credits.requests.reject'),
+                    'credits_used' => $creditsUsed,
+                    'credits_given' => $creditsGiven,
+                    'credits_remaining' => $creditsRemaining,
+                    'credits_progress' => $creditsProgress,
+                    'credits_given_formatted' => $creditsGiven !== null ? number_format($creditsGiven) : '',
+                    'credits_used_formatted' => number_format($creditsUsed),
+                    'credits_remaining_formatted' => $creditsRemaining !== null ? number_format($creditsRemaining) : '',
+                    'credits_limit' => $creditsLimitDisplay,
+                    'credits_unlimited' => $memberCreditsUnlimited,
+                    'credits_label' => $memberCreditsUnlimited
+                        ? __(':used (unlimited)', ['used' => number_format($creditsUsed)])
+                        : number_format($creditsUsed).' / '.number_format(max(0, (int) $creditsLimitDisplay)),
                     'search_blob' => strtolower(implode(' ', array_filter([
                         $row['name'],
                         $row['username'],
                         implode(' ', $teams),
                         $isOwner ? 'owner active' : 'member active',
+                        (string) $creditsUsed,
+                        $pendingRequestHint,
                     ]))),
                 ];
             })
             ->values()
             ->all();
+
+        return [
+            'members' => $members,
+            'pending_credit_requests_count' => $pendingRequests->count(),
+        ];
     }
 
     /**
@@ -346,4 +464,22 @@ class AgencyWorkspaceDashboard
             'avatar_url' => $member->avatar_url ?: null,
         ];
     }
+
+    protected static function formatAgencyMemberDate(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return __('—');
+        }
+
+        if ($value instanceof CarbonInterface) {
+            return $value->format('j M Y');
+        }
+
+        try {
+            return Carbon::parse($value)->format('j M Y');
+        } catch (\Throwable) {
+            return __('—');
+        }
+    }
+
 }

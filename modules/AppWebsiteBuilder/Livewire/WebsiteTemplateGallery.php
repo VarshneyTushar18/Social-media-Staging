@@ -216,7 +216,7 @@ class WebsiteTemplateGallery extends Component
         $user = auth()->user();
 
         WebsiteTeamAccess::ensureWebsiteWorkspaceIsReady($user);
-        abort_unless(WebsiteTeamAccess::canAccessFeature($user, 'templates'), 403);
+        abort_unless(WebsiteTeamAccess::canCreateSite($user), 403);
     }
 
     protected function resolvedSiteType(): string

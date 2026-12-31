@@ -6,36 +6,39 @@
 @endphp
 
 <section
-    class="overflow-hidden rounded-[1.55rem] border px-5 py-6 sm:px-7 sm:py-7"
+    class="flex h-full min-h-0 flex-col overflow-hidden rounded-[1.55rem] border px-5 py-6 sm:px-7 sm:py-7"
     style="border-color: rgba(var(--theme-border-color-rgb), 0.55); background: var(--theme-card-background); box-shadow: 0 22px 50px -44px rgba(15, 23, 42, 0.16);"
 >
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div class="min-w-0">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0 flex-1">
             <h2 class="text-lg font-semibold tracking-[-0.03em]" style="color: var(--theme-header-text-color);">{{ __('Recent activity') }}</h2>
-            <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Your account actions, day by day.') }}</p>
+            <p class="mt-1 text-sm leading-5" style="color: var(--theme-muted-text-color);">{{ __('Your account actions, day by day.') }}</p>
         </div>
-        <x-ui.button :href="$route" size="sm" wire:navigate>{{ __('Open log') }}</x-ui.button>
+        <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            @include('adminuser::dashboard.partials.portal-activity-clear')
+            <x-ui.button :href="$route" size="sm" wire:navigate>{{ __('Open log') }}</x-ui.button>
+        </div>
     </div>
 
-    <div class="mt-6 grid gap-3 sm:grid-cols-3">
+    <div class="mt-5 grid gap-2.5 sm:grid-cols-3">
         @foreach ([
             ['value' => $todayCount, 'label' => __('Today')],
             ['value' => $weekCount, 'label' => __('Last 7 days')],
             ['value' => $loadedCount, 'label' => __('Entries loaded')],
         ] as $stat)
             <div
-                class="rounded-[1.1rem] border px-4 py-4 text-center"
+                class="rounded-[1rem] border px-3 py-3.5 text-center"
                 style="border-color: rgba(var(--theme-border-color-rgb), 0.45); background: color-mix(in srgb, var(--theme-surface-overlay) 90%, transparent);"
             >
-                <p class="text-[1.35rem] font-semibold tracking-[-0.03em]" style="color: var(--theme-header-text-color);">{{ number_format($stat['value']) }}</p>
-                <p class="mt-1 text-xs" style="color: var(--theme-muted-text-color);">{{ $stat['label'] }}</p>
+                <p class="text-xl font-semibold tracking-[-0.03em] sm:text-[1.35rem]" style="color: var(--theme-header-text-color);">{{ number_format($stat['value']) }}</p>
+                <p class="mt-1 text-[11px] leading-4" style="color: var(--theme-muted-text-color);">{{ $stat['label'] }}</p>
             </div>
         @endforeach
     </div>
 
     @if ($hasActivity)
-        <ul class="mt-6 space-y-3">
-            @foreach ($logs->take(5) as $log)
+        <ul class="mt-5 flex-1 space-y-3">
+            @foreach ($logs->take(3) as $log)
                 <li
                     class="rounded-[1.1rem] border px-4 py-3.5"
                     style="border-color: rgba(var(--theme-border-color-rgb), 0.45); background: color-mix(in srgb, var(--theme-surface-overlay) 90%, transparent);"
@@ -50,7 +53,7 @@
         </ul>
     @else
         <div
-            class="mt-6 flex min-h-[10rem] flex-col items-center justify-center rounded-[1.2rem] border border-dashed px-6 py-10 text-center"
+            class="mt-5 flex flex-1 flex-col items-center justify-center rounded-[1.2rem] border border-dashed px-5 py-10 text-center lg:min-h-[14rem]"
             style="border-color: rgba(var(--theme-border-color-rgb), 0.55); background: color-mix(in srgb, var(--theme-surface-overlay) 85%, transparent);"
         >
             <p class="text-base font-semibold" style="color: var(--theme-header-text-color);">{{ __('No activity recorded yet') }}</p>

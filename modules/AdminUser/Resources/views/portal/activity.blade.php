@@ -145,7 +145,7 @@
                             </x-ui.table-cell>
                             <x-ui.table-cell>
                                 <div class="space-y-1">
-                                    <p class="font-medium" style="color: var(--theme-header-text-color);">{{ $log->description ?: '—' }}</p>
+                                    <p class="font-medium" style="color: var(--theme-header-text-color);">{{ \Modules\AdminUser\Support\PortalActivityDescription::forLog($log) }}</p>
                                     @if (! empty($log->metadata))
                                         <p class="text-xs" style="color: var(--theme-muted-text-color);">{{ collect($log->metadata)->map(fn ($value, $key) => $key.': '.$formatMetadataValue($value))->implode(' · ') }}</p>
                                     @endif

@@ -31,6 +31,7 @@ use Modules\AppTeams\Support\TeamAgentModuleCatalog;
 use Modules\AppTeams\Support\TeamMemberAccessPresenter;
 use Modules\AppTeams\Support\TeamPermissionRegistry;
 use Modules\AppTeams\Support\TeamWorkspaceAccess;
+use Modules\AppCredits\Support\CreditTopupService;
 use Modules\AppPublishing\Models\PublishingPost;
 use Modules\AppPublishing\Jobs\PublishScheduledPostJob;
 
@@ -77,6 +78,8 @@ class Workspace extends Component
     public string $role = 'member';
 
     public string $message = '';
+
+    public string $invite_credit_allocation = '';
 
     public string $expires_at = '';
 
@@ -177,7 +180,7 @@ class Workspace extends Component
     public function saveTeam(): void
     {
         $team = $this->currentTeamOrFail();
-        abort_unless($this->canManageTeam($team, $this->user()->id), 403);
+        abort_unless($this->isTeamOwner($team, (int) $this->user()->id), 403);
 
         $user = $this->user();
 
@@ -232,6 +235,7 @@ class Workspace extends Component
         }
 
         $team->members()->detach($userId);
+        TeamWorkspaceAccess::flushPermissionsCache();
         $this->notifySuccess(__('Member removed successfully.'));
     }
 
@@ -291,6 +295,31 @@ class Workspace extends Component
 
         $this->notifySuccess(__('Team updated successfully.'));
         $this->dispatch('team-directory-edit-close');
+    }
+
+    public function saveTeamProfile(): void
+    {
+        abort_unless($this->teamsEnabled(), 404);
+
+        $team = $this->currentTeamOrFail();
+        abort_unless(TeamWorkspaceAccess::userCanManageTeamSettings($this->user(), $team), 403);
+
+        $this->team_name = preg_replace('/\s+/u', ' ', trim($this->team_name)) ?? '';
+        $this->team_description = trim($this->team_description);
+
+        $validated = $this->validate([
+            'team_name' => \App\Support\NamedEntityInput::rules(2, 100),
+            'team_description' => ['nullable', 'string', 'max:2000'],
+        ], $this->teamNameMessages('team_name', 'team_description'));
+
+        $team->update([
+            'name' => trim($validated['team_name']),
+            'description' => trim((string) ($validated['team_description'] ?? '')) ?: null,
+        ]);
+
+        $this->team_name = $team->fresh()->name;
+        $this->team_description = (string) ($team->description ?? '');
+        $this->notifySuccess(__('Team profile updated successfully.'));
     }
 
     public function createTeam(): mixed
@@ -475,6 +504,7 @@ class Workspace extends Component
             'invite_permissions.*' => ['string', Rule::in(array_keys($this->availableTeamPermissions($team)))],
             'inviteManagedAccounts' => ['nullable', 'array'],
             'inviteManagedAccounts.*' => ['string', Rule::in(array_map('strval', $this->availableManagedAccountIds($team)))],
+            'invite_credit_allocation' => ['nullable', 'integer', 'min:0', 'max:99999999'],
         ], [
             'invite_member_name.min' => __('Name must be at least 2 characters.'),
             'invite_member_name.regex' => __('Name must include letters, not only numbers or symbols.'),
@@ -483,6 +513,9 @@ class Workspace extends Component
             'message.max' => __('Invite message must be 1000 characters or fewer.'),
             'invite_permissions.*.in' => __('Choose permissions from the list.'),
             'inviteManagedAccounts.*.in' => __('Choose accounts from the list.'),
+            'invite_credit_allocation.integer' => __('Enter a whole number of credits.'),
+            'invite_credit_allocation.min' => __('Credit allocation cannot be negative.'),
+            'invite_credit_allocation.max' => __('Credit allocation is too large.'),
         ], [
             'invite_member_name' => __('Name'),
             'invite_member_username' => __('Username'),
@@ -514,9 +547,14 @@ class Workspace extends Component
         );
 
         $plainPassword = (string) $validated['invite_password'];
+        $creditAllocation = max(0, (int) ($validated['invite_credit_allocation'] ?? 0));
+
+        if ($creditAllocation > 0 && ! $this->workspaceOwnerCanAllocateCredits($team, $creditAllocation)) {
+            return;
+        }
 
         try {
-            app(TeamMemberProvisioner::class)->provision(
+            $member = app(TeamMemberProvisioner::class)->provision(
                 $team,
                 $this->user(),
                 (string) $validated['invite_member_name'],
@@ -527,6 +565,25 @@ class Workspace extends Component
                 $inviteManagedAccounts,
                 trim((string) ($validated['message'] ?? '')),
             );
+
+            if ($creditAllocation > 0) {
+                app(CreditTopupService::class)->grantAdjustment($member, $creditAllocation, [
+                    'source' => 'invite_member_allocation',
+                    'team_id' => (int) $team->id,
+                    'allocated_by_user_id' => (int) $this->user()->id,
+                ]);
+
+                if (function_exists('log_activity')) {
+                    log_activity('credits.invite.allocate', 'Allocated credits to a new team member.', [
+                        'subject' => $member,
+                        'metadata' => [
+                            'team_id' => (int) $team->id,
+                            'amount' => $creditAllocation,
+                            'allocated_by_user_id' => (int) $this->user()->id,
+                        ],
+                    ]);
+                }
+            }
         } catch (\Throwable $exception) {
             report($exception);
             $this->notifyError(__('Could not create the member or send the invitation email. Check your mail settings and try again.'));
@@ -542,10 +599,11 @@ class Workspace extends Component
             'invite_password_confirmation',
             'message',
             'inviteManagedAccounts',
+            'invite_credit_allocation',
         );
         $this->invite_permissions = $this->defaultPermissionsForRole($inviteRole, $team);
         $this->role = 'member';
-        $this->notifySuccess(__('Member created and invitation email sent.'));
+        $this->notifySuccess(__('Member created successfully.'));
         $this->dispatch('team-invite-modal-close');
     }
 
@@ -625,6 +683,7 @@ class Workspace extends Component
             'permissions' => $this->encodePermissions($permissions),
         ]);
 
+        TeamWorkspaceAccess::flushPermissionsCache();
         $this->memberPermissions[$userId] = $permissions;
         $this->dispatch('member-permissions-close-'.$userId);
         $this->notifySuccess(__('Member permissions updated successfully.'));
@@ -672,14 +731,15 @@ class Workspace extends Component
         $team = $this->currentTeamOrFail();
         abort_unless($this->canManageMembers($team, $this->user()->id), 403);
 
-        if ($team->owner_user_id === $userId) {
+        if ((int) $team->owner_user_id === (int) $userId) {
             $this->notifyError(__('The team owner cannot be removed. Transfer ownership first.'));
 
             return;
         }
 
         $team->members()->detach($userId);
-        unset($this->memberPermissions[$userId]);
+        unset($this->memberPermissions[$userId], $this->memberManagedAccounts[$userId]);
+        TeamWorkspaceAccess::flushPermissionsCache();
         $this->notifySuccess(__('Member removed successfully.'));
     }
 
@@ -939,14 +999,29 @@ class Workspace extends Component
         $activeConversation = null;
         $pendingReviewCount = 0;
         $conversationCount = 0;
+        $memberTeamPortalView = false;
+
         if ($team) {
             $team->load([
                 'owner',
                 'members' => fn ($query) => $query->orderBy('name'),
             ]);
 
+            $memberTeamPortalView = ! in_array(
+                (string) $this->currentUserRole($team, $user->id),
+                ['owner', 'admin'],
+                true,
+            );
+
             if ($this->team_name === '' && $this->team_description === '') {
                 $this->syncTeamState($team, $accessibleTeams);
+            }
+
+            if ($memberTeamPortalView) {
+                return view('appteams::index', $this->memberTeamsViewData($user, $team, $accessibleTeams))
+                    ->layout(theme_view('layouts.app', 'app'), [
+                        'title' => __('Teams'),
+                    ]);
             }
 
             $pendingReviewCount = TeamPostReview::query()
@@ -1104,9 +1179,102 @@ class Workspace extends Component
             'directoryDeleteTeam' => $this->directory_delete_team_id > 0
                 ? Team::query()->find($this->directory_delete_team_id)
                 : null,
+            'inviteCreditAllocation' => $this->inviteCreditAllocationContext($team),
         ])->layout(theme_view('layouts.app', 'app'), [
             'title' => __('Teams'),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function memberTeamsViewData(
+        User $user,
+        Team $team,
+        Collection $accessibleTeams,
+    ): array {
+        TeamWorkspaceAccess::flushPermissionsCache();
+        $team->unsetRelation('members');
+        $team->load([
+            'owner',
+            'members' => fn ($query) => $query->orderBy('name'),
+        ]);
+        $canManageMembersForPortal = $this->canManageMembers($team, $user->id);
+        $canManageTeamForPortal = $this->canManageTeam($team, $user->id);
+
+        $this->syncCurrentMemberAccessState($team, $user->id);
+
+        $teamPermissionLabels = $this->availableTeamPermissions($team);
+        $memberAccessPermissionKeys = TeamWorkspaceAccess::permissionsForUser($user, $team);
+        $memberAccessItems = collect($memberAccessPermissionKeys)
+            ->map(function (string $permissionKey) use ($teamPermissionLabels): ?array {
+                $label = (string) ($teamPermissionLabels[$permissionKey] ?? '');
+
+                if ($label === '') {
+                    return null;
+                }
+
+                return [
+                    'key' => $permissionKey,
+                    'label' => $label,
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+        $directoryMembersTeam = $this->directoryMembersTeamModel();
+
+        return [
+            'teamModel' => $team,
+            'user' => $user,
+            'accessibleTeams' => $accessibleTeams,
+            'conversationTopicOptions' => [],
+            'reviews' => collect(),
+            'comments' => collect(),
+            'conversations' => collect(),
+            'activeConversation' => null,
+            'pendingReviewCount' => 0,
+            'conversationCount' => 0,
+            'canManageTeam' => $canManageTeamForPortal,
+            'canManageMembers' => $canManageMembersForPortal,
+            'canManageInvites' => false,
+            'canManageChat' => false,
+            'canApprovePosts' => false,
+            'canUseChat' => false,
+            'teamPermissionLabels' => $teamPermissionLabels,
+            'teamPermissionGroups' => [],
+            'assignablePermissionCount' => count($teamPermissionLabels),
+            'teamModuleLabels' => $this->availableTeamModules(),
+            'teamAgentCatalog' => [],
+            'previewEnabledAgents' => [],
+            'activeProjectName' => null,
+            'approvalQueueItems' => collect(),
+            'approvalAgentFilters' => [],
+            'workspaceAccounts' => TeamWorkspaceAccess::teamHasModule($team, 'channels')
+                ? SocialAccount::query()
+                    ->where('created_by_user_id', (int) $team->owner_user_id)
+                    ->orderBy('display_name')
+                    ->get(['id', 'display_name', 'provider_key', 'username'])
+                : collect(),
+            'publishingEnabled' => TeamWorkspaceAccess::teamHasModule($team, 'publishing'),
+            'chatEnabled' => false,
+            'currentUserTeamRole' => $this->currentUserRole($team, $user->id),
+            'canCreateOwnedTeam' => false,
+            'ownedTeamCount' => 0,
+            'maxOwnedTeams' => 0,
+            'teamCapabilityGroups' => TeamCapabilityPresenter::fromTeam($team, $user),
+            'isWorkspaceAdmin' => false,
+            'directoryMembersTeam' => $directoryMembersTeam,
+            'directoryCanManageMembers' => $directoryMembersTeam
+                ? $this->canManageMembers($directoryMembersTeam, $user->id)
+                : false,
+            'directoryCanManageInvites' => $directoryMembersTeam
+                ? $this->canManageInvites($directoryMembersTeam, $user->id)
+                : false,
+            'directoryDeleteTeam' => null,
+            'inviteCreditAllocation' => ['enabled' => false],
+            'memberAccessItems' => $memberAccessItems,
+        ];
     }
 
     protected function initializeWorkspace(): void
@@ -1132,12 +1300,28 @@ class Workspace extends Component
             return;
         }
 
+        $viewerId = $this->user()->id;
+        $memberPortalViewer = ! in_array(
+            (string) $this->currentUserRole($team, $viewerId),
+            ['owner', 'admin'],
+            true,
+        );
+
         $this->team = (string) $team->id;
         $this->team_name = (string) $team->name;
         $this->team_description = (string) ($team->description ?? '');
+
+        if ($memberPortalViewer) {
+            $this->syncCurrentMemberAccessState($team, $viewerId);
+            session(['portal_team_id' => $team->id]);
+
+            return;
+        }
+
         $this->syncAgentWorkspaceState($team);
         $this->invite_permissions = $this->defaultPermissionsForRole('member', $team);
         $this->inviteManagedAccounts = [];
+        $this->invite_credit_allocation = '';
         $this->syncMemberAccessState($team);
         session(['portal_team_id' => $team->id]);
 
@@ -1235,6 +1419,31 @@ class Workspace extends Component
         $user = User::query()->find($userId);
 
         return TeamWorkspaceAccess::directoryTeamsForUser($user);
+    }
+
+    protected function syncCurrentMemberAccessState(Team $team, int $userId): void
+    {
+        $team->loadMissing([
+            'members' => fn ($query) => $query->orderBy('name'),
+        ]);
+
+        $member = $team->members->firstWhere('id', $userId);
+
+        if (! $member) {
+            return;
+        }
+
+        $this->memberPermissions[$userId] = (int) $team->owner_user_id === $userId
+            ? $this->defaultPermissionsForRole('owner', $team)
+            : $this->decodePermissions(
+                $member->pivot->permissions ?? null,
+                (string) ($member->pivot->role ?? 'member'),
+                $team,
+            );
+
+        $this->memberManagedAccounts[$userId] = (int) $team->owner_user_id === $userId
+            ? array_map('strval', $this->availableManagedAccountIds($team))
+            : $this->decodeManagedAccountIds($member->pivot->managed_account_ids ?? null);
     }
 
     protected function syncMemberAccessState(Team $team): void
@@ -1537,10 +1746,12 @@ class Workspace extends Component
     protected function normalizeEnabledAgentFeatures(array $featureKeys): array
     {
         $legacyMap = [
-            'website.ai_site_generator' => 'website.dashboard',
-            'website.pages' => 'website.dashboard',
-            'website.blog' => 'website.dashboard',
-            'website.forms' => 'website.dashboard',
+            'website.ai_site_generator' => 'website.create_site',
+            'website.pages' => 'website.create_site',
+            'website.blog' => 'website.create_site',
+            'website.forms' => 'website.create_site',
+            'website.dashboard' => 'website.create_site',
+            'website.templates' => 'website.create_site',
         ];
 
         $allowed = collect(TeamAgentModuleCatalog::defaultFeatureKeysForUser($this->user()))
@@ -1777,10 +1988,12 @@ class Workspace extends Component
     protected function normalizeStoredTeamPermissions(array $permissions): array
     {
         $legacyMap = [
-            'website.ai_site_generator.access' => 'website.dashboard.access',
-            'website.pages.access' => 'website.dashboard.access',
-            'website.blog.access' => 'website.dashboard.access',
-            'website.forms.access' => 'website.dashboard.access',
+            'website.ai_site_generator.access' => 'website.create_site.access',
+            'website.pages.access' => 'website.create_site.access',
+            'website.blog.access' => 'website.create_site.access',
+            'website.forms.access' => 'website.create_site.access',
+            'website.dashboard.access' => 'website.create_site.access',
+            'website.templates.access' => 'website.create_site.access',
         ];
 
         return collect($permissions)
@@ -1964,5 +2177,43 @@ class Workspace extends Component
         $team ??= TeamWorkspaceAccess::activeTeam($user);
 
         return $team?->owner ?: $user;
+    }
+
+    /**
+     * @return array{enabled: bool}
+     */
+    protected function inviteCreditAllocationContext(?Team $team): array
+    {
+        if ($team === null || ! function_exists('credit_service')) {
+            return ['enabled' => false];
+        }
+
+        return ['enabled' => true];
+    }
+
+    protected function workspaceOwnerCanAllocateCredits(Team $team, int $amount): bool
+    {
+        if ($amount < 1 || ! function_exists('credit_service')) {
+            return true;
+        }
+
+        $owner = $team->owner ?? $this->user();
+        $summary = credit_service()->summary($owner);
+
+        if ($summary['unlimited'] ?? false) {
+            return true;
+        }
+
+        $remaining = (int) ($summary['total_remaining'] ?? $summary['remaining'] ?? 0);
+        if ($remaining < $amount) {
+            $this->addError(
+                'invite_credit_allocation',
+                __('You do not have enough credits available to allocate this amount.'),
+            );
+
+            return false;
+        }
+
+        return true;
     }
 }

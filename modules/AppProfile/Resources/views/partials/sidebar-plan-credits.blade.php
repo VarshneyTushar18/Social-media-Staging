@@ -17,6 +17,13 @@
                 ? __(':credits left', ['credits' => number_format($creditMeter['remaining'])])
                 : __('Credits'));
         $collapsedTitle = trim(($plan?->name ?? __('Plan')).' · '.$creditsCompactLabel);
+        $ownerUserId = $user ? \Modules\AppTeams\Support\TeamWorkspaceAccess::workspaceOwnerUserId($user) : 0;
+        $canRequestMoreCredits = $ownerUserId > 0
+            && $user
+            && (int) $user->id !== $ownerUserId
+            && \Modules\AppCredits\Support\CreditBillingUser::isWorkspaceMember($user)
+            && Route::has('portal.credits.request');
+        $creditRequestUrl = Route::has('portal.credits.request') ? route('portal.credits.request') : null;
     @endphp
 
     <div
@@ -43,36 +50,50 @@
         x-transition:enter="transition ease-out duration-140"
         x-transition:enter-start="opacity-0 -translate-x-1"
         x-transition:enter-end="opacity-100 translate-x-0"
-        class="rounded-[1rem] border px-3.5 py-3.5"
+        class="min-w-0 overflow-visible rounded-[1rem] border px-3.5 pb-4 pt-3.5"
         style="border-color: rgba(var(--theme-border-color-rgb), 0.45); background: linear-gradient(180deg, color-mix(in srgb, var(--theme-accent) 7%, var(--theme-surface-base) 93%) 0%, var(--theme-surface-base) 100%);"
     >
         <div class="min-w-0">
             <p class="truncate text-base font-semibold tracking-[-0.02em]" style="color: var(--theme-sidebar-text-color, var(--theme-header-text-color));">
                 {{ $plan?->name ?? __('No plan assigned') }}
             </p>
+            @php($isWorkspaceCreditMember = \Modules\AppCredits\Support\CreditBillingUser::isWorkspaceMember($user))
             <p class="mt-1 text-xs font-medium" style="color: var(--theme-muted-text-color);">
                 @if ($creditSummary['unlimited'])
-                    <span class="text-emerald-500">{{ __('Unlimited') }}</span>
+                    <span class="text-emerald-500" @if ($isWorkspaceCreditMember) data-portal-member-credits-sidebar-label @endif>{{ __('Unlimited') }}</span>
                 @elseif ($creditMeter['total'] > 0 || $creditMeter['remaining'] > 0)
-                    {{ __(':credits credits left', ['credits' => number_format($creditMeter['remaining'])]) }}
+                    <span @if ($isWorkspaceCreditMember) data-portal-member-credits-sidebar-label @endif>{{ __(':credits credits left', ['credits' => number_format($creditMeter['remaining'])]) }}</span>
                 @else
-                    {{ __('Credits unavailable') }}
+                    <span @if ($isWorkspaceCreditMember) data-portal-member-credits-sidebar-label @endif>{{ __('Credits unavailable') }}</span>
                 @endif
             </p>
         </div>
 
         @if ($creditSummary['unlimited'])
-            <p class="mt-3 text-[11px] leading-5" style="color: var(--theme-muted-text-color);">
+            <p class="mt-3 mb-1 text-[11px] leading-5" style="color: var(--theme-muted-text-color);">
                 {{ __(':used credits consumed this billing period (unlimited plan).', ['used' => number_format(max(0, (int) ($creditSummary['used'] ?? 0)))]) }}
             </p>
         @else
             @include('appcredits::partials.credit-quota-meter', [
                 'meter' => $creditMeter,
-                'class' => 'mt-3',
+                'class' => 'mt-3 mb-1',
             ])
         @endif
 
-        <div class="mt-3.5 space-y-2">
+        <div class="sidebar-plan-credits-actions mt-5 space-y-2">
+            @if ($canRequestMoreCredits)
+                <x-ui.button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    block
+                    class="w-full justify-center !text-xs"
+                    x-on:click="$dispatch('member-credit-request-open')"
+                >
+                    {{ __('More credits') }}
+                    <i class="fa-solid fa-coins text-[10px] opacity-90" aria-hidden="true"></i>
+                </x-ui.button>
+            @endif
             @if ($packagesUrl)
                 <x-ui.button href="{{ $packagesUrl }}" size="sm" block class="w-full justify-center !text-xs" wire:navigate>
                     {{ $upgradeLabel }}
@@ -87,5 +108,12 @@
             @endif
         </div>
     </div>
+
+    @once('member-credit-request-modal')
+        @include('appprofile::partials.member-credit-request-modal', [
+            'canRequestMoreCredits' => $canRequestMoreCredits ?? false,
+            'creditRequestUrl' => $creditRequestUrl ?? null,
+        ])
+    @endonce
     </div>
 @endauth

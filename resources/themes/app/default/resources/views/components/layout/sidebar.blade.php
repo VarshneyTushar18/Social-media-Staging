@@ -96,7 +96,7 @@
         </div>
 
         @if ($footer)
-            <div class="border-t border-slate-300/70 dark:border-slate-800" style="border-color: var(--theme-border-color);" x-bind:class="sidebarContentVisible ? 'p-4' : 'flex justify-center p-1.5'">
+            <div class="overflow-visible border-t border-slate-300/70 dark:border-slate-800" style="border-color: var(--theme-border-color);" x-bind:class="sidebarContentVisible ? 'p-4 pb-5' : 'flex justify-center p-1.5'">
                 {{ $footer }}
             </div>
         @endif

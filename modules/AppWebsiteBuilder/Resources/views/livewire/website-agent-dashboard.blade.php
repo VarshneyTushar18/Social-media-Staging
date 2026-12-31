@@ -207,7 +207,7 @@
                                             <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
                                             <span class="truncate">{{ __('Visit') }}</span>
                                         </x-ui.button>
-                                    @elseif (! $card['is_published'])
+                                    @elseif (! $card['is_published'] && ($canManageDomains ?? false))
                                         <x-ui.button
                                             type="button"
                                             size="sm"
@@ -218,6 +218,8 @@
                                             <i class="fa-solid fa-rocket text-[11px]"></i>
                                             <span class="truncate">{{ __('Publish') }}</span>
                                         </x-ui.button>
+                                    @elseif (! $card['is_published'])
+                                        <span class="h-9 w-full" aria-hidden="true"></span>
                                     @else
                                         <span class="h-9 w-full" aria-hidden="true"></span>
                                     @endif

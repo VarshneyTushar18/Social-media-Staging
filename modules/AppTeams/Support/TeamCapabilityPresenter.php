@@ -25,10 +25,20 @@ class TeamCapabilityPresenter
         $moduleAccess = TeamAgentModuleCatalog::moduleAccessForEnabledAgents($planUser, $enabledAgents);
         $enabledModules = TeamWorkspaceAccess::enabledModules($team);
 
-        $enabledFeatures = TeamWorkspaceAccess::storedEnabledAgentFeatures($team)
-            ?? $moduleAccess['features'];
+        $storedFeatures = TeamWorkspaceAccess::storedEnabledAgentFeatures($team);
 
-        if (! is_array($team->enabled_agent_features)) {
+        if (is_array($team->enabled_agents)) {
+            $enabledFeatures = collect($moduleAccess['features'])
+                ->filter(function (string $featureKey) use ($enabledAgents) {
+                    $agentKey = explode('.', $featureKey, 2)[0] ?? '';
+
+                    return in_array($agentKey, $enabledAgents, true);
+                })
+                ->values()
+                ->all();
+        } elseif ($storedFeatures !== null) {
+            $enabledFeatures = $storedFeatures;
+        } else {
             $enabledFeatures = collect($moduleAccess['features'])
                 ->filter(function (string $featureKey) use ($enabledAgents) {
                     $agentKey = explode('.', $featureKey, 2)[0] ?? '';

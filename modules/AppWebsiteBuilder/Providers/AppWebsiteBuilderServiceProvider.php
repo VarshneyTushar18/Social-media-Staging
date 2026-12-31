@@ -147,7 +147,7 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'icon' => 'fa-solid fa-chart-pie',
             'order' => 5,
             'agent_contexts' => ['website'],
-            'visible' => fn (): bool => WebsiteTeamAccess::canAccessFeature(auth()->user(), 'dashboard'),
+            'visible' => fn (): bool => WebsiteTeamAccess::canCreateSite(auth()->user()),
         ]);
 
         register_user_sidebar_item('workspace', [
@@ -158,7 +158,7 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
             'icon' => 'fa-solid fa-layer-group',
             'order' => 7,
             'agent_contexts' => ['website'],
-            'visible' => fn (): bool => WebsiteTeamAccess::canAccessFeature(auth()->user(), 'templates'),
+            'visible' => fn (): bool => WebsiteTeamAccess::canCreateSite(auth()->user()),
         ]);
 
         register_user_sidebar_item('workspace', [
@@ -187,8 +187,8 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
 
     protected function registerWebsiteOverviewDashboardItems(): void
     {
-        $visible = fn ($user): bool => WebsiteTeamAccess::canAccessFeature($user, 'dashboard');
-        $templatesVisible = fn ($user): bool => WebsiteTeamAccess::canAccessFeature($user, 'templates');
+        $visible = fn ($user): bool => WebsiteTeamAccess::canCreateSite($user);
+        $templatesVisible = fn ($user): bool => WebsiteTeamAccess::canCreateSite($user);
         $domainsVisible = fn ($user): bool => WebsiteTeamAccess::canAccessFeature($user, 'domains');
         $auditVisible = fn ($user): bool => WebsiteTeamAccess::canAccessFeature($user, 'audit');
 
@@ -250,7 +250,8 @@ class AppWebsiteBuilderServiceProvider extends ServiceProvider
         $onboarding = app(AgencyOnboarding::class);
 
         return array_map(function (array $item) use ($onboarding): array {
-            $item['visible'] = fn (): bool => $onboarding->showsAgentToolChildren('website');
+            $item['visible'] = fn (): bool => $onboarding->showsAgentToolChildren('website')
+                && WebsiteTeamAccess::canAccessAnyFeature(auth()->user());
 
             return $item;
         }, [

@@ -59,6 +59,19 @@ class CreditTopupService
         return true;
     }
 
+    public function grantAdjustment(User $user, int $amount, array $meta = []): CreditTopupLedger
+    {
+        $amount = max(0, $amount);
+
+        return CreditTopupLedger::query()->create([
+            'user_id' => $user->id,
+            'type' => 'adjustment',
+            'amount' => $amount,
+            'remaining' => $amount,
+            'metadata' => $meta,
+        ]);
+    }
+
     public function grantPack(User $user, CreditPack $pack, ?PaymentHistory $paymentHistory = null, array $meta = []): CreditTopupLedger
     {
         $expiresAt = $this->settings->packExpiryDays() > 0 ? now()->addDays($this->settings->packExpiryDays()) : null;

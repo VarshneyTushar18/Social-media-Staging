@@ -7,6 +7,7 @@ use Modules\AdminUser\Models\User;
 use Modules\AppAgencyOnboarding\Models\AgencyProject;
 use Modules\AppWebsiteBuilder\Jobs\GenerateWebsiteAiImagesJob;
 use Modules\AppWebsiteBuilder\Models\WebsiteSite;
+use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 use Modules\AppWebsiteBuilder\Support\WebsitePromptImageGenerationException;
 use RuntimeException;
 use Throwable;
@@ -88,15 +89,13 @@ class WebsiteSiteCreator
                         $kind = $site === null ? 'initial_create' : 'update';
 
                         if ($site === null) {
-                            $site = WebsiteSite::query()->create([
-                                'owner_user_id' => $user->id,
-                                'agency_project_id' => $project?->id,
+                            $site = WebsiteSite::query()->create(array_merge($this->siteStorageAttributes($user, $project), [
                                 'name' => $displayName,
                                 'site_type' => $siteType,
                                 'build_method' => 'ai',
                                 'status' => WebsiteSite::STATUS_DRAFT,
                                 'generated_content' => $payload,
-                            ]);
+                            ]));
                             $obs?->setWebsiteSiteId($site->id);
                             $obs?->recordCheckpoint($kind, microtime(true) - $started, $site->id);
 
@@ -147,15 +146,13 @@ class WebsiteSiteCreator
 
             if ($site === null) {
                 $saveStarted = microtime(true);
-                $site = WebsiteSite::query()->create([
-                    'owner_user_id' => $user->id,
-                    'agency_project_id' => $project?->id,
+                $site = WebsiteSite::query()->create(array_merge($this->siteStorageAttributes($user, $project), [
                     'name' => $displayName,
                     'site_type' => $siteType,
                     'build_method' => 'ai',
                     'status' => WebsiteSite::STATUS_DRAFT,
                     'generated_content' => $content,
-                ]);
+                ]));
                 $observability?->setWebsiteSiteId($site->id);
                 $observability?->recordCheckpoint('initial_create', microtime(true) - $saveStarted, $site->id);
             }
@@ -187,13 +184,13 @@ class WebsiteSiteCreator
                     $content['ai_images_error'] = $exception->getMessage();
                     $content['ai_images_slot_errors'] = $exception->slotErrors;
                     $observability?->noteImageAsyncJobDispatched();
-                    GenerateWebsiteAiImagesJob::dispatch($site->id, $user->id)->afterResponse();
+                    GenerateWebsiteAiImagesJob::dispatch($site->id, (int) $site->owner_user_id)->afterResponse();
                 } catch (Throwable $exception) {
                     $content['ai_images_status'] = 'failed';
                     $content['ai_images_deferred'] = true;
                     $content['ai_images_error'] = $exception->getMessage();
                     $observability?->noteImageAsyncJobDispatched();
-                    GenerateWebsiteAiImagesJob::dispatch($site->id, $user->id)->afterResponse();
+                    GenerateWebsiteAiImagesJob::dispatch($site->id, (int) $site->owner_user_id)->afterResponse();
                 }
 
                 $imageSaveStarted = microtime(true);
@@ -248,15 +245,13 @@ class WebsiteSiteCreator
 
         $content = WebsiteTemplates::buildContent($templateId, $siteType);
 
-        return WebsiteSite::query()->create([
-            'owner_user_id' => $user->id,
-            'agency_project_id' => $project?->id,
+        return WebsiteSite::query()->create(array_merge($this->siteStorageAttributes($user, $project), [
             'name' => (string) ($content['site_name'] ?? $siteType),
             'site_type' => $siteType,
             'build_method' => 'template',
             'status' => WebsiteSite::STATUS_DRAFT,
             'generated_content' => $content,
-        ]);
+        ]));
     }
 
     public function createManual(User $user, ?AgencyProject $project, string $siteType, string $buildMethod): WebsiteSite
@@ -265,9 +260,7 @@ class WebsiteSiteCreator
 
         abort_unless(in_array($buildMethod, ['template', 'scratch'], true), 404);
 
-        return WebsiteSite::query()->create([
-            'owner_user_id' => $user->id,
-            'agency_project_id' => $project?->id,
+        return WebsiteSite::query()->create(array_merge($this->siteStorageAttributes($user, $project), [
             'name' => $siteType,
             'site_type' => $siteType,
             'build_method' => $buildMethod,
@@ -278,7 +271,20 @@ class WebsiteSiteCreator
                 'sections' => [],
                 'source' => $buildMethod,
             ],
-        ]);
+        ]));
+    }
+
+    /**
+     * @return array{owner_user_id: int, agency_project_id: int|null}
+     */
+    protected function siteStorageAttributes(User $user, ?AgencyProject $project): array
+    {
+        $project = $project ?? WebsiteSiteAccess::activeAgencyProject($user);
+
+        return [
+            'owner_user_id' => WebsiteSiteAccess::siteOwnerUserId($user),
+            'agency_project_id' => $project?->id,
+        ];
     }
 
     protected function ensureTableExists(): void

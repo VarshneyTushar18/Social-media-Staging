@@ -31,9 +31,22 @@
 @endphp
 <div class="space-y-3 px-3 pb-4 pt-2 sm:px-4 xl:px-5">
     <header class="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 class="truncate text-base font-semibold tracking-[-0.03em] sm:text-lg" style="color: var(--theme-header-text-color);">
-            {{ __('Teams for :project', ['project' => $activeProjectName ?? __('your workspace')]) }}
+        @php
+            $portalMemberTeamsView = $team
+                && ! in_array((string) ($currentUserTeamRole ?? 'member'), ['owner', 'admin'], true);
+        @endphp
+        <h1 @class([
+            'truncate font-semibold tracking-[-0.03em]',
+            'text-lg sm:text-xl' => $portalMemberTeamsView ?? false,
+            'text-base sm:text-lg' => ! ($portalMemberTeamsView ?? false),
+        ]) style="color: var(--theme-header-text-color);">
+            @if ($portalMemberTeamsView)
+                {{ __('Teams for your workspace') }}
+            @else
+                {{ __('Teams for :project', ['project' => $activeProjectName ?? __('your workspace')]) }}
+            @endif
         </h1>
+        @if (! ($portalMemberTeamsView ?? false) || ($canCreateOwnedTeam ?? false) || ($team && ($canManageInvites ?? false)))
         <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
                     @if ($canCreateOwnedTeam ?? false)
                         <x-ui.modal
@@ -72,7 +85,7 @@
                         width="lg"
                         open-event="team-invite-modal-open"
                         close-event="team-invite-modal-close"
-                        :initially-open="$errors->hasAny(['invite_member_name', 'invite_member_username', 'email', 'invite_password', 'invite_password_confirmation', 'message', 'invite_permissions', 'inviteManagedAccounts'])"
+                        :initially-open="$errors->hasAny(['invite_member_name', 'invite_member_username', 'email', 'invite_password', 'invite_password_confirmation', 'message', 'invite_permissions', 'inviteManagedAccounts', 'invite_credit_allocation'])"
                         :title="__('Invite member')"
                         :description="__('Create a member account, set their access, and send login details by email. They join this team only — no personal workspace is created.')"
                     >
@@ -87,7 +100,25 @@
                                 <x-ui.input wire:model="invite_member_name" name="invite_member_name" :label="__('Full name')" :error="$errors->first('invite_member_name')" />
                                 <x-ui.input wire:model="invite_member_username" name="invite_member_username" :label="__('Username')" :error="$errors->first('invite_member_username')" />
                             </div>
-                            <x-ui.input wire:model="email" name="email" type="email" :label="__('Email address')" :placeholder="__('member@company.com')" :error="$errors->first('email')" />
+                            @if (($inviteCreditAllocation['enabled'] ?? false))
+                                <div class="grid gap-4 md:grid-cols-2">
+                                    <x-ui.input wire:model="email" name="email" type="email" :label="__('Email address')" :placeholder="__('member@company.com')" :error="$errors->first('email')" />
+                                    <x-ui.input
+                                        wire:model="invite_credit_allocation"
+                                        name="invite_credit_allocation"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        inputmode="numeric"
+                                        :label="__('Credit allocation')"
+                                        :placeholder="__('0')"
+                                        :error="$errors->first('invite_credit_allocation')"
+                                    />
+                                </div>
+                            @else
+                                <x-ui.input wire:model="email" name="email" type="email" :label="__('Email address')" :placeholder="__('member@company.com')" :error="$errors->first('email')" />
+                            @endif
+
                             <div class="grid gap-4 md:grid-cols-2">
                                 <x-ui.input wire:model="invite_password" name="invite_password" type="password" :label="__('Password')" :error="$errors->first('invite_password')" autocomplete="new-password" />
                                 <x-ui.input wire:model="invite_password_confirmation" name="invite_password_confirmation" type="password" :label="__('Confirm password')" :error="$errors->first('invite_password_confirmation')" autocomplete="new-password" />
@@ -155,6 +186,7 @@
                     </x-ui.modal>
                     @endif
         </div>
+        @endif
     </header>
 
     @if ($errorMessage)
@@ -551,375 +583,7 @@
         </div>
         </div>
         @else
-        @include('appteams::partials.teams-directory')
-
-        @php($currentMember = $team->members->firstWhere('id', $user->id))
-        @php($currentPermissions = $currentMember ? ($memberPermissions[$currentMember->id] ?? []) : [])
-        <div class="grid gap-4 sm:grid-cols-2 {{ $chatEnabled ? 'xl:grid-cols-3' : 'xl:grid-cols-2' }}">
-            <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 96%, transparent);">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Members') }}</p>
-                <p class="mt-2 text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ number_format($memberCount) }}</p>
-            </div>
-            <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 96%, transparent);">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('My role') }}</p>
-                <p class="mt-2 text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ __(str(($currentMember->pivot->role ?? 'member'))->headline()->toString()) }}</p>
-            </div>
-            @if ($chatEnabled)
-                <div class="rounded-[1.15rem] border px-4 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: rgba(16,185,129,0.05);">
-                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Conversations') }}</p>
-                    <p class="mt-2 text-2xl font-semibold" style="color: var(--theme-header-text-color);">{{ number_format($conversationCount) }}</p>
-                </div>
-            @endif
-        </div>
-
-        <div
-            x-data="{
-                memberTab: @js(in_array($teams_tab ?? 'overview', ['overview', 'chat'], true) ? $teams_tab : 'overview'),
-                init() {
-                    const urlTab = new URL(window.location.href).searchParams.get('teams_tab');
-                    if (['overview', 'chat'].includes(urlTab)) {
-                        this.memberTab = urlTab;
-                    }
-                },
-                setMemberTab(tab) {
-                    if (! ['overview', 'chat'].includes(tab)) {
-                        tab = 'overview';
-                    }
-
-                    this.memberTab = tab;
-
-                    const url = new URL(window.location.href);
-
-                    if (tab === 'overview') {
-                        url.searchParams.delete('teams_tab');
-                    } else {
-                        url.searchParams.set('teams_tab', tab);
-                    }
-
-                    window.history.replaceState({}, '', url);
-                }
-            }"
-            class="space-y-4"
-        >
-            <div class="flex flex-wrap gap-2">
-                <button type="button" x-on:click="setMemberTab('overview')" class="rounded-full border px-4 py-2 text-sm font-semibold transition" :style="memberTab === 'overview' ? 'border-color: rgba(59,130,246,0.28); background-color: rgba(59,130,246,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Overview') }}</button>
-                @if ($chatEnabled)
-                    <button type="button" x-on:click="setMemberTab('chat')" class="rounded-full border px-4 py-2 text-sm font-semibold transition" :style="memberTab === 'chat' ? 'border-color: rgba(16,185,129,0.28); background-color: rgba(16,185,129,0.10); color: var(--theme-header-text-color);' : 'border-color: rgba(var(--theme-border-color-rgb), 0.6); background-color: color-mix(in srgb, var(--theme-surface-base) 88%, transparent); color: var(--theme-muted-text-color);'">{{ __('Chat') }}</button>
-                @endif
-            </div>
-
-        <div
-            class="grid gap-4 xl:grid-cols-[22rem_minmax(0,1fr)]"
-            :style="memberTab === 'overview' ? '' : 'grid-template-columns: minmax(0,1fr);'"
-        >
-            <section class="space-y-4" x-show="memberTab === 'overview'" x-cloak>
-                <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
-                    <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                        <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Team profile') }}</p>
-                    </div>
-                    <div class="space-y-4 px-5 py-5">
-                        <div>
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Team name') }}</p>
-                            <p class="mt-2 text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ $team->name }}</p>
-                        </div>
-                        <div>
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Description') }}</p>
-                            <p class="mt-2 text-sm leading-7" style="color: var(--theme-muted-text-color);">{{ $team->description ?: __('No team description yet.') }}</p>
-                        </div>
-                        @include('appteams::partials.team-capabilities', ['teamCapabilityGroups' => $teamCapabilityGroups ?? []])
-                    </div>
-                </div>
-
-                <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);">
-                    <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                        <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('My access') }}</p>
-                    </div>
-                    <div class="space-y-4 px-5 py-5">
-                        <div>
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Role') }}</p>
-                            <p class="mt-2 text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __(str(($currentMember->pivot->role ?? 'member'))->headline()->toString()) }}</p>
-                        </div>
-                        <div>
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Permissions') }}</p>
-                            <div class="mt-2 flex flex-wrap gap-2">
-                                @forelse ($currentPermissions as $permission)
-                                    <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]" style="background-color: rgba(var(--theme-accent-rgb), 0.08); color: var(--theme-header-text-color);">
-                                        {{ $teamPermissionLabels[$permission] ?? str($permission)->headline() }}
-                                    </span>
-                                @empty
-                                    <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('No extra permissions assigned.') }}</p>
-                                @endforelse
-                            </div>
-                        </div>
-                        @if ($workspaceAccounts->isNotEmpty())
-                            <div>
-                                <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Assigned accounts') }}</p>
-                                <div class="mt-2 flex flex-wrap gap-2">
-                                    @php($currentManagedAccounts = $workspaceAccounts->whereIn('id', $memberManagedAccounts[$currentMember->id] ?? []))
-                                    @forelse ($currentManagedAccounts as $workspaceAccount)
-                                        <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]" style="background-color: rgba(var(--theme-accent-rgb), 0.08); color: var(--theme-header-text-color);">
-                                            {{ $workspaceAccount->display_name ?: (($workspaceAccount->username ? '@'.$workspaceAccount->username.' ' : '').str($workspaceAccount->provider_key)->headline()) }}
-                                        </span>
-                                    @empty
-                                        <p class="text-sm" style="color: var(--theme-muted-text-color);">{{ __('No channel accounts assigned yet.') }}</p>
-                                    @endforelse
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-                </div>
-            </section>
-
-            <section class="space-y-4">
-                <div class="rounded-[1.25rem] border" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);" x-show="memberTab === 'overview'" x-cloak>
-                    <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                        <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Members') }}</p>
-                        <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('People currently active in this workspace.') }}</p>
-                    </div>
-                    <div class="divide-y" style="divide-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                        @foreach ($team->members as $member)
-                            <div class="px-5 py-4">
-                                <div class="flex flex-wrap items-start justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <p class="truncate text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ $member->name }}</p>
-                                        <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ '@'.$member->username }} | {{ $member->email }}</p>
-                                    </div>
-                                    <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em]" style="background-color: rgba(var(--theme-border-color-rgb), 0.08); color: var(--theme-header-text-color);">
-                                        {{ __(str(($member->pivot->role ?? 'member'))->headline()->toString()) }}
-                                    </span>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-
-                @if ($chatEnabled)
-                <div
-                    class="rounded-[1.25rem] border"
-                    style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background-color: color-mix(in srgb, var(--theme-surface-overlay) 98%, transparent);"
-                    x-data="teamConversationStream(@js($conversationStreamPayload), @js(route('portal.teams.stream')), @js(__('Use this room to coordinate work and quick decisions.')), @js(__('Send the first message to start this room.')), @js(__('Select a conversation on the left to start chatting.')))"
-                    x-on:team-chat-scroll-bottom.window="$nextTick(() => { scrollMessagesToBottom(); window.dispatchEvent(new CustomEvent('team-chat-stream-resume')); })"
-                    x-show="memberTab === 'chat'"
-                    x-cloak
-                >
-                    <div class="border-b px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
-                        <div class="flex flex-wrap items-start justify-between gap-4">
-                            <div>
-                                <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ __('Conversations') }}</p>
-                                <p class="mt-1 text-sm" style="color: var(--theme-muted-text-color);">{{ __('Open a room and chat with your team here.') }}</p>
-                            </div>
-                            @if ($canManageChat)
-                                <x-ui.button type="button" x-on:click="$dispatch('team-conversation-create-modal-open')">
-                                    <i class="fa-solid fa-plus mr-2"></i>{{ __('New room') }}
-                                </x-ui.button>
-                            @endif
-                        </div>
-                    </div>
-                    @if ($canUseChat)
-                        <div class="grid gap-0 xl:min-h-[54rem] xl:grid-cols-[18rem_minmax(0,1fr)]">
-                            <div class="flex min-h-0 flex-col border-b xl:border-b-0 xl:border-r px-5 py-5" style="border-color: rgba(var(--theme-border-color-rgb), 0.68); background:
-                                linear-gradient(180deg, rgba(var(--theme-accent-rgb), 0.05) 0%, transparent 24%),
-                                color-mix(in srgb, var(--theme-surface-base) 95%, transparent);">
-                                @if ($canManageChat)
-                                    <x-ui.modal
-                                        width="lg"
-                                        open-event="team-conversation-create-modal-open"
-                                        close-event="team-conversation-create-modal-close"
-                                        :title="__('Create room')"
-                                        :description="__('Start a new team conversation with a room name, topic, and optional first message.')"
-                                        body-class="overflow-visible max-h-none px-6 py-6"
-                                    >
-                                        <x-slot:trigger>
-                                            <span class="hidden"></span>
-                                        </x-slot:trigger>
-
-                                        <form id="team-member-conversation-create-form" wire:submit="storeConversation" class="space-y-4">
-                                            <x-ui.input wire:model="conversation_title" name="conversation_title" :label="__('Room name')" :error="$errors->first('conversation_title')" :placeholder="__('Content planning')" />
-                                            <x-ui.select wire:model="conversation_description" name="conversation_description" :label="__('Topic')" :error="$errors->first('conversation_description')">
-                                                <option value="">{{ __('Select a topic') }}</option>
-                                                @foreach ($conversationTopicOptions as $topicValue => $topicLabel)
-                                                    <option value="{{ $topicValue }}">{{ $topicLabel }}</option>
-                                                @endforeach
-                                            </x-ui.select>
-                                            <x-ui.textarea wire:model="initial_message" name="initial_message" :label="__('First message')" :error="$errors->first('initial_message')" rows="4">{{ $initial_message }}</x-ui.textarea>
-                                        </form>
-
-                                        <x-slot:footer>
-                                            <div class="flex items-center justify-end gap-3">
-                                                <x-ui.button type="button" variant="outline" x-on:click="$dispatch('team-conversation-create-modal-close')">{{ __('Cancel') }}</x-ui.button>
-                                                <x-ui.button type="submit" form="team-member-conversation-create-form">{{ __('Create room') }}</x-ui.button>
-                                            </div>
-                                        </x-slot:footer>
-                                    </x-ui.modal>
-                                @endif
-
-                                <div class="mb-4">
-                                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Rooms') }}</p>
-                                    <p class="mt-1 text-sm font-semibold" style="color: var(--theme-header-text-color);">{{ trans_choice(':count active room|:count active rooms', $conversationCount, ['count' => $conversationCount]) }}</p>
-                                </div>
-
-                                <div class="min-h-0 max-h-[2000px] flex-1 overflow-y-auto pr-1">
-                                    <template x-if="conversations.length">
-                                        <div class="space-y-2">
-                                            <template x-for="conversationItem in conversations" :key="conversationItem.id">
-                                                <a
-                                                    :href="conversationItem.href"
-                                                    class="group block rounded-[1.05rem] border px-3.5 py-3.5 transition duration-150 ease-out hover:-translate-y-[1px]"
-                                                    :style="conversationItem.active
-                                                        ? 'border-color: rgba(59,130,246,0.32); background-color: rgba(59,130,246,0.08); box-shadow: 0 18px 40px -30px rgba(59,130,246,0.40);'
-                                                        : 'border-color: rgba(var(--theme-border-color-rgb), 0.5); background-color: rgba(var(--theme-surface-base-rgb,255,255,255),0.88);'"
-                                                >
-                                                    <div class="flex items-start justify-between gap-3">
-                                                        <div class="min-w-0">
-                                                            <p class="truncate text-sm font-semibold" style="color: var(--theme-header-text-color);" x-text="conversationItem.title"></p>
-                                                            <p class="mt-1 text-xs" style="color: var(--theme-muted-text-color);" x-text="conversationItem.messages_label"></p>
-                                                        </div>
-                                                        <span class="text-[11px]" style="color: var(--theme-muted-text-color);" x-text="conversationItem.last_message_label"></span>
-                                                    </div>
-                                                </a>
-                                            </template>
-                                        </div>
-                                    </template>
-                                    <template x-if="!conversations.length">
-                                        <x-ui.empty icon="fa-solid fa-message-lines" :title="__('No conversations yet')" :description="__('A manager can create the first room for this workspace.')"/>
-                                    </template>
-                                </div>
-                            </div>
-
-                            <div class="flex min-h-0 flex-col">
-                                <template x-if="activeConversation">
-                                    <div class="flex h-full min-h-[54rem] flex-col">
-                                        <div class="border-b px-5 py-5 sm:px-6" style="border-color: rgba(var(--theme-border-color-rgb), 0.6); background:
-                                            radial-gradient(circle at top right, rgba(var(--theme-accent-rgb), 0.08), transparent 32%),
-                                            color-mix(in srgb, var(--theme-surface-base) 96%, transparent);">
-                                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                                <div class="min-w-0">
-                                                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em]" style="color: var(--theme-muted-text-color);">{{ __('Active room') }}</p>
-                                                    <p class="mt-2 text-[1.15rem] font-semibold tracking-[-0.03em]" style="color: var(--theme-header-text-color);" x-text="activeConversation?.title || @js(__('Untitled room'))"></p>
-                                                    <p class="mt-2 text-sm leading-6" style="color: var(--theme-muted-text-color);" x-text="activeConversation?.description || emptyDescription"></p>
-                                                </div>
-                                                <div class="flex flex-wrap items-center justify-end gap-2">
-                                                    <div class="rounded-full px-3 py-1 text-[11px] font-medium" style="background-color: rgba(var(--theme-border-color-rgb), 0.08); color: var(--theme-muted-text-color);" x-text="activeConversation?.participants_label || ''"></div>
-                                                    @if ($canManageChat)
-                                                        <x-ui.modal
-                                                            width="lg"
-                                                            open-event="team-conversation-edit-modal-open"
-                                                            close-event="team-conversation-edit-modal-close"
-                                                            :title="__('Edit room')"
-                                                            :description="__('Update the room title and topic for everyone in this workspace.')"
-                                                            body-class="overflow-visible max-h-none px-6 py-6"
-                                                        >
-                                                            <x-slot:trigger>
-                                                                <x-ui.button type="button" size="sm" variant="outline" wire:click="beginEditConversation">{{ __('Edit room') }}</x-ui.button>
-                                                            </x-slot:trigger>
-
-                                                            <form id="team-member-conversation-edit-form" wire:submit="updateConversation" class="space-y-4">
-                                                                <x-ui.input wire:model="edit_conversation_title" name="edit_conversation_title" :label="__('Room name')" :error="$errors->first('edit_conversation_title')" />
-                                                                <x-ui.select wire:model="edit_conversation_description" name="edit_conversation_description" :label="__('Topic')" :error="$errors->first('edit_conversation_description')">
-                                                                    <option value="">{{ __('Select a topic') }}</option>
-                                                                    @if ($edit_conversation_description !== '' && ! array_key_exists($edit_conversation_description, $conversationTopicOptions))
-                                                                        <option value="{{ $edit_conversation_description }}">{{ $edit_conversation_description }}</option>
-                                                                    @endif
-                                                                    @foreach ($conversationTopicOptions as $topicValue => $topicLabel)
-                                                                        <option value="{{ $topicValue }}">{{ $topicLabel }}</option>
-                                                                    @endforeach
-                                                                </x-ui.select>
-                                                            </form>
-
-                                                            <x-slot:footer>
-                                                                <div class="flex items-center justify-end gap-3">
-                                                                    <x-ui.button type="button" variant="outline" x-on:click="$dispatch('team-conversation-edit-modal-close')">{{ __('Cancel') }}</x-ui.button>
-                                                                    <x-ui.button type="submit" form="team-member-conversation-edit-form">{{ __('Save changes') }}</x-ui.button>
-                                                                </div>
-                                                            </x-slot:footer>
-                                                        </x-ui.modal>
-
-                                                        <x-ui.button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="danger"
-                                                            wire:click="deleteConversation"
-                                                            wire:confirm="{{ __('Delete this room?') }}"
-                                                        >
-                                                            {{ __('Delete room') }}
-                                                        </x-ui.button>
-                                                    @endif
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="min-h-0 flex-1 px-3 py-3 sm:px-4 sm:py-4">
-                                            <div class="max-h-[2000px] space-y-3 overflow-y-auto pr-1" x-ref="messageList">
-                                            <template x-if="activeConversation?.messages?.length">
-                                                <div class="space-y-3">
-                                                    <template x-for="messageItem in activeConversation.messages" :key="messageItem.id">
-                                                        <div class="rounded-[1.05rem] border px-4 py-4 shadow-[0_14px_36px_-34px_rgba(15,23,42,0.3)]" style="border-color: rgba(var(--theme-border-color-rgb), 0.46); background-color: color-mix(in srgb, var(--theme-surface-base) 96%, transparent);">
-                                                            <div class="flex items-start gap-3">
-                                                                <div class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-semibold uppercase" style="background-color: rgba(var(--theme-accent-rgb), 0.10); color: var(--theme-header-text-color);" x-text="String(messageItem.author_name || '?').split(' ').filter(Boolean).slice(0, 2).map((part) => part.charAt(0)).join('').slice(0, 2) || '?'"></div>
-                                                                <div class="min-w-0 flex-1">
-                                                                    <div class="flex items-center justify-between gap-3">
-                                                                        <p class="text-sm font-semibold" style="color: var(--theme-header-text-color);" x-text="messageItem.author_name"></p>
-                                                                        <span class="shrink-0 text-xs" style="color: var(--theme-muted-text-color);" x-text="messageItem.sent_label"></span>
-                                                                    </div>
-                                                                    <p class="mt-2 whitespace-pre-line text-sm leading-7" style="color: var(--theme-muted-text-color);" x-text="messageItem.body"></p>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </template>
-                                                </div>
-                                            </template>
-                                            <template x-if="activeConversation && !(activeConversation.messages || []).length">
-                                                <x-ui.empty icon="fa-solid fa-comments" :title="__('No messages yet')" :description="__('Send the first message to start this room.')"/>
-                                            </template>
-                                            </div>
-                                        </div>
-
-                                        <div
-                                            class="border-t px-4 py-5 sm:px-5"
-                                            style="border-color: rgba(var(--theme-border-color-rgb), 0.6); background:
-                                            linear-gradient(180deg, rgba(var(--theme-accent-rgb), 0.03) 0%, transparent 36%),
-                                            color-mix(in srgb, var(--theme-surface-base) 94%, transparent);">
-                                            <div class="rounded-[1.2rem] border p-4 shadow-[0_18px_42px_-38px_rgba(15,23,42,0.24)]" style="border-color: rgba(var(--theme-border-color-rgb), 0.5); background-color: rgba(var(--theme-surface-base-rgb,255,255,255),0.78);">
-                                                <div class="space-y-2.5">
-                                                    <x-ui.label>{{ __('Message') }}</x-ui.label>
-                                                    <textarea
-                                                        wire:model.defer="body"
-                                                        name="body"
-                                                        rows="5"
-                                                        class="flex min-h-32 w-full border px-4 py-3.5 text-sm leading-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] outline-none transition duration-200 placeholder:text-[var(--theme-input-placeholder)] focus:border-[var(--theme-accent)] focus:ring-4 focus:ring-[color:rgba(var(--theme-accent-rgb),0.10)]"
-                                                        style="border-radius: var(--theme-input-radius, 0.75rem); border-color: var(--theme-border-color); background-color: var(--theme-input-surface); color: var(--theme-input-text);"
-                                                    >{{ $body }}</textarea>
-                                                    @if ($errors->first('body'))
-                                                        <p class="text-sm font-medium" style="color: var(--theme-danger-color);">{{ $errors->first('body') }}</p>
-                                                    @endif
-                                                </div>
-                                                <div class="mt-4 flex justify-end">
-                                                    <x-ui.button type="button" wire:click="storeMessage" wire:loading.attr="disabled" wire:target="storeMessage" x-on:click="window.dispatchEvent(new CustomEvent('team-chat-stream-pause')); window.__appShellCurrent?.suppressLoadingFor?.(4000)">
-                                                        <span wire:loading.remove wire:target="storeMessage">{{ __('Send message') }}</span>
-                                                        <span wire:loading wire:target="storeMessage">{{ __('Sending...') }}</span>
-                                                    </x-ui.button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </template>
-                                <template x-if="!activeConversation">
-                                    <div class="flex h-full min-h-[30rem] items-center justify-center px-6 py-10">
-                                        <x-ui.empty icon="fa-solid fa-comments" :title="__('Open a room')" :description="__('Select a conversation on the left or create a new room to start chatting.')"/>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                    @else
-                        <div class="px-5 py-8">
-                            <x-ui.empty icon="fa-solid fa-message-lines" :title="__('Chat unavailable')" :description="__('You do not currently have access to team chat.')"/>
-                        </div>
-                    @endif
-                </div>
-                @endif
-            </section>
-        </div>
-        </div>
+            @include('appteams::partials.member-workspace')
         @endif
     @endif
 </div>

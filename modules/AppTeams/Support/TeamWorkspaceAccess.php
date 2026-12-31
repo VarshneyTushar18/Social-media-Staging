@@ -14,6 +14,11 @@ class TeamWorkspaceAccess
     protected static array $activeTeamCache = [];
     protected static array $workspaceOwnerCache = [];
     protected static array $permissionsCache = [];
+
+    public static function flushPermissionsCache(): void
+    {
+        self::$permissionsCache = [];
+    }
     protected static array $managedAccountIdsCache = [];
 
     public static function activeTeam(?User $user): ?Team
@@ -633,6 +638,13 @@ class TeamWorkspaceAccess
 
         if ($type === 'registry') {
             return self::userHasAnyPermissionForRegistryModule($user, $team, $moduleKey);
+        }
+
+        if (
+            $agentKey === 'website'
+            && class_exists(\Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess::class)
+        ) {
+            return \Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess::canAccessFeature($user, $moduleKey);
         }
 
         if (! self::teamHasAgentFeature($team, $agentKey, $moduleKey)) {

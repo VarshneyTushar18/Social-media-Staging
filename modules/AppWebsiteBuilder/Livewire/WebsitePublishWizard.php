@@ -23,6 +23,7 @@ use Modules\AppWebsiteBuilder\Support\WebsiteDomainSearchResults;
 use Modules\AppWebsiteBuilder\Support\WebsitePublishConfig;
 use Modules\AppWebsiteBuilder\Support\WebsiteSectionPublishGuard;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
+use Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess;
 
 #[Title('Publish website')]
 class WebsitePublishWizard extends Component
@@ -70,6 +71,7 @@ class WebsitePublishWizard extends Component
     public function mount(WebsiteSite $websiteSite, bool $embedded = false, string $domainProvider = 'godaddy'): void
     {
         $this->guardWebsiteAgent();
+        abort_unless(WebsiteTeamAccess::canManageDomains(auth()->user()), 403);
         $this->guardSiteAccess($websiteSite);
 
         $domainProvider = strtolower(trim($domainProvider));

@@ -3,7 +3,7 @@
 @endphp
 
 <div class="space-y-4">
-    @if ($canManageTeam)
+    @if (($canManageTeam ?? false) && (string) ($currentUserTeamRole ?? '') === 'owner')
         <form wire:submit.prevent="saveTeam" class="space-y-4" data-no-loading id="team-overview-form">
     @endif
 
@@ -75,14 +75,14 @@
                 @include('appteams::partials.team-capabilities', ['teamCapabilityGroups' => $teamCapabilityGroups ?? []])
             </div>
 
-            @if ($canManageTeam)
+            @if (($canManageTeam ?? false) && (string) ($currentUserTeamRole ?? '') === 'owner')
                 <div class="flex justify-end border-t px-5 py-4" style="border-color: rgba(var(--theme-border-color-rgb), 0.68);">
                     <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="saveTeam">{{ __('Save team') }}</x-ui.button>
                 </div>
             @endif
     </div>
 
-    @if ($canManageTeam)
+    @if (($canManageTeam ?? false) && (string) ($currentUserTeamRole ?? '') === 'owner')
         </form>
     @endif
 </div>

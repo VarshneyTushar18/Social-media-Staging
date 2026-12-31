@@ -65,7 +65,7 @@ class AppProfileServiceProvider extends ServiceProvider
                 return [
                     'user' => $user,
                     'billingUser' => $billingUser,
-                    'dateBadge' => mb_strtoupper(now()->translatedFormat('j F Y')),
+                    'dateBadge' => now()->translatedFormat('j F Y'),
                     'roleLabel' => __('Team member'),
                     'todayLabel' => now()->translatedFormat('l, j F Y'),
                     'workspaceTeamName' => $workspaceLabel,
@@ -89,6 +89,11 @@ class AppProfileServiceProvider extends ServiceProvider
                     'canViewPortalCredits' => PortalCreditAccess::userCanViewPortalCredits($user)
                         && Route::has('portal.credits'),
                     'portalCreditsUrl' => Route::has('portal.credits') ? route('portal.credits') : null,
+                    'canRequestMoreCredits' => $ownerUserId > 0
+                        && $user
+                        && (int) $user->id !== $ownerUserId
+                        && Route::has('portal.credits.request'),
+                    'creditRequestUrl' => Route::has('portal.credits.request') ? route('portal.credits.request') : null,
                 ];
             })(),
             'visible' => fn ($user) => $user !== null && ! AgencyWorkspaceDashboard::usesOwnerLayout($user),

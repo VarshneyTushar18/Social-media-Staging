@@ -16,7 +16,7 @@ class WebsiteAgentOverview extends Component
         $user = auth()->user();
         WebsiteTeamAccess::ensureWebsiteWorkspaceIsReady($user);
 
-        if (! WebsiteTeamAccess::canAccessFeature($user, 'dashboard')) {
+        if (! WebsiteTeamAccess::canCreateSite($user)) {
             $landingRoute = WebsiteTeamAccess::landingRouteName($user);
 
             if ($landingRoute !== null && $landingRoute !== 'portal.agents.website.overview') {

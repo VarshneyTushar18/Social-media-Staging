@@ -96,11 +96,15 @@ class AppTeamsServiceProvider extends ServiceProvider
                     if ($type === 'feature') {
                         $permissionKey = $agentKey.'.'.$moduleKey.'.access';
 
-                        if (! TeamPermissionRegistry::hasPermission($permissionKey)) {
-                            TeamPermissionRegistry::registerPermission($permissionKey, [
-                                'label' => __('Access :module', ['module' => $moduleLabel]),
-                            ]);
+                        $label = __('Access :module', ['module' => $moduleLabel]);
+
+                        if ($agentKey === 'website' && in_array($moduleKey, ['create_site', 'domains'], true)) {
+                            $label = $moduleLabel;
                         }
+
+                        TeamPermissionRegistry::registerPermission($permissionKey, [
+                            'label' => $label,
+                        ]);
 
                         continue;
                     }

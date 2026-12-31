@@ -34,8 +34,7 @@ class TeamAgentModuleCatalog
                 'label' => __('Website Builder'),
                 'color' => '#7c3aed',
                 'modules' => [
-                    ['key' => 'dashboard', 'label' => __('Dashboard & sites'), 'type' => 'feature'],
-                    ['key' => 'templates', 'label' => __('Templates'), 'type' => 'feature'],
+                    ['key' => 'create_site', 'label' => __('Create and manage site'), 'type' => 'feature'],
                     ['key' => 'domains', 'label' => __('Domains'), 'type' => 'feature'],
                     ['key' => 'audit', 'label' => __('Website audit'), 'type' => 'feature'],
                 ],

@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureWebsiteFeatureAccess
 {
-    public function handle(Request $request, Closure $next, string $feature = 'dashboard'): Response
+    public function handle(Request $request, Closure $next, string $feature = 'create_site'): Response
     {
         $user = $request->user();
 

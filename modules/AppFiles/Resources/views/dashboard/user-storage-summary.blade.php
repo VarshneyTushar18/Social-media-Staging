@@ -48,7 +48,7 @@
 @endphp
 
 <section
-    class="overflow-hidden rounded-[1.55rem] border px-5 py-6 sm:px-7 sm:py-7"
+    class="flex h-full min-h-0 flex-col overflow-hidden rounded-[1.55rem] border px-5 py-6 sm:px-7 sm:py-7"
     style="border-color: rgba(var(--theme-border-color-rgb), 0.55); background: var(--theme-card-background); box-shadow: 0 22px 50px -44px rgba(15, 23, 42, 0.16);"
 >
     <div class="flex flex-wrap items-start justify-between gap-4">

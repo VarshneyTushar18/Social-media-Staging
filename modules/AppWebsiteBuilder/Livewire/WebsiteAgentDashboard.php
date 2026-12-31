@@ -18,6 +18,7 @@ use Modules\AppWebsiteBuilder\Support\WebsiteSectionPublishGuard;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteAccess;
 use Modules\AppWebsiteBuilder\Support\WebsiteSiteCard;
 use Modules\AppWebsiteBuilder\Support\WebsiteSubdomain;
+use Modules\AppWebsiteBuilder\Support\WebsiteTeamAccess;
 
 #[Title('Website Builder dashboard')]
 class WebsiteAgentDashboard extends Component
@@ -43,6 +44,7 @@ class WebsiteAgentDashboard extends Component
     public function continuePublish(int $siteId, string $mode, ?string $providerKey = null): void
     {
         $this->guardWebsiteAgent();
+        $this->guardDomainPublishing();
 
         abort_unless(in_array($mode, ['custom', 'subdomain'], true), 422);
 
@@ -74,6 +76,7 @@ class WebsiteAgentDashboard extends Component
     public function publishSubdomain(int $siteId, string $slug): void
     {
         $this->guardWebsiteAgent();
+        $this->guardDomainPublishing();
 
         $site = WebsiteSite::query()->find($siteId);
         abort_unless($site, 404);
@@ -136,6 +139,7 @@ class WebsiteAgentDashboard extends Component
     public function openPublishDomainModal(int $siteId, string $provider = 'godaddy'): void
     {
         $this->guardWebsiteAgent();
+        $this->guardDomainPublishing();
 
         $user = auth()->user();
         abort_unless($user, 403);
@@ -227,13 +231,13 @@ class WebsiteAgentDashboard extends Component
 
         $onboarding = app(AgencyOnboarding::class);
         $user = auth()->user();
-        $project = $onboarding->activeProject($user);
+        $project = WebsiteSiteAccess::activeAgencyProject($user);
 
         $sites = collect();
 
         if (Schema::hasTable('website_sites') && $user) {
             $sites = WebsiteSite::query()
-                ->forProject($project?->id, WebsiteSiteAccess::siteOwnerUserId($user))
+                ->forWorkspace($project, $user)
                 ->orderByDesc('created_at')
                 ->limit(20)
                 ->get();
@@ -247,6 +251,7 @@ class WebsiteAgentDashboard extends Component
             'domainProviderKeys' => WebsiteDomainRegistrarResolver::keys(),
             'publishUrlPattern' => WebsitePublishConfig::urlPattern(),
             'publishDomain' => WebsitePublishConfig::publishDomain(),
+            'canManageDomains' => WebsiteTeamAccess::canManageDomains($user),
         ])->layout(theme_view('layouts.app', 'app'), [
             'shellArea' => 'user',
             'hideSidebar' => false,
@@ -276,5 +281,10 @@ class WebsiteAgentDashboard extends Component
     protected function guardSiteAccess(WebsiteSite $site): void
     {
         WebsiteSiteAccess::assertCanAccessSite(auth()->user(), $site);
+    }
+
+    protected function guardDomainPublishing(): void
+    {
+        abort_unless(WebsiteTeamAccess::canManageDomains(auth()->user()), 403);
     }
 }

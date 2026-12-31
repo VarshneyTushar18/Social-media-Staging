@@ -20,4 +20,15 @@ final class CreditBillingUser
 
         return $team?->owner ?? $actor;
     }
+
+    public static function isWorkspaceMember(?User $actor): bool
+    {
+        if ($actor === null) {
+            return false;
+        }
+
+        $owner = self::resolve($actor);
+
+        return $owner !== null && (int) $owner->id !== (int) $actor->id;
+    }
 }

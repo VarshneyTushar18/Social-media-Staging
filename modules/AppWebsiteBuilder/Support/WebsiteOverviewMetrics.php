@@ -34,9 +34,9 @@ class WebsiteOverviewMetrics
         }
 
         $onboarding = app(AgencyOnboarding::class);
-        $project = $onboarding->activeProject($user);
+        $project = WebsiteSiteAccess::activeAgencyProject($user);
 
-        return WebsiteSite::query()->forProject($project?->id, WebsiteSiteAccess::siteOwnerUserId($user));
+        return WebsiteSite::query()->forWorkspace($project, $user);
     }
 
     /**

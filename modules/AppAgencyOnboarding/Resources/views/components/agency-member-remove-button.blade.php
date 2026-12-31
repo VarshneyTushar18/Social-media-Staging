@@ -12,18 +12,21 @@
 @endphp
 
 @if (Route::has('portal.dashboard.members.remove'))
-    <button
-        type="button"
-        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border transition hover:brightness-110"
-        style="{{ $actionDeleteStyle }}"
-        title="{{ __('Remove member') }}"
-        x-on:click.stop="$dispatch(@js($openEvent))"
-    >
-        <i class="fa-solid fa-trash-can text-xs"></i>
-    </button>
+    <span class="inline-flex shrink-0 items-center">
+        <button
+            type="button"
+            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition hover:brightness-110"
+            style="{{ $actionDeleteStyle }}"
+            title="{{ __('Remove member') }}"
+            x-on:click.stop="$dispatch(@js($openEvent))"
+        >
+            <i class="fa-solid fa-trash-can text-xs"></i>
+        </button>
+    </span>
 
     @once('agency-member-remove-modal-'.$memberId)
         <x-ui.modal
+            class="contents"
             width="sm"
             :open-event="$openEvent"
             :close-event="$closeEvent"
@@ -49,7 +52,7 @@
                     >
                         {{ __('Cancel') }}
                     </x-ui.button>
-                    <form method="post" action="{{ route('portal.dashboard.members.remove') }}" class="inline-flex">
+                    <form method="post" action="{{ route('portal.dashboard.members.remove') }}" class="inline-flex" data-navigate="false">
                         @csrf
                         @method('DELETE')
                         <input type="hidden" name="member_user_id" value="{{ $memberId }}">

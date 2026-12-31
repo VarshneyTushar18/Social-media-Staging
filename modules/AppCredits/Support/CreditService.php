@@ -70,6 +70,84 @@ class CreditService
     }
 
     /**
+     * Team members under an unlimited owner only draw from credits the owner allocates (top-ups).
+     */
+    public function summaryForWorkspaceMember(User $member): array
+    {
+        $owner = CreditBillingUser::resolve($member);
+
+        if ($owner === null || (int) $owner->id === (int) $member->id) {
+            return $this->summary($member);
+        }
+
+        $ownerSummary = $this->summary($owner);
+        $topupRemaining = max(0, $this->topups->remaining($member));
+        $used = $this->used($member);
+        $allocatedTotal = $used + $topupRemaining;
+
+        if (($ownerSummary['unlimited'] ?? false) || $allocatedTotal > 0) {
+            return $this->memberAllocatedSummary($member, $ownerSummary, $used, $topupRemaining, $allocatedTotal);
+        }
+
+        $limit = max(0, (int) ($ownerSummary['limit'] ?? 0));
+
+        return array_merge($ownerSummary, [
+            'used' => $used,
+            'unlimited' => false,
+            'limit' => $limit,
+            'plan_limit' => $limit,
+            'plan_used' => $used,
+            'remaining' => $ownerSummary['total_remaining'] ?? $ownerSummary['remaining'],
+            'total_remaining' => $ownerSummary['total_remaining'] ?? $ownerSummary['remaining'],
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $ownerSummary
+     * @return array<string, mixed>
+     */
+    protected function memberAllocatedSummary(
+        User $member,
+        array $ownerSummary,
+        int $used,
+        int $topupRemaining,
+        int $allocatedTotal,
+    ): array {
+        $chargesBase = CreditUsageLog::query()
+            ->charges()
+            ->notRefunded()
+            ->where('user_id', $member->id)
+            ->when($member->plan_id, fn ($query) => $query->where('plan_id', $member->plan_id))
+            ->when($this->startedAt($member), fn ($query, $periodStart) => $query->where('created_at', '>=', $periodStart));
+
+        return [
+            'limit' => max(0, $allocatedTotal),
+            'used' => $used,
+            'remaining' => $topupRemaining,
+            'unlimited' => false,
+            'started_at' => $ownerSummary['started_at'] ?? null,
+            'expires_at' => $ownerSummary['expires_at'] ?? null,
+            'plan_limit' => max(0, $allocatedTotal),
+            'plan_used' => $used,
+            'plan_remaining' => $topupRemaining,
+            'topup_remaining' => $topupRemaining,
+            'total_remaining' => $topupRemaining,
+            'low_balance' => $topupRemaining <= $this->settings->lowBalanceThreshold(),
+            'charges_count' => (int) (clone $chargesBase)->count(),
+            'last_consumed_at' => (clone $chargesBase)->latest('id')->value('created_at'),
+        ];
+    }
+
+    protected function effectiveSummary(?User $user): array
+    {
+        if ($user !== null && CreditBillingUser::isWorkspaceMember($user)) {
+            return $this->summaryForWorkspaceMember($user);
+        }
+
+        return $this->summary($user);
+    }
+
+    /**
      * @return list<array{action_key: string, label: string, total: int}>
      */
     public function usageBreakdown(?User $user, int $limit = 8): array
@@ -132,7 +210,7 @@ class CreditService
     public function canConsume(?User $user, string $actionKey, int $quantity = 1, ?int $unitCost = null): bool
     {
         $quantity = max(1, $quantity);
-        $summary = $this->summary($user);
+        $summary = $this->effectiveSummary($user);
 
         if ($summary['unlimited']) {
             return true;
@@ -196,7 +274,7 @@ class CreditService
             }
         }
 
-        $summary = $this->summary($user);
+        $summary = $this->effectiveSummary($user);
 
         if (
             ! $summary['unlimited']
@@ -285,7 +363,7 @@ class CreditService
                 ]);
             }
 
-            $summary = $this->summary($user);
+            $summary = $this->effectiveSummary($user);
             $before = $summary['unlimited'] ? null : (int) ($summary['remaining'] ?? 0);
             $refundAmount = -1 * abs((int) $charge->amount);
             $after = $summary['unlimited'] ? null : $before + abs((int) $charge->amount);
